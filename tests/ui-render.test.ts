@@ -193,7 +193,7 @@ describe("UI render contracts", () => {
     expect(html).toContain('data-tool-toggle="feedback"');
   });
 
-  it("styles canvas close and quick-create controls as centered hover affordances", () => {
+  it("keeps quick-create hover-only while the selected connector handle stays persistent", () => {
     const css = styles();
 
     expect(css).toContain(".map-card__delete::before");
@@ -205,10 +205,12 @@ describe("UI render contracts", () => {
     expect(css).toContain("opacity: 0;");
     expect(css).toContain("pointer-events: none;");
     expect(css).toContain(".map-card:hover .map-card__quick");
+    expect(css).not.toContain(".map-card.is-selected .map-card__quick");
     expect(css).not.toContain(".map-card:focus-within .map-card__quick");
     expect(css).toContain(".map-card__quick:focus-visible");
     expect(css).toContain(".map-card:hover .map-card__handle");
-    expect(css).not.toContain(".map-card.is-selected .map-card__handle");
+    expect(css).toContain(".map-card.is-selected .map-card__handle");
+    expect(css).toContain(".map-card__handle::before");
     expect(css).toContain("pointer-events: auto;");
   });
 
