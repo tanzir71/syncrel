@@ -146,8 +146,10 @@ const renderFrameworkPopoverShell = (): string => `
   </section>
 `;
 
-const renderToolPanelShell = (name: string, title: string): string => `
-  <section class="tool-panel" data-tool-panel="${escapeHtml(name)}" hidden>
+const renderToolPanelShell = (name: string, title: string): string => {
+  const panelClass = name === "grid" ? "tool-panel tool-panel--grid" : "tool-panel";
+  return `
+  <section class="${panelClass}" data-tool-panel="${escapeHtml(name)}" hidden>
     <div class="tool-panel__chrome">
       <strong>${escapeHtml(title)}</strong>
       <button
@@ -163,6 +165,7 @@ const renderToolPanelShell = (name: string, title: string): string => `
     <div class="region region--tool" data-region="${escapeHtml(name)}"></div>
   </section>
 `;
+};
 
 const renderSpecPanelShell = (): string => `
   <section class="tool-panel tool-panel--spec" data-tool-panel="spec" data-spec-dock hidden>

@@ -290,15 +290,21 @@ describe("UI render contracts", () => {
     expect(html).toContain('data-add-field');
   });
 
-  it("renders bottom panels with close buttons and a narrower modal-like shell", () => {
+  it("renders bottom panels with close buttons, keeping only active Fields immersive", () => {
     const html = renderShell();
+    const css = styles();
 
     expect(html).toContain('data-close-panel="frameworks"');
     expect(html).toContain('data-close-panel="grid"');
     expect(html).toContain('data-close-panel="spec"');
+    expect(html).toContain('class="tool-panel tool-panel--grid"');
     expect(html).toContain('class="tool-panel tool-panel--spec"');
     expect(html).toContain('data-spec-dock');
     expect(html).toContain('class="tool-panel__chrome"');
+    expect(css).toContain('#app[data-open-tool-panel="grid"] .tool-panel-stack');
+    expect(css).toContain('#app[data-open-tool-panel="grid"] .tool-panel--grid');
+    expect(css).toContain("width: calc(100vw - 24px);");
+    expect(css).toContain("width: 100%;");
   });
 
   it("renders the spec as an Eraser-style technical doc editor", () => {
