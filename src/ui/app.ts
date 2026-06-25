@@ -69,7 +69,12 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
     paint(regions.frameworks, "frameworks", renderFrameworkLibrary(state), signature);
     paint(regions.map, "map", renderSpatialMap(state), signature);
     paint(regions.grid, "grid", renderStructuralGrid(state, getGridSort(root)), signature);
-    paint(regions.spec, "spec", renderSpecEditor(state, isSpecOutlineExpanded(root), specViewerId()), signature);
+    paint(
+      regions.spec,
+      "spec",
+      renderSpecEditor(state, isSpecOutlineExpanded(root), specViewerId(), root.dataset.accessMode !== "view"),
+      signature,
+    );
     paint(regions.settings, "settings", renderSettingsPanel(state), signature);
     paint(regions.chat, "chat", renderChatMessages(state), signature);
     applyMapZoom(root, getMapZoom(root));

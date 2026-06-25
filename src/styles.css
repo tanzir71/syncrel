@@ -3566,6 +3566,10 @@ body[data-route="landing"] #app {
   align-items: center;
 }
 
+.spec-poll-option--vote-only {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .spec-poll-option__vote {
   position: relative;
   display: grid;

@@ -241,7 +241,9 @@ describe("UI render contracts", () => {
   it("initializes view share links with a read-only store", () => {
     expect(mainSource()).toContain('readOnly: accessModeFromUrl() === "view"');
     expect(storeSource()).toContain("private readonly readOnly");
-    expect(storeSource()).toContain("if (this.readOnly) return;");
+    expect(storeSource()).toContain("allowReadOnlyWrite");
+    expect(storeSource()).toContain("if (this.readOnly && !options.allowReadOnlyWrite) return;");
+    expect(storeSource()).toContain("allowReadOnlyWrite: true");
   });
 
   it("keeps top-left room and delete controls visually aligned", () => {
@@ -783,6 +785,34 @@ describe("UI render contracts", () => {
     expect(html).toContain("3 votes");
     expect(css).toContain(".spec-poll");
     expect(css).toContain(".spec-poll-option__bar");
+  });
+
+  it("renders view-only specs as vote-only documents", () => {
+    const pollState = state();
+    (pollState.entities[0] as any).polls = [
+      {
+        id: "poll-1",
+        question: "Which billing launch shape is clearer?",
+        options: [
+          { id: "option-1", label: "Meter events first" },
+          { id: "option-2", label: "Invoice preview first" },
+        ],
+        votes: [],
+        createdAt: 1,
+        updatedAt: 12,
+      },
+    ];
+
+    const html = renderSpecEditor(pollState, false, "viewer-c", false);
+
+    expect(html).toContain('data-spec-poll-vote="poll-1"');
+    expect(html).toContain('readonly');
+    expect(html).not.toContain('data-spec-insert="heading"');
+    expect(html).not.toContain('data-add-spec-poll');
+    expect(html).not.toContain('data-remove-spec-poll');
+    expect(html).not.toContain('data-add-spec-poll-option');
+    expect(html).not.toContain('data-remove-spec-poll-option');
+    expect(html).toContain('class="spec-poll-option spec-poll-option--vote-only"');
   });
 
   it("renders settings without legacy survey vote imports", () => {

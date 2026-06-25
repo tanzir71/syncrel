@@ -41,6 +41,10 @@ interface SyncrelStoreOptions {
   readOnly?: boolean;
 }
 
+interface SetStateOptions {
+  allowReadOnlyWrite?: boolean;
+}
+
 const ROOT_KEY = "state";
 
 export class SyncrelStore {
@@ -129,8 +133,8 @@ export class SyncrelStore {
     return () => this.presenceListeners.delete(listener);
   }
 
-  setState(state: SyncrelState): void {
-    if (this.readOnly) return;
+  setState(state: SyncrelState, options: SetStateOptions = {}): void {
+    if (this.readOnly && !options.allowReadOnlyWrite) return;
     this.commitState(state);
   }
 
@@ -140,7 +144,9 @@ export class SyncrelStore {
   }
 
   select(entityId: string | null): void {
-    this.setState(selectEntity(this.getState(), entityId));
+    this.setState(selectEntity(this.getState(), entityId), {
+      allowReadOnlyWrite: true,
+    });
   }
 
   patchEntity(entityId: string, patch: EntityPatch): void {
@@ -200,7 +206,9 @@ export class SyncrelStore {
   }
 
   voteSpecPoll(entityId: string, pollId: string, optionId: string, viewerId: string): void {
-    this.setState(voteSpecPoll(this.getState(), entityId, pollId, optionId, viewerId));
+    this.setState(voteSpecPoll(this.getState(), entityId, pollId, optionId, viewerId), {
+      allowReadOnlyWrite: true,
+    });
   }
 
   addChatMessage(input: ChatMessageInput): void {
