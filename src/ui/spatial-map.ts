@@ -93,9 +93,9 @@ export const renderSpatialMap = (state: SyncrelState): string => {
         </svg>
         ${state.entities.map((entity) => renderCard(entity, entity.id === selectedId)).join("")}
         ${state.entities.length === 0 ? renderMapEmptyState() : ""}
-        <div class="map-hint"><b>Scroll</b> to zoom - <b>Double-click</b> to create - drag empty canvas to pan forever - drag <b>+</b> to link</div>
           </div>
         </div>
+        <div class="map-hint" data-map-hint><b>Scroll</b> to zoom - <b>Double-click</b> to create - drag empty canvas to pan forever - drag <b>+</b> to link</div>
       </div>
       <div class="map-overlay" data-map-overlay aria-hidden="true">
         <div class="axis axis--x">value / strategic pull</div>

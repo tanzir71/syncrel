@@ -238,6 +238,23 @@ describe("UI render contracts", () => {
     expect(overlayIndex).toBeGreaterThan(worldIndex);
   });
 
+  it("keeps the map hint pinned to the surface top-left outside the transformed world", () => {
+    const html = renderSpatialMap(state());
+    const css = styles();
+    const worldFrameIndex = html.indexOf('data-map-world-frame');
+    const hintIndex = html.indexOf('data-map-hint');
+    const surfaceClosePattern = '</div>\n      <div class="map-overlay"';
+
+    expect(html).toContain('data-map-hint');
+    expect(hintIndex).toBeGreaterThan(worldFrameIndex);
+    expect(html.indexOf(surfaceClosePattern)).toBeGreaterThan(hintIndex);
+    expect(css).toContain(".map-hint {\n  position: absolute;");
+    expect(css).toContain("left: 10px;");
+    expect(css).toContain("top: 8px;");
+    expect(css).toContain("z-index: 6;");
+    expect(css).toContain("max-width: min(620px, calc(100% - 20px));");
+  });
+
   it("renders the spatial map as an infinite camera surface instead of a finite scroll frame", () => {
     const html = renderSpatialMap(state());
     const css = styles();

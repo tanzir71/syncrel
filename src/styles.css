@@ -1102,7 +1102,7 @@ textarea::-webkit-scrollbar-thumb {
   position: absolute;
   left: 10px;
   top: 8px;
-  z-index: 3;
+  z-index: 6;
   display: inline-flex;
   max-width: min(620px, calc(100% - 20px));
   align-items: center;
