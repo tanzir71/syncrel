@@ -128,10 +128,12 @@ describe("UI render contracts", () => {
     expect(top).toContain('data-tool-toggle="frameworks"');
   });
 
-  it("renders a dismissible top-left welcome for the active framework", () => {
+  it("renders the top-left framework welcome only for the pending first-add framework", () => {
     expect(renderShell()).toContain('data-region="frameworkWelcome"');
 
-    const rice = renderFrameworkWelcome(state(), null);
+    expect(renderFrameworkWelcome(state(), null)).toBe("");
+
+    const rice = renderFrameworkWelcome(state(), "rice");
     expect(rice).toContain('class="framework-welcome"');
     expect(rice).toContain('data-framework-welcome="rice"');
     expect(rice).toContain('aria-label="RICE scoring welcome"');
@@ -140,11 +142,13 @@ describe("UI render contracts", () => {
     expect(rice).toContain("Confidence");
     expect(rice).toContain('data-close-framework-welcome');
 
-    expect(renderFrameworkWelcome(state(), "rice")).toBe("");
+    expect(renderFrameworkWelcome(state(), "story-map")).toBe("");
 
     const storyMapState = state();
     storyMapState.workspace.activeFramework = "story-map";
-    const storyMap = renderFrameworkWelcome(storyMapState, "rice");
+    expect(renderFrameworkWelcome(storyMapState, "rice")).toBe("");
+
+    const storyMap = renderFrameworkWelcome(storyMapState, "story-map");
     expect(storyMap).toContain('data-framework-welcome="story-map"');
     expect(storyMap).toContain("User Story Map");
 

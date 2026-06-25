@@ -5,6 +5,7 @@ import {
   addSchemaField,
   linkEntities,
   moveEntity,
+  markFrameworkWelcomeSeen,
   patchEntity,
   patchRelation,
   removeEntity,
@@ -248,5 +249,15 @@ describe("state mutations", () => {
       defaultValue: "Saudi",
     });
     expect(next.entities.every((entity) => entity.fields.market === "Saudi")).toBe(true);
+  });
+
+  it("marks framework welcome cards as seen without duplicating ids", () => {
+    const once = markFrameworkWelcomeSeen(baseState(), "rice", 130);
+    const twice = markFrameworkWelcomeSeen(once, "rice", 140);
+
+    expect(once.workspace.frameworkWelcomeSeen).toEqual(["rice"]);
+    expect(once.workspace.updatedAt).toBe(130);
+    expect(twice.workspace.frameworkWelcomeSeen).toEqual(["rice"]);
+    expect(twice.workspace.updatedAt).toBe(140);
   });
 });

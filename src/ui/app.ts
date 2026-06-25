@@ -55,7 +55,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
     paint(
       regions.frameworkWelcome,
       "frameworkWelcome",
-      renderFrameworkWelcome(state, root.dataset.dismissedFrameworkWelcome ?? null),
+      renderFrameworkWelcome(state, root.dataset.pendingFrameworkWelcome ?? null),
       signature,
     );
     paint(regions.frameworks, "frameworks", renderFrameworkLibrary(state), signature);
@@ -305,11 +305,11 @@ const adjacentFrameworkId = (state: SyncrelState, direction: -1 | 1): FrameworkI
 
 export const renderFrameworkWelcome = (
   state: SyncrelState,
-  dismissedFrameworkId: string | null = null,
+  pendingFrameworkId: string | null = null,
 ): string => {
   const enabled = enabledFrameworks(state);
   const activeId = state.workspace.activeFramework ?? enabled[0]?.id ?? null;
-  if (!activeId || activeId === dismissedFrameworkId) return "";
+  if (!activeId || activeId !== pendingFrameworkId) return "";
 
   const framework = frameworkTemplate(activeId);
   const fieldLabels = framework.fields
@@ -344,6 +344,29 @@ export const renderFrameworkWelcome = (
       ` : ""}
     </section>
   `;
+};
+
+const prepareFrameworkWelcome = (root: HTMLElement, store: SyncrelStore, frameworkId: FrameworkId): void => {
+  const state = store.getState();
+  const enabledIds = state.workspace.enabledFrameworks?.length
+    ? state.workspace.enabledFrameworks
+    : state.workspace.activeFramework
+      ? [state.workspace.activeFramework]
+      : [];
+  const wasAlreadyEnabled = enabledIds.includes(frameworkId);
+  const wasAlreadySeen = state.workspace.frameworkWelcomeSeen?.includes(frameworkId) ?? false;
+
+  if (wasAlreadyEnabled || wasAlreadySeen) {
+    clearPendingFrameworkWelcome(root);
+    return;
+  }
+
+  root.dataset.pendingFrameworkWelcome = frameworkId;
+  store.markFrameworkWelcomeSeen(frameworkId);
+};
+
+const clearPendingFrameworkWelcome = (root: HTMLElement): void => {
+  delete root.dataset.pendingFrameworkWelcome;
 };
 
 export const renderBottomToolbar = (state: SyncrelState, activeTool: CanvasTool = DEFAULT_CANVAS_TOOL): string => {
@@ -507,7 +530,7 @@ const wireEvents = (root: HTMLElement, store: SyncrelStore): void => {
 
     const closeFrameworkWelcome = target.closest<HTMLElement>("[data-close-framework-welcome]");
     if (closeFrameworkWelcome) {
-      root.dataset.dismissedFrameworkWelcome = closeFrameworkWelcome.dataset.closeFrameworkWelcome ?? "";
+      clearPendingFrameworkWelcome(root);
       const welcomeRegion = root.querySelector<HTMLElement>('[data-region="frameworkWelcome"]');
       if (welcomeRegion) welcomeRegion.innerHTML = "";
       return;
@@ -637,24 +660,31 @@ const wireEvents = (root: HTMLElement, store: SyncrelStore): void => {
     if (frameworkNav) {
       const direction = frameworkNav.dataset.frameworkNav === "prev" ? -1 : 1;
       const frameworkId = adjacentFrameworkId(store.getState(), direction);
-      if (frameworkId) store.applyFramework(frameworkId);
+      if (frameworkId) {
+        clearPendingFrameworkWelcome(root);
+        store.applyFramework(frameworkId);
+      }
       return;
     }
 
     const addFramework = target.closest<HTMLElement>("[data-add-framework]");
     if (addFramework) {
-      store.enableFramework(addFramework.dataset.addFramework as FrameworkId);
+      const frameworkId = addFramework.dataset.addFramework as FrameworkId;
+      prepareFrameworkWelcome(root, store, frameworkId);
+      store.enableFramework(frameworkId);
       return;
     }
 
     const removeFramework = target.closest<HTMLElement>("[data-remove-framework]");
     if (removeFramework) {
+      clearPendingFrameworkWelcome(root);
       store.removeFramework(removeFramework.dataset.removeFramework as FrameworkId);
       return;
     }
 
     const framework = target.closest<HTMLElement>("[data-framework]");
     if (framework) {
+      clearPendingFrameworkWelcome(root);
       store.applyFramework(framework.dataset.framework as FrameworkId);
       return;
     }
@@ -1585,7 +1615,9 @@ const executeCommand = (root: HTMLElement, store: SyncrelStore, action: string):
   } else if (action.startsWith("entity:")) {
     store.select(action.slice("entity:".length));
   } else if (action.startsWith("framework:")) {
-    store.applyFramework(action.slice("framework:".length) as FrameworkId);
+    const frameworkId = action.slice("framework:".length) as FrameworkId;
+    prepareFrameworkWelcome(root, store, frameworkId);
+    store.applyFramework(frameworkId);
   }
   closeCommandPalette(root);
 };

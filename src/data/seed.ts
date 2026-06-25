@@ -10,6 +10,7 @@ export const createSeedState = (): SyncrelState => ({
     room: "syncrel-demo",
     activeFramework: "rice",
     enabledFrameworks: ["rice", "story-map", "revenue"],
+    frameworkWelcomeSeen: ["rice", "story-map", "revenue"],
     selectedEntityId: "feature-usage-billing",
     selectedRelationId: null,
     updatedAt: now,

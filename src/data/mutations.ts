@@ -4,6 +4,7 @@ import {
   type EntityStatus,
   type EntityType,
   type FieldType,
+  type FrameworkId,
   type RelationPatch,
   type SchemaField,
   type SyncrelFeedback,
@@ -178,6 +179,20 @@ export const addSchemaField = (
     },
     updatedAt: defaultValue !== undefined && entity.fields[key] === undefined ? now : entity.updatedAt,
   }));
+  next.workspace.updatedAt = now;
+  return next;
+};
+
+export const markFrameworkWelcomeSeen = (
+  state: SyncrelState,
+  frameworkId: FrameworkId,
+  now = Date.now(),
+): SyncrelState => {
+  const next = cloneState(state);
+  next.workspace.frameworkWelcomeSeen = Array.from(new Set([
+    ...(next.workspace.frameworkWelcomeSeen ?? []),
+    frameworkId,
+  ]));
   next.workspace.updatedAt = now;
   return next;
 };

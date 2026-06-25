@@ -10,6 +10,7 @@ import {
   addEntity,
   addFeedback,
   linkEntities,
+  markFrameworkWelcomeSeen,
   moveEntity,
   patchEntity,
   patchRelation,
@@ -157,6 +158,10 @@ export class SyncrelStore {
 
   removeFramework(templateId: FrameworkId): void {
     this.setState(this.frameworkManager.removeTemplate(this.getState(), templateId));
+  }
+
+  markFrameworkWelcomeSeen(templateId: FrameworkId): void {
+    this.setState(markFrameworkWelcomeSeen(this.getState(), templateId));
   }
 
   createSurvey(entityIds: string[], audience: string): string {

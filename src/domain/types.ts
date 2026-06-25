@@ -119,6 +119,7 @@ export interface SyncrelState {
     room: string;
     activeFramework: FrameworkId | null;
     enabledFrameworks?: FrameworkId[];
+    frameworkWelcomeSeen?: FrameworkId[];
     selectedEntityId: string | null;
     selectedRelationId?: string | null;
     updatedAt: number;
