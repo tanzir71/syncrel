@@ -251,13 +251,17 @@ describe("UI render contracts", () => {
     const selectRule = cssRule(css, ".room-switcher select");
     const chevronRule = cssRule(css, ".room-switcher::after");
     const dangerRule = cssRule(css, ".workspace-icon-command--danger");
+    const dangerIconRule = cssRule(css, ".workspace-icon-command--danger svg");
 
     expect(selectRule).toContain("appearance: none;");
     expect(selectRule).toContain("padding-right: 32px;");
     expect(chevronRule).toContain("right: 10px;");
     expect(chevronRule).toContain("pointer-events: none;");
     expect(dangerRule).toContain("border-color: #000000;");
-    expect(css).not.toContain(".workspace-icon-command--danger svg");
+    expect(dangerIconRule).toContain("display: block;");
+    expect(dangerIconRule).toContain("width: 18px;");
+    expect(dangerIconRule).toContain("height: 18px;");
+    expect(dangerIconRule).toContain("stroke-width: 2.2;");
   });
 
   it("styles the bottom toolbar as an immersive overlay without reserving a grey layout row", () => {

@@ -1123,6 +1123,13 @@ body[data-route="landing"] #app {
   color: var(--red);
 }
 
+.workspace-icon-command--danger svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.2;
+}
+
 .workspace-icon-command--danger:hover {
   border-color: var(--red);
   background: var(--red);
