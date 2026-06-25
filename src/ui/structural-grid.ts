@@ -1,4 +1,6 @@
 import type { FieldType, SchemaField, SyncrelEntity, SyncrelState } from "../domain/types";
+import { activeFrameworkFields } from "../domain/framework-fields";
+import { frameworkViewState } from "../domain/framework-scope";
 import { escapeHtml, readField } from "./render-utils";
 
 export type GridSortDirection = "asc" | "desc";
@@ -26,14 +28,15 @@ const fieldTypeOptions: FieldType[] = [
 ];
 
 const gridFields = (state: SyncrelState): SchemaField[] => (
-  [...baseColumns, ...state.schema.fields].filter((field, index, all) => (
+  [...baseColumns, ...activeFrameworkFields(state)].filter((field, index, all) => (
     all.findIndex((item) => item.key === field.key) === index
   ))
 );
 
 export const renderStructuralGrid = (state: SyncrelState, sort: GridSort | null = null): string => {
-  const fields = gridFields(state);
-  const rows = sortGridEntities(state, sort);
+  const view = frameworkViewState(state);
+  const fields = gridFields(view);
+  const rows = sortGridEntities(view, sort);
   return `
     <section class="panel panel--grid">
       <div class="panel-head">
@@ -62,7 +65,7 @@ export const renderStructuralGrid = (state: SyncrelState, sort: GridSort | null 
               </tr>
             </thead>
             <tbody>
-              ${state.entities.length === 0 ? `
+              ${view.entities.length === 0 ? `
                 <tr>
                   <td colspan="${fields.length + 2}">
                     <div class="grid-empty">
@@ -114,12 +117,13 @@ export const renderStructuralGrid = (state: SyncrelState, sort: GridSort | null 
 };
 
 export const sortGridEntities = (state: SyncrelState, sort: GridSort | null = null): SyncrelEntity[] => {
-  if (!sort) return state.entities;
-  const field = gridFields(state).find((item) => item.key === sort.key);
-  if (!field) return state.entities;
+  const view = frameworkViewState(state);
+  if (!sort) return view.entities;
+  const field = gridFields(view).find((item) => item.key === sort.key);
+  if (!field) return view.entities;
 
   const direction = sort.direction === "desc" ? -1 : 1;
-  return [...state.entities].sort((a, b) => {
+  return [...view.entities].sort((a, b) => {
     const compared = compareGridValues(gridSortValue(a, field), gridSortValue(b, field));
     if (compared !== 0) return compared * direction;
     return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })

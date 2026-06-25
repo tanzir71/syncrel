@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { visibleFrameworkEntities } from "../src/domain/framework-scope";
 import { enabledFrameworks, frameworkCatalog, FrameworkManager } from "../src/domain/framework-manager";
 import type { SyncrelEntity, SyncrelState } from "../src/domain/types";
 
@@ -80,32 +81,61 @@ describe("FrameworkManager", () => {
     );
   });
 
-  it("seeds generic starter notes once when a framework is newly added", () => {
+  it("keeps newly added framework canvases separate from the current framework", () => {
     const manager = new FrameworkManager();
-    const next = manager.enableTemplate(state(), "kano");
+    const rice = manager.applyTemplate(state([
+      feature({ id: "feature-usage", name: "Usage-based billing", fields: { reach: 12000, impact: 2, confidence: 80, effort: 24 } }),
+    ]), "rice");
+
+    const next = manager.enableTemplate(rice, "kano");
+    const riceEntities = next.entities.filter((entity) => entity.fields.frameworkCanvas === "rice");
+    const kanoEntities = next.entities.filter((entity) => entity.fields.frameworkCanvas === "kano");
+
+    expect(riceEntities.map((entity) => entity.name)).toEqual(["Usage-based billing"]);
+    expect(kanoEntities.length).toBeGreaterThanOrEqual(5);
+    expect(kanoEntities.map((entity) => entity.name)).not.toContain("Usage-based billing");
+    expect(next.workspace.activeFramework).toBe("kano");
+    expect(visibleFrameworkEntities(next).every((entity) => entity.fields.frameworkCanvas === "kano")).toBe(true);
+
+    const backToRice = manager.applyTemplate(next, "rice");
+    expect(visibleFrameworkEntities(backToRice).map((entity) => entity.name)).toEqual(["Usage-based billing"]);
+  });
+
+  it("seeds an impressive starter canvas once when a framework is newly added", () => {
+    const manager = new FrameworkManager();
+    const rice = manager.applyTemplate(state(), "rice");
+    const next = manager.enableTemplate(rice, "kano");
     const starterNotes = next.entities.filter((entity) => (
-      entity.type === "note" && entity.fields.frameworkStarterFramework === "kano"
+      entity.fields.frameworkStarterFramework === "kano"
     ));
 
     expect(starterNotes.map((entity) => entity.name)).toEqual([
-      "Kano context",
-      "Kano ideas",
-      "Kano questions",
+      "Kano outcome to protect",
+      "Kano customer segment",
+      "Kano must-have baseline",
+      "Kano performance lever",
+      "Kano delighter bet",
     ]);
     expect(starterNotes.map((entity) => entity.fields.frameworkStarterRole)).toEqual([
-      "context",
-      "ideas",
-      "questions",
+      "outcome",
+      "segment",
+      "baseline",
+      "lever",
+      "bet",
     ]);
+    expect(starterNotes.map((entity) => entity.type)).toEqual(["goal", "actor", "feature", "feature", "deliverable"]);
     expect(starterNotes.every((entity) => entity.status === "active")).toBe(true);
-    expect(starterNotes[0].doc).toContain("Use this note with any product, service, workflow, or decision.");
+    expect(starterNotes.every((entity) => entity.fields.frameworkCanvas === "kano")).toBe(true);
+    expect(starterNotes[0].doc).toContain("How to use this starter canvas");
+    expect(starterNotes[2].doc).toContain("Replace this sample with your real product idea.");
+    expect(starterNotes[4].doc).toContain("Inline poll to add");
     expect(starterNotes[1].position.y).toBe(starterNotes[0].position.y);
-    expect(starterNotes[2].position.x).toBeGreaterThan(starterNotes[1].position.x);
+    expect(starterNotes[2].position.y).toBeGreaterThan(starterNotes[1].position.y);
 
     const reapplied = manager.enableTemplate(next, "kano");
     expect(reapplied.entities.filter((entity) => (
-      entity.type === "note" && entity.fields.frameworkStarterFramework === "kano"
-    ))).toHaveLength(3);
+      entity.fields.frameworkStarterFramework === "kano"
+    ))).toHaveLength(5);
   });
 
   it("injects RICE fields and computes scores from reach, impact, confidence, and effort", () => {

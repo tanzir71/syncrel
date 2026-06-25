@@ -1,4 +1,6 @@
 import type { SchemaField, SyncrelEntity, SyncrelRelation, SyncrelState } from "../domain/types";
+import { activeFrameworkFields } from "../domain/framework-fields";
+import { frameworkViewState } from "../domain/framework-scope";
 import { currencyFormat, escapeHtml, numberFormat } from "./render-utils";
 
 const colorByType: Record<string, string> = {
@@ -22,12 +24,13 @@ export const MAP_INFINITE_CANVAS_ORIGIN = MAP_INFINITE_CANVAS_SIZE / 2;
 export const MAP_PAN_MARGIN = MAP_INFINITE_CANVAS_ORIGIN;
 
 export const renderSpatialMap = (state: SyncrelState): string => {
-  const selectedId = state.workspace.selectedEntityId;
-  const selectedEntity = selectedId ? state.entities.find((entity) => entity.id === selectedId) ?? null : null;
-  const selectedRelation = state.relations.find((relation) => relation.id === state.workspace.selectedRelationId);
-  const relations = state.relations.map((relation) => {
-    const from = state.entities.find((entity) => entity.id === relation.fromId);
-    const to = state.entities.find((entity) => entity.id === relation.toId);
+  const view = frameworkViewState(state);
+  const selectedId = view.workspace.selectedEntityId;
+  const selectedEntity = selectedId ? view.entities.find((entity) => entity.id === selectedId) ?? null : null;
+  const selectedRelation = view.relations.find((relation) => relation.id === view.workspace.selectedRelationId);
+  const relations = view.relations.map((relation) => {
+    const from = view.entities.find((entity) => entity.id === relation.fromId);
+    const to = view.entities.find((entity) => entity.id === relation.toId);
     if (!from || !to) return "";
 
     const fx = from.position.x + CARD_ANCHOR_X;
@@ -59,11 +62,11 @@ export const renderSpatialMap = (state: SyncrelState): string => {
       <div class="panel-head">
         <div>
           <h2>Spatial Map</h2>
-          <span>${state.entities.length} entities - ${state.relations.length} relations</span>
+          <span>${view.entities.length} entities - ${view.relations.length} relations</span>
         </div>
         <form class="connect-form" data-connect-form title="Pick a type, then drag a card's + handle onto another card - or use this fallback.">
           <select name="targetId" aria-label="Relation target">
-            ${state.entities.map((entity) => `<option value="${escapeHtml(entity.id)}">${escapeHtml(entity.name)}</option>`).join("")}
+            ${view.entities.map((entity) => `<option value="${escapeHtml(entity.id)}">${escapeHtml(entity.name)}</option>`).join("")}
           </select>
           <select name="type" data-link-type aria-label="Relation type">
             ${relationTypeOptions(state)}
@@ -92,8 +95,8 @@ export const renderSpatialMap = (state: SyncrelState): string => {
           </defs>
           ${relations}
         </svg>
-        ${state.entities.map((entity) => renderCard(entity, entity.id === selectedId)).join("")}
-        ${state.entities.length === 0 ? renderMapEmptyState() : ""}
+        ${view.entities.map((entity) => renderCard(entity, entity.id === selectedId)).join("")}
+        ${view.entities.length === 0 ? renderMapEmptyState() : ""}
           </div>
         </div>
         <div class="map-hint" data-map-hint><b>Scroll</b> to zoom - <b>Double-click</b> to create - drag empty canvas to pan forever - drag <b>+</b> to link</div>
@@ -102,8 +105,8 @@ export const renderSpatialMap = (state: SyncrelState): string => {
         <div class="axis axis--x">value / strategic pull</div>
         <div class="axis axis--y">effort / dependency pressure</div>
       </div>
-      ${selectedEntity ? renderEntityInspector(state, selectedEntity) : ""}
-      ${selectedRelation ? renderRelationInspector(state, selectedRelation) : ""}
+      ${selectedEntity ? renderEntityInspector(view, selectedEntity) : ""}
+      ${selectedRelation ? renderRelationInspector(view, selectedRelation) : ""}
     </section>
   `;
 };
@@ -187,9 +190,9 @@ const renderEntityInspector = (state: SyncrelState, entity: SyncrelEntity): stri
       <button type="button" data-open-spec="${escapeHtml(entity.id)}">${escapeHtml(specActionLabel(entity))}</button>
     </div>
     <div class="entity-inspector__fields">
-      ${state.schema.fields.length === 0
+      ${activeFrameworkFields(state).length === 0
         ? `<p>No framework fields yet. Open Fields or Frameworks to add structure.</p>`
-        : state.schema.fields.slice(0, 8).map((field) => renderInspectorField(entity, field)).join("")}
+        : activeFrameworkFields(state).slice(0, 8).map((field) => renderInspectorField(entity, field)).join("")}
     </div>
     <div class="entity-inspector__actions">
       <button type="button" data-quick-source="${escapeHtml(entity.id)}" data-quick-create="right">Duplicate linked</button>

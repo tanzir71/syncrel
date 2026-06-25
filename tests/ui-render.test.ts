@@ -389,6 +389,84 @@ describe("UI render contracts", () => {
     expect(html).toContain('data-quick-source="note-1" data-quick-create="bottom"');
   });
 
+  it("renders only the active framework canvas in map, grid, and spec surfaces", () => {
+    const mixedState = state();
+    mixedState.workspace.activeFramework = "rice";
+    mixedState.workspace.selectedEntityId = "rice-feature";
+    mixedState.entities = [
+      {
+        ...mixedState.entities[0],
+        id: "rice-feature",
+        name: "RICE billing bet",
+        fields: { frameworkCanvas: "rice", reach: 1200 },
+      },
+      {
+        ...mixedState.entities[0],
+        id: "kano-feature",
+        name: "Kano delighter bet",
+        fields: { frameworkCanvas: "kano", kanoCategory: "Delighter" },
+      },
+    ];
+    mixedState.relations = [
+      {
+        id: "cross-framework-relation",
+        fromId: "rice-feature",
+        toId: "kano-feature",
+        type: "drives",
+        label: "should stay hidden",
+        createdAt: 1,
+      },
+    ];
+
+    const map = renderSpatialMap(mixedState);
+    const grid = renderStructuralGrid(mixedState);
+    const spec = renderSpecEditor(mixedState);
+
+    expect(map).toContain("RICE billing bet");
+    expect(map).not.toContain("Kano delighter bet");
+    expect(map).not.toContain("should stay hidden");
+    expect(grid).toContain("RICE billing bet");
+    expect(grid).not.toContain("Kano delighter bet");
+    expect(spec).toContain("RICE billing bet");
+    expect(spec).not.toContain("Kano delighter bet");
+  });
+
+  it("shows active framework fields instead of fields from other framework tabs", () => {
+    const mixedState = state();
+    mixedState.workspace.activeFramework = "kano";
+    mixedState.workspace.selectedEntityId = "kano-feature";
+    mixedState.schema.fields = [
+      { key: "reach", label: "Reach", type: "number" },
+      { key: "impact", label: "Impact", type: "number" },
+      { key: "kanoCategory", label: "Kano Category", type: "select", options: ["Must-have", "Performance", "Delighter"] },
+      { key: "satisfaction", label: "Satisfaction", type: "number" },
+    ];
+    mixedState.entities = [
+      {
+        ...mixedState.entities[0],
+        id: "rice-feature",
+        name: "RICE billing bet",
+        fields: { frameworkCanvas: "rice", reach: 1200 },
+      },
+      {
+        ...mixedState.entities[0],
+        id: "kano-feature",
+        name: "Kano delighter bet",
+        fields: { frameworkCanvas: "kano", kanoCategory: "Delighter", satisfaction: 5 },
+      },
+    ];
+
+    const map = renderSpatialMap(mixedState);
+    const grid = renderStructuralGrid(mixedState);
+
+    expect(map).toContain("Kano Category");
+    expect(map).toContain("Satisfaction");
+    expect(map).not.toContain("<span>Reach</span>");
+    expect(grid).toContain("Kano Category");
+    expect(grid).toContain("Satisfaction");
+    expect(grid).not.toContain(">Reach</span>");
+  });
+
   it("keeps quick-create hover-only while the connector handle stays persistent", () => {
     const css = styles();
     const quickRule = cssRule(css, ".map-card__quick");

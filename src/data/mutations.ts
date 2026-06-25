@@ -10,6 +10,7 @@ import {
   type SyncrelRelation,
   type SyncrelState,
 } from "../domain/types";
+import { FRAMEWORK_CANVAS_FIELD } from "../domain/framework-scope";
 
 export interface EntityPatch {
   name?: string;
@@ -81,7 +82,10 @@ export const addEntity = (state: SyncrelState, input: EntityInput = {}, now = Da
     type,
     name,
     status: input.status ?? "planned",
-    fields: { ...(input.fields ?? {}) },
+    fields: {
+      ...(next.workspace.activeFramework ? { [FRAMEWORK_CANVAS_FIELD]: next.workspace.activeFramework } : {}),
+      ...(input.fields ?? {}),
+    },
     doc: input.doc ?? `# ${name}\n\n## Problem\n\n## Scope\n`,
     position: {
       x: Math.max(8, input.position?.x ?? 220),

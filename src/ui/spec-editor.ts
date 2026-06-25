@@ -1,9 +1,11 @@
 import type { SpecPoll, SyncrelEntity, SyncrelState } from "../domain/types";
+import { frameworkViewState } from "../domain/framework-scope";
 import { escapeHtml } from "./render-utils";
 
 export const renderSpecEditor = (state: SyncrelState, outlineExpanded = false, viewerId = ""): string => {
-  const entity = state.workspace.selectedEntityId
-    ? state.entities.find((item) => item.id === state.workspace.selectedEntityId) ?? null
+  const view = frameworkViewState(state);
+  const entity = view.workspace.selectedEntityId
+    ? view.entities.find((item) => item.id === view.workspace.selectedEntityId) ?? null
     : null;
   if (!entity) {
     return `

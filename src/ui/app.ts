@@ -1,6 +1,7 @@
 import type { SyncrelStore } from "../data/syncrel-store";
 import { deleteWorkspaceRoom, listWorkspaceRooms, type WorkspaceRoomRecord } from "../data/persistence";
 import type { EntityStatus, EntityType, FieldType, FrameworkId, SyncrelState } from "../domain/types";
+import { visibleFrameworkEntities } from "../domain/framework-scope";
 import { enabledFrameworks, frameworkCatalog, frameworkTemplate } from "../domain/framework-manager";
 import { renderFrameworkLibrary } from "./framework-library";
 import { renderSpatialMap, CARD_ANCHOR_X, CARD_ANCHOR_Y, MAP_WORLD_HEIGHT, MAP_WORLD_WIDTH } from "./spatial-map";
@@ -2076,7 +2077,7 @@ const writeLinearExport = (root: HTMLElement, store: SyncrelStore): void => {
 };
 
 const nextEntityPosition = (state: SyncrelState): { x: number; y: number } => {
-  const index = state.entities.length;
+  const index = visibleFrameworkEntities(state).length;
   const column = index % 3;
   const row = Math.floor(index / 3) % 4;
   return {
@@ -2126,7 +2127,7 @@ const commandItems = (state: SyncrelState): Array<{ action: string; label: strin
     label: `Run ${framework.shortLabel}`,
     meta: "Framework",
   })),
-  ...state.entities.map((entity) => ({
+  ...visibleFrameworkEntities(state).map((entity) => ({
     action: `entity:${entity.id}`,
     label: entity.name,
     meta: `${entity.type} · ${entity.status}`,
@@ -2171,7 +2172,7 @@ const checkedEntityIds = (root: HTMLElement, state: SyncrelState): string[] => {
   const checked = checkedGridEntityIds(root);
   if (checked.length > 0) return checked;
   const selected = selectedEntity(state);
-  return selected ? [selected.id] : state.entities.slice(0, 3).map((entity) => entity.id);
+  return selected ? [selected.id] : visibleFrameworkEntities(state).slice(0, 3).map((entity) => entity.id);
 };
 
 const checkedGridEntityIds = (root: HTMLElement): string[] => (

@@ -2,12 +2,19 @@ import {
   cloneState,
   numberField,
   stringField,
+  type EntityType,
   type FrameworkId,
   type RelationType,
   type SchemaField,
   type SyncrelEntity,
+  type SyncrelRelation,
   type SyncrelState,
 } from "./types";
+import {
+  FRAMEWORK_CANVAS_FIELD,
+  entityFrameworkCanvas,
+  scopeLegacyEntitiesToFramework,
+} from "./framework-scope";
 
 export interface FrameworkTemplate {
   id: FrameworkId;
@@ -504,16 +511,20 @@ export const enabledFrameworks = (state: SyncrelState): FrameworkTemplate[] => {
 
 export class FrameworkManager {
   applyTemplate(state: SyncrelState, templateId: FrameworkId): SyncrelState {
-    if (templateId === "rice") return this.applyRice(state);
-    if (templateId === "story-map") return this.applyStoryMap(state);
-    if (templateId === "revenue") return this.applyRevenue(state);
-    return this.applySchemaOnly(state, templateId);
+    const template = frameworkTemplate(templateId);
+    const legacyScope = state.workspace.activeFramework ?? templateId;
+    const prepared = ensureFrameworkCanvas(
+      scopeLegacyEntitiesToFramework(state, legacyScope),
+      template,
+    );
+    if (templateId === "rice") return this.applyRice(prepared);
+    if (templateId === "story-map") return this.applyStoryMap(prepared);
+    if (templateId === "revenue") return this.applyRevenue(prepared);
+    return this.applySchemaOnly(prepared, templateId);
   }
 
   enableTemplate(state: SyncrelState, templateId: FrameworkId): SyncrelState {
-    const wasEnabled = frameworkIsEnabled(state, templateId);
-    const next = this.applyTemplate(state, templateId);
-    return wasEnabled ? next : withStarterNotes(next, frameworkTemplate(templateId));
+    return this.applyTemplate(state, templateId);
   }
 
   removeTemplate(state: SyncrelState, templateId: FrameworkId): SyncrelState {
@@ -537,9 +548,10 @@ export class FrameworkManager {
 
   private applyRice(state: SyncrelState): SyncrelState {
     const next = this.withSchema(state, riceFields, impactRelations);
+    const scopedEntities = next.entities.filter((entity) => entityFrameworkCanvas(entity) === "rice");
     const maxValue = Math.max(
       1,
-      ...next.entities.map((entity) => {
+      ...scopedEntities.map((entity) => {
         const reach = numberField(entity.fields, "reach");
         const impact = numberField(entity.fields, "impact", 1);
         const confidence = numberField(entity.fields, "confidence", 100) / 100;
@@ -548,6 +560,7 @@ export class FrameworkManager {
     );
 
     next.entities = next.entities.map((entity) => {
+      if (entityFrameworkCanvas(entity) !== "rice") return entity;
       if (entity.type !== "feature" && entity.type !== "deliverable") return entity;
       const reach = numberField(entity.fields, "reach");
       const impact = numberField(entity.fields, "impact", 1);
@@ -581,11 +594,16 @@ export class FrameworkManager {
 
   private applyStoryMap(state: SyncrelState): SyncrelState {
     const next = this.withSchema(state, storyMapFields, impactRelations);
-    const configuredSteps = unique(next.entities.map((entity) => stringField(entity.fields, "backboneStep", "")));
+    const scopedEntities = next.entities.filter((entity) => entityFrameworkCanvas(entity) === "story-map");
+    const configuredSteps = unique(scopedEntities.map((entity) => stringField(entity.fields, "backboneStep", "")));
     const steps = configuredSteps.length > 1 ? configuredSteps : ["Discover", "Evaluate", "Adopt"];
     const releases = ["MVP", "Release 1.1", "Future"];
+    let scopedIndex = 0;
 
-    next.entities = next.entities.map((entity, index) => {
+    next.entities = next.entities.map((entity) => {
+      if (entityFrameworkCanvas(entity) !== "story-map") return entity;
+      const index = scopedIndex;
+      scopedIndex += 1;
       const defaultStep = steps[index % steps.length] ?? "Discover";
       const defaultRelease = releases[Math.floor(index / steps.length) % releases.length] ?? "MVP";
       const step = stringField(entity.fields, "backboneStep", defaultStep);
@@ -617,8 +635,12 @@ export class FrameworkManager {
 
   private applyRevenue(state: SyncrelState): SyncrelState {
     const next = this.withSchema(state, revenueFields, impactRelations);
+    let scopedIndex = 0;
 
-    next.entities = next.entities.map((entity, index) => {
+    next.entities = next.entities.map((entity) => {
+      if (entityFrameworkCanvas(entity) !== "revenue") return entity;
+      const index = scopedIndex;
+      scopedIndex += 1;
       const contractValue = numberField(entity.fields, "contractValue");
       const urgency = stringField(entity.fields, "clientUrgency", "Medium");
       const urgencyMultiplier = urgency === "High" ? 1.2 : 1;
@@ -641,20 +663,30 @@ export class FrameworkManager {
       };
     });
 
-    next.entities.sort((a, b) => numberField(b.fields, "weightedPipelineValue") - numberField(a.fields, "weightedPipelineValue"));
+    const revenueEntities = next.entities
+      .filter((entity) => entityFrameworkCanvas(entity) === "revenue")
+      .sort((a, b) => numberField(b.fields, "weightedPipelineValue") - numberField(a.fields, "weightedPipelineValue"));
+    const otherEntities = next.entities.filter((entity) => entityFrameworkCanvas(entity) !== "revenue");
+    next.entities = [...revenueEntities, ...otherEntities];
     return this.stamp(next, "revenue");
   }
 
   private applySchemaOnly(state: SyncrelState, templateId: FrameworkId): SyncrelState {
     const template = frameworkTemplate(templateId);
     const next = this.withSchema(state, template.fields, impactRelations);
-    next.entities = next.entities.map((entity, index) => ({
-      ...entity,
-      fields: {
-        ...defaultFields(templateId, index),
-        ...entity.fields,
-      },
-    }));
+    let scopedIndex = 0;
+    next.entities = next.entities.map((entity) => {
+      if (entityFrameworkCanvas(entity) !== templateId) return entity;
+      const index = scopedIndex;
+      scopedIndex += 1;
+      return {
+        ...entity,
+        fields: {
+          ...defaultFields(templateId, index),
+          ...entity.fields,
+        },
+      };
+    });
     return this.stamp(next, templateId);
   }
 
@@ -666,6 +698,7 @@ export class FrameworkManager {
   }
 
   private stamp(state: SyncrelState, templateId: FrameworkId): SyncrelState {
+    const selectedEntityId = state.entities.find((entity) => entityFrameworkCanvas(entity) === templateId)?.id ?? null;
     return {
       ...state,
       workspace: {
@@ -675,6 +708,8 @@ export class FrameworkManager {
           ...(state.workspace.enabledFrameworks ?? []),
           templateId,
         ]),
+        selectedEntityId,
+        selectedRelationId: null,
         updatedAt: Date.now(),
       },
     };
@@ -921,79 +956,41 @@ const uniqueFrameworkIds = (ids: FrameworkId[]): FrameworkId[] => {
   return Array.from(new Set(valid));
 };
 
-const frameworkIsEnabled = (state: SyncrelState, templateId: FrameworkId): boolean => {
-  const ids = state.workspace.enabledFrameworks?.length
-    ? state.workspace.enabledFrameworks
-    : state.workspace.activeFramework
-      ? [state.workspace.activeFramework]
-      : [];
-  return ids.includes(templateId);
-};
-
-const starterNotePrompts = [
-  {
-    role: "context",
-    label: "context",
-    prompts: [
-      "What situation are we exploring?",
-      "Who is affected?",
-      "What outcome would make this worth doing?",
-    ],
-  },
-  {
-    role: "ideas",
-    label: "ideas",
-    prompts: [
-      "What options could we try?",
-      "What is the smallest useful version?",
-      "What can we combine, remove, or change?",
-    ],
-  },
-  {
-    role: "questions",
-    label: "questions",
-    prompts: [
-      "What is still unknown?",
-      "What evidence would change our mind?",
-      "What risk should we test first?",
-    ],
-  },
-] as const;
-
-const withStarterNotes = (state: SyncrelState, template: FrameworkTemplate): SyncrelState => {
-  const hasStarterNotes = state.entities.some((entity) => (
-    entity.type === "note" && entity.fields.frameworkStarterFramework === template.id
-  ));
-  if (hasStarterNotes) return state;
+const ensureFrameworkCanvas = (state: SyncrelState, template: FrameworkTemplate): SyncrelState => {
+  const hasCanvasContent = state.entities.some((entity) => entityFrameworkCanvas(entity) === template.id);
+  if (hasCanvasContent) return state;
 
   const now = Date.now();
   const usedIds = new Set(state.entities.map((entity) => entity.id));
-  const anchor = starterNoteAnchor(state.entities);
-  const notes = starterNotePrompts.map((prompt, index): SyncrelEntity => {
-    const name = `${template.shortLabel} ${prompt.label}`;
+  const blueprints = starterBlueprints(template);
+  const entities = blueprints.map((blueprint, index): SyncrelEntity => {
     return {
-      id: uniqueStarterNoteId(usedIds, template.id, prompt.role),
-      type: "note",
-      name,
-      status: "active",
+      id: uniqueStarterEntityId(usedIds, template.id, blueprint.role),
+      type: blueprint.type,
+      name: blueprint.name,
+      status: blueprint.status,
       fields: {
         ...defaultFields(template.id, index),
+        ...blueprint.fields,
+        [FRAMEWORK_CANVAS_FIELD]: template.id,
         frameworkStarterFramework: template.id,
-        frameworkStarterRole: prompt.role,
+        frameworkStarterRole: blueprint.role,
       },
-      doc: starterNoteDoc(template, prompt.label, prompt.prompts),
-      position: {
-        x: anchor.x + index * 228,
-        y: anchor.y,
-      },
+      doc: starterDoc(template, blueprint),
+      position: blueprint.position,
       createdAt: now,
       updatedAt: now,
     };
   });
+  const relations = starterRelations(template.id, entities, now);
 
   return {
     ...state,
-    entities: [...state.entities, ...notes],
+    entities: [...state.entities, ...entities],
+    relations: [
+      ...state.relations.filter((relation) => !relations.some((item) => item.id === relation.id)),
+      ...relations,
+    ],
     workspace: {
       ...state.workspace,
       updatedAt: now,
@@ -1001,22 +998,203 @@ const withStarterNotes = (state: SyncrelState, template: FrameworkTemplate): Syn
   };
 };
 
-const starterNoteAnchor = (entities: SyncrelEntity[]): { x: number; y: number } => {
-  if (entities.length === 0) return { x: 160, y: 170 };
-  const minX = Math.min(...entities.map((entity) => entity.position.x));
-  const maxY = Math.max(...entities.map((entity) => entity.position.y));
-  return {
-    x: Math.max(80, minX),
-    y: Math.max(160, maxY + 150),
-  };
+type StarterRole = "outcome" | "segment" | "baseline" | "lever" | "bet";
+
+interface StarterBlueprint {
+  role: StarterRole;
+  type: EntityType;
+  name: string;
+  status: SyncrelEntity["status"];
+  fields: Record<string, unknown>;
+  position: { x: number; y: number };
+  why: string;
+  next: string[];
+  poll: string;
+}
+
+const starterBlueprints = (template: FrameworkTemplate): StarterBlueprint[] => {
+  if (template.id === "kano") return kanoStarterBlueprints();
+
+  const lens = template.shortLabel;
+  const fieldList = template.fields.slice(0, 4).map((field) => field.label).join(", ");
+  return [
+    {
+      role: "outcome",
+      type: "goal",
+      name: `${lens} outcome to protect`,
+      status: "active",
+      fields: {},
+      position: { x: 150, y: 150 },
+      why: `Define the outcome this ${template.label} canvas should improve before scoring any ideas.`,
+      next: [
+        "Replace the sample wording with one measurable product or business outcome.",
+        "Write the decision deadline and who owns it.",
+        `Use ${fieldList || "the framework fields"} as the evidence checklist.`,
+      ],
+      poll: "Which outcome would make this framework worth using this week?",
+    },
+    {
+      role: "segment",
+      type: "actor",
+      name: `${lens} customer segment`,
+      status: "active",
+      fields: {},
+      position: { x: 420, y: 150 },
+      why: "A framework is only useful when the customer, buyer, user, or stakeholder lens is explicit.",
+      next: [
+        "Name the segment and the moment where they feel the problem.",
+        "Add the strongest qualitative or quantitative signal you already have.",
+        "Connect this segment to each candidate card that depends on it.",
+      ],
+      poll: "Which segment should shape this decision first?",
+    },
+    {
+      role: "baseline",
+      type: "feature",
+      name: `${lens} baseline bet`,
+      status: "active",
+      fields: {},
+      position: { x: 150, y: 360 },
+      why: "Start with the safest viable bet so the canvas has an anchor, not an empty brainstorming prompt.",
+      next: [
+        "Replace this sample with your real product idea.",
+        "Fill every framework field with a rough first estimate.",
+        "Write the smallest version that could create evidence in one sprint.",
+      ],
+      poll: "Is this baseline bet good enough to compare against?",
+    },
+    {
+      role: "lever",
+      type: "feature",
+      name: `${lens} high-leverage alternative`,
+      status: "active",
+      fields: {},
+      position: { x: 420, y: 360 },
+      why: "A good starter canvas gives you a meaningful contrast immediately.",
+      next: [
+        "Make this a bolder alternative to the baseline card.",
+        "Use the fields to show why it might win or lose.",
+        "Capture the riskiest assumption before anyone starts building.",
+      ],
+      poll: "Does this alternative deserve discovery time?",
+    },
+    {
+      role: "bet",
+      type: "deliverable",
+      name: `${lens} decision memo`,
+      status: "active",
+      fields: {},
+      position: { x: 690, y: 360 },
+      why: "Turn the canvas into an actual decision artifact while the reasoning is fresh.",
+      next: [
+        "Summarize the recommended bet.",
+        "List what would change the decision.",
+        "Open the spec panel and turn this into a reader-ready memo.",
+      ],
+      poll: "Inline poll to add: Which option should we commit to next?",
+    },
+  ];
 };
 
-const uniqueStarterNoteId = (
+const kanoStarterBlueprints = (): StarterBlueprint[] => [
+  {
+    role: "outcome",
+    type: "goal",
+    name: "Kano outcome to protect",
+    status: "active",
+    fields: { kanoConfidence: 75 },
+    position: { x: 150, y: 150 },
+    why: "Kano works best when the team names the customer emotion it refuses to break.",
+    next: [
+      "Write the customer promise that must remain true.",
+      "Choose the product moment where satisfaction or frustration is easiest to observe.",
+      "Use this as the anchor for every must-have, performance, and delighter card.",
+    ],
+    poll: "Which customer emotion matters most in this workflow?",
+  },
+  {
+    role: "segment",
+    type: "actor",
+    name: "Kano customer segment",
+    status: "active",
+    fields: { kanoConfidence: 70 },
+    position: { x: 420, y: 150 },
+    why: "The same feature can be a delighter for one segment and table stakes for another.",
+    next: [
+      "Replace this with the exact user or buyer segment.",
+      "Add the trigger moment where expectations are formed.",
+      "Attach interview notes, tickets, or usage signals before scoring.",
+    ],
+    poll: "Which segment should classify these expectations?",
+  },
+  {
+    role: "baseline",
+    type: "feature",
+    name: "Kano must-have baseline",
+    status: "active",
+    fields: {
+      kanoCategory: "Must-have",
+      satisfaction: 1,
+      dissatisfaction: 5,
+      kanoConfidence: 80,
+    },
+    position: { x: 150, y: 360 },
+    why: "Must-haves rarely create delight, but missing them destroys trust.",
+    next: [
+      "Replace this sample with your real product idea.",
+      "Describe the failure state customers will not forgive.",
+      "Add the evidence that proves this is table stakes.",
+    ],
+    poll: "Would users consider this broken if it were missing?",
+  },
+  {
+    role: "lever",
+    type: "feature",
+    name: "Kano performance lever",
+    status: "active",
+    fields: {
+      kanoCategory: "Performance",
+      satisfaction: 4,
+      dissatisfaction: 3,
+      kanoConfidence: 65,
+    },
+    position: { x: 420, y: 360 },
+    why: "Performance features create a visible more-is-better tradeoff.",
+    next: [
+      "Name the measurable slider customers care about.",
+      "Set a minimum acceptable level and a remarkable level.",
+      "Capture what cost or complexity rises with better performance.",
+    ],
+    poll: "How much better does this need to be before users notice?",
+  },
+  {
+    role: "bet",
+    type: "deliverable",
+    name: "Kano delighter bet",
+    status: "active",
+    fields: {
+      kanoCategory: "Delighter",
+      satisfaction: 5,
+      dissatisfaction: 1,
+      kanoConfidence: 55,
+    },
+    position: { x: 690, y: 360 },
+    why: "Delighters are bets on surprise, so they need a tight validation loop.",
+    next: [
+      "Write the smallest prototype that could create delight.",
+      "Decide what signal proves the delight is real.",
+      "Open the spec panel and ask readers to vote before build starts.",
+    ],
+    poll: "Inline poll to add: Which delighter should we prototype first?",
+  },
+];
+
+const uniqueStarterEntityId = (
   usedIds: Set<string>,
   frameworkId: FrameworkId,
-  role: typeof starterNotePrompts[number]["role"],
+  role: StarterRole,
 ): string => {
-  const seed = `note-${frameworkId}-${role}`;
+  const seed = `starter-${frameworkId}-${role}`;
   if (!usedIds.has(seed)) {
     usedIds.add(seed);
     return seed;
@@ -1028,12 +1206,41 @@ const uniqueStarterNoteId = (
   return id;
 };
 
-const starterNoteDoc = (
+const starterRelations = (
+  frameworkId: FrameworkId,
+  entities: SyncrelEntity[],
+  now: number,
+): SyncrelRelation[] => {
+  const byRole = new Map(entities.map((entity) => [entity.fields.frameworkStarterRole, entity]));
+  const links: Array<{ from: StarterRole; to: StarterRole; type: string; label: string }> = [
+    { from: "outcome", to: "segment", type: "drives", label: "frames" },
+    { from: "segment", to: "baseline", type: "signal-origin", label: "expects" },
+    { from: "segment", to: "lever", type: "signal-origin", label: "values" },
+    { from: "lever", to: "bet", type: "drives", label: "informs" },
+  ];
+  return links.flatMap((link) => {
+    const from = byRole.get(link.from);
+    const to = byRole.get(link.to);
+    if (!from || !to) return [];
+    return [{
+      id: `rel-starter-${frameworkId}-${link.from}-${link.to}`,
+      fromId: from.id,
+      toId: to.id,
+      type: link.type,
+      label: link.label,
+      createdAt: now,
+    }];
+  });
+};
+
+const starterDoc = (
   template: FrameworkTemplate,
-  label: string,
-  prompts: readonly string[],
+  blueprint: StarterBlueprint,
 ): string => (
-  `# ${template.shortLabel} ${label}\n\n` +
-  "Use this note with any product, service, workflow, or decision.\n\n" +
-  prompts.map((prompt) => `- ${prompt}`).join("\n")
+  `# ${blueprint.name}\n\n` +
+  `## How to use this starter canvas\n` +
+  `This is a high-quality starting point for ${template.label}. Replace the sample wording with your real product, service, workflow, or decision.\n\n` +
+  `## Why it matters\n${blueprint.why}\n\n` +
+  `## Do next\n${blueprint.next.map((item) => `- ${item}`).join("\n")}\n\n` +
+  `## Reader feedback\n${blueprint.poll}\n`
 );

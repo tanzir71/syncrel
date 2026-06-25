@@ -1,4 +1,5 @@
 import type { SyncrelEntity, SyncrelState } from "../domain/types";
+import { visibleFrameworkEntities } from "../domain/framework-scope";
 
 export const escapeHtml = (value: unknown): string => String(value ?? "")
   .replaceAll("&", "&amp;")
@@ -7,9 +8,10 @@ export const escapeHtml = (value: unknown): string => String(value ?? "")
   .replaceAll('"', "&quot;")
   .replaceAll("'", "&#039;");
 
-export const selectedEntity = (state: SyncrelState): SyncrelEntity | null => (
-  state.entities.find((entity) => entity.id === state.workspace.selectedEntityId) ?? state.entities[0] ?? null
-);
+export const selectedEntity = (state: SyncrelState): SyncrelEntity | null => {
+  const entities = visibleFrameworkEntities(state);
+  return entities.find((entity) => entity.id === state.workspace.selectedEntityId) ?? entities[0] ?? null;
+};
 
 export const numberFormat = new Intl.NumberFormat("en", {
   maximumFractionDigits: 2,
