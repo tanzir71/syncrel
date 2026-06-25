@@ -1019,14 +1019,19 @@ textarea::-webkit-scrollbar-thumb {
 
 .map-surface {
   position: relative;
-  overflow: auto;
+  overflow: hidden;
   cursor: grab;
   --map-zoom: 1;
+  --map-grid-size: 22px;
+  --map-grid-x: 0px;
+  --map-grid-y: 0px;
   background:
     linear-gradient(#eef1f5 1px, transparent 1px),
     linear-gradient(90deg, #eef1f5 1px, transparent 1px),
     #ffffff;
-  background-size: 22px 22px;
+  background-position: var(--map-grid-x) var(--map-grid-y);
+  background-size: var(--map-grid-size) var(--map-grid-size);
+  touch-action: none;
 }
 
 .map-surface.is-panning {
@@ -1043,19 +1048,20 @@ textarea::-webkit-scrollbar-thumb {
 }
 
 .map-world-frame {
-  position: relative;
-  width: 1100px;
-  height: 780px;
+  position: absolute;
+  inset: 0;
+  overflow: visible;
 }
 
 .map-world {
   position: absolute;
   left: 0;
   top: 0;
-  width: 1100px;
-  height: 780px;
+  width: 1px;
+  height: 1px;
   transform: scale(var(--map-zoom));
   transform-origin: 0 0;
+  will-change: transform;
 }
 
 .map-overlay {
@@ -1096,10 +1102,11 @@ textarea::-webkit-scrollbar-thumb {
 
 .map-links {
   position: absolute;
-  left: 0;
-  top: 0;
-  width: 1100px;
-  height: 780px;
+  left: -500000px;
+  top: -500000px;
+  width: 1000000px;
+  height: 1000000px;
+  overflow: visible;
   pointer-events: auto;
 }
 

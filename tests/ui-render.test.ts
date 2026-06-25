@@ -209,6 +209,24 @@ describe("UI render contracts", () => {
     expect(overlayIndex).toBeGreaterThan(worldIndex);
   });
 
+  it("renders the spatial map as an infinite camera surface instead of a finite scroll frame", () => {
+    const html = renderSpatialMap(state());
+    const css = styles();
+
+    expect(html).toContain('data-infinite-canvas="true"');
+    expect(html).toContain('data-camera-x');
+    expect(html).toContain('data-camera-y');
+    expect(html).toContain("<b>Scroll</b> to zoom");
+    expect(html).toContain("drag empty canvas to pan forever");
+    expect(html).not.toContain("Wheel / trackpad</b> to pan");
+    expect(html).toContain('viewBox="-500000 -500000 1000000 1000000"');
+    expect(html).not.toContain('viewBox="0 0 1100 780"');
+    expect(css).toContain(".map-surface {\n  position: relative;\n  overflow: hidden;");
+    expect(css).toContain(".map-world-frame {\n  position: absolute;\n  inset: 0;");
+    expect(css).not.toContain(".map-surface {\n  position: relative;\n  overflow: auto;");
+    expect(css).not.toContain("width: 1100px;\n  height: 780px;");
+  });
+
   it("renders a schema builder in the Fields panel instead of only row editing", () => {
     const html = renderStructuralGrid(state());
 

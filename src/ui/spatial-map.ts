@@ -16,7 +16,9 @@ export const CARD_ANCHOR_X = CARD_WIDTH / 2; // 92
 export const CARD_ANCHOR_Y = 42;
 export const MAP_WORLD_WIDTH = 1100;
 export const MAP_WORLD_HEIGHT = 780;
-export const MAP_PAN_MARGIN = 900;
+export const MAP_INFINITE_CANVAS_SIZE = 1000000;
+export const MAP_INFINITE_CANVAS_ORIGIN = MAP_INFINITE_CANVAS_SIZE / 2;
+export const MAP_PAN_MARGIN = MAP_INFINITE_CANVAS_ORIGIN;
 
 export const renderSpatialMap = (state: SyncrelState): string => {
   const selectedId = state.workspace.selectedEntityId;
@@ -56,9 +58,9 @@ export const renderSpatialMap = (state: SyncrelState): string => {
       <div class="panel-head">
         <div>
           <h2>Spatial Map</h2>
-          <span>${state.entities.length} entities · ${state.relations.length} relations</span>
+          <span>${state.entities.length} entities - ${state.relations.length} relations</span>
         </div>
-        <form class="connect-form" data-connect-form title="Pick a type, then drag a card's + handle onto another card — or use this fallback.">
+        <form class="connect-form" data-connect-form title="Pick a type, then drag a card's + handle onto another card - or use this fallback.">
           <select name="targetId" aria-label="Relation target">
             ${state.entities.map((entity) => `<option value="${escapeHtml(entity.id)}">${escapeHtml(entity.name)}</option>`).join("")}
           </select>
@@ -68,10 +70,20 @@ export const renderSpatialMap = (state: SyncrelState): string => {
           <button type="submit">Link</button>
         </form>
       </div>
-      <div class="map-surface" data-map-surface data-pan-surface="all-tools" data-pan-origin="centered" data-pan-margin="${MAP_PAN_MARGIN}" data-zoom="1">
+      <div
+        class="map-surface"
+        data-map-surface
+        data-infinite-canvas="true"
+        data-pan-surface="all-tools"
+        data-pan-origin="centered"
+        data-pan-margin="${MAP_PAN_MARGIN}"
+        data-zoom="1"
+        data-camera-x="${MAP_WORLD_WIDTH / 2}"
+        data-camera-y="${MAP_WORLD_HEIGHT / 2}"
+      >
         <div class="map-world-frame" data-map-world-frame>
           <div class="map-world" data-map-world>
-        <svg class="map-links" viewBox="0 0 ${MAP_WORLD_WIDTH} ${MAP_WORLD_HEIGHT}" preserveAspectRatio="none" aria-hidden="true">
+        <svg class="map-links" viewBox="-${MAP_INFINITE_CANVAS_ORIGIN} -${MAP_INFINITE_CANVAS_ORIGIN} ${MAP_INFINITE_CANVAS_SIZE} ${MAP_INFINITE_CANVAS_SIZE}" preserveAspectRatio="none" aria-hidden="true">
           <defs>
             <marker id="map-arrowhead" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto" markerUnits="userSpaceOnUse">
               <path d="M0,0 L7,3.2 L0,6.4 Z" class="map-arrow" />
@@ -81,7 +93,7 @@ export const renderSpatialMap = (state: SyncrelState): string => {
         </svg>
         ${state.entities.map((entity) => renderCard(entity, entity.id === selectedId)).join("")}
         ${state.entities.length === 0 ? renderMapEmptyState() : ""}
-        <div class="map-hint"><b>Scroll</b> to zoom · <b>Double-click</b> to create · <b>drag cards</b> to arrange · drag empty canvas to pan · drag <b>+</b> to link</div>
+        <div class="map-hint"><b>Scroll</b> to zoom - <b>Double-click</b> to create - drag empty canvas to pan forever - drag <b>+</b> to link</div>
           </div>
         </div>
       </div>
@@ -119,7 +131,7 @@ const renderCard = (entity: SyncrelEntity, selected: boolean): string => {
         ${revenue === null ? "" : `<span>${currencyFormat.format(revenue)}</span>`}
       </div>
       <div class="map-card__bar"><span style="width:${Math.max(8, scale * 100)}%"></span></div>
-      ${selected ? `<button type="button" class="map-card__delete" data-delete-entity="${escapeHtml(entity.id)}" title="Delete entity" aria-label="Delete ${escapeHtml(entity.name)}">×</button>` : ""}
+      ${selected ? `<button type="button" class="map-card__delete" data-delete-entity="${escapeHtml(entity.id)}" title="Delete entity" aria-label="Delete ${escapeHtml(entity.name)}">x</button>` : ""}
       ${selected ? `
         <button type="button" class="map-card__quick map-card__quick--right" data-quick-source="${escapeHtml(entity.id)}" data-quick-create="right" title="Create linked node to the right" aria-label="Create linked node to the right">+</button>
         <button type="button" class="map-card__quick map-card__quick--bottom" data-quick-source="${escapeHtml(entity.id)}" data-quick-create="bottom" title="Create linked node below" aria-label="Create linked node below">+</button>
@@ -220,12 +232,12 @@ const renderRelationInspector = (state: SyncrelState, relation: SyncrelRelation)
   const to = state.entities.find((entity) => entity.id === relation.toId);
   return `
     <form class="relation-inspector" data-relation-form data-relation-id="${escapeHtml(relation.id)}">
-      <span>${escapeHtml(from?.name ?? relation.fromId)} → ${escapeHtml(to?.name ?? relation.toId)}</span>
+      <span>${escapeHtml(from?.name ?? relation.fromId)} -> ${escapeHtml(to?.name ?? relation.toId)}</span>
       <select data-relation-type="${escapeHtml(relation.id)}" aria-label="Relation type">
         ${relationTypeOptions(state, relation.type)}
       </select>
       <input data-relation-label="${escapeHtml(relation.id)}" aria-label="Relation label" value="${escapeHtml(relation.label)}" />
-      <button type="button" data-delete-relation="${escapeHtml(relation.id)}" title="Delete relation" aria-label="Delete relation">×</button>
+      <button type="button" data-delete-relation="${escapeHtml(relation.id)}" title="Delete relation" aria-label="Delete relation">x</button>
     </form>
   `;
 };

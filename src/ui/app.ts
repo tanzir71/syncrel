@@ -3,7 +3,7 @@ import type { EntityStatus, EntityType, FieldType, FrameworkId, SyncrelState } f
 import { enabledFrameworks, frameworkCatalog, frameworkTemplate } from "../domain/framework-manager";
 import { renderFeedbackPanel } from "./feedback-panel";
 import { renderFrameworkLibrary } from "./framework-library";
-import { renderSpatialMap, CARD_ANCHOR_X, CARD_ANCHOR_Y, MAP_PAN_MARGIN, MAP_WORLD_HEIGHT, MAP_WORLD_WIDTH } from "./spatial-map";
+import { renderSpatialMap, CARD_ANCHOR_X, CARD_ANCHOR_Y, MAP_WORLD_HEIGHT, MAP_WORLD_WIDTH } from "./spatial-map";
 import { renderSpecEditor } from "./spec-editor";
 import { renderStructuralGrid } from "./structural-grid";
 import { renderSettingsPanel, renderSurveyPanel } from "./dialogs";
@@ -16,6 +16,7 @@ const TUTORIAL_KEY = "syncrel:tutorial-seen";
 const MAP_ZOOM_MIN = 0.35;
 const MAP_ZOOM_MAX = 2.5;
 const MAP_ZOOM_STEP = 0.15;
+const MAP_GRID_BASE_SIZE = 22;
 const FRAMEWORK_TOPBAR_LIMIT = 3;
 
 export type CanvasTool = "select" | "hand" | "node" | "connector" | "note";
@@ -681,13 +682,6 @@ const wireEvents = (root: HTMLElement, store: SyncrelStore): void => {
     }
   });
 
-  root.addEventListener("scroll", (event) => {
-    const target = event.target;
-    if (target instanceof HTMLElement && target.matches("[data-map-surface]")) {
-      rememberMapScroll(root, target);
-    }
-  }, true);
-
   root.addEventListener("change", (event) => {
     const target = event.target;
     if (!(target instanceof HTMLElement)) return;
@@ -1158,36 +1152,50 @@ const setMapZoom = (
   const anchorClientY = anchor?.clientY ?? rect.top + rect.height / 2;
   const anchorX = anchorClientX - rect.left;
   const anchorY = anchorClientY - rect.top;
-  const worldX = (surface.scrollLeft + anchorX - mapPanOffset(current)) / current;
-  const worldY = (surface.scrollTop + anchorY - mapPanOffset(current)) / current;
+  const size = surfaceViewportSize(surface);
+  const camera = getMapCamera(root);
+  const worldX = camera.x + (anchorX - size.width / 2) / current;
+  const worldY = camera.y + (anchorY - size.height / 2) / current;
 
   root.dataset.mapZoom = String(next);
+  writeMapCamera(root, {
+    x: worldX - (anchorX - size.width / 2) / next,
+    y: worldY - (anchorY - size.height / 2) / next,
+  });
   applyMapZoom(root, next);
-  surface.scrollLeft = worldX * next + mapPanOffset(next) - anchorX;
-  surface.scrollTop = worldY * next + mapPanOffset(next) - anchorY;
-  rememberMapScroll(root, surface);
 };
 
 const applyMapZoom = (root: HTMLElement, zoom: number): void => {
   const surface = root.querySelector<HTMLElement>("[data-map-surface]");
   const frame = root.querySelector<HTMLElement>("[data-map-world-frame]");
   const world = root.querySelector<HTMLElement>("[data-map-world]");
-  const offset = mapPanOffset(zoom);
+  const next = clampZoom(zoom);
+  const camera = getMapCamera(root);
+  root.dataset.mapZoom = String(next);
+  writeMapCamera(root, camera);
   if (surface) {
-    surface.dataset.zoom = String(zoom);
-    surface.style.setProperty("--map-zoom", String(zoom));
+    const size = surfaceViewportSize(surface);
+    const offsetX = size.width / 2 - camera.x * next;
+    const offsetY = size.height / 2 - camera.y * next;
+    const gridSize = Math.max(4, MAP_GRID_BASE_SIZE * next);
+    surface.dataset.zoom = String(next);
+    surface.dataset.cameraX = formatCameraValue(camera.x);
+    surface.dataset.cameraY = formatCameraValue(camera.y);
+    surface.style.setProperty("--map-zoom", String(next));
+    surface.style.setProperty("--map-grid-size", `${gridSize}px`);
+    surface.style.setProperty("--map-grid-x", `${positiveModulo(offsetX, gridSize)}px`);
+    surface.style.setProperty("--map-grid-y", `${positiveModulo(offsetY, gridSize)}px`);
+    if (world) {
+      world.style.left = "0px";
+      world.style.top = "0px";
+      world.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${next})`;
+    }
   }
   if (frame) {
-    frame.style.width = `${(MAP_WORLD_WIDTH + MAP_PAN_MARGIN * 2) * zoom}px`;
-    frame.style.height = `${(MAP_WORLD_HEIGHT + MAP_PAN_MARGIN * 2) * zoom}px`;
+    frame.style.width = "";
+    frame.style.height = "";
   }
-  if (world) {
-    world.style.left = `${offset}px`;
-    world.style.top = `${offset}px`;
-    world.style.transform = `scale(${zoom})`;
-  }
-  if (surface) restoreOrInitializeMapScroll(root, surface, zoom);
-  updateZoomControls(root, zoom);
+  updateZoomControls(root, next);
 };
 
 const updateZoomControls = (root: HTMLElement, zoom: number): void => {
@@ -1208,47 +1216,79 @@ const clampZoom = (value: number): number => (
 const mapPoint = (surface: HTMLElement, event: { clientX: number; clientY: number }): { x: number; y: number } => {
   const rect = surface.getBoundingClientRect();
   const zoom = readSurfaceZoom(surface);
+  const camera = readSurfaceCamera(surface);
+  const size = surfaceViewportSize(surface);
   return {
-    x: (event.clientX - rect.left + surface.scrollLeft - mapPanOffset(zoom)) / zoom,
-    y: (event.clientY - rect.top + surface.scrollTop - mapPanOffset(zoom)) / zoom,
+    x: camera.x + (event.clientX - rect.left - size.width / 2) / zoom,
+    y: camera.y + (event.clientY - rect.top - size.height / 2) / zoom,
   };
-};
-
-const mapPanOffset = (zoom: number): number => MAP_PAN_MARGIN * zoom;
-
-const restoreOrInitializeMapScroll = (root: HTMLElement, surface: HTMLElement, zoom: number): void => {
-  if (root.dataset.mapPanInitialized === "1") {
-    const storedLeft = Number(root.dataset.mapScrollLeft);
-    const storedTop = Number(root.dataset.mapScrollTop);
-    if (Number.isFinite(storedLeft)) surface.scrollLeft = storedLeft;
-    if (Number.isFinite(storedTop)) surface.scrollTop = storedTop;
-    return;
-  }
-
-  const scroll = defaultMapScroll(surface, zoom);
-  surface.scrollLeft = scroll.left;
-  surface.scrollTop = scroll.top;
-  root.dataset.mapPanInitialized = "1";
-  rememberMapScroll(root, surface);
-};
-
-const defaultMapScroll = (surface: HTMLElement, zoom: number): { left: number; top: number } => {
-  const offset = mapPanOffset(zoom);
-  return {
-    left: Math.max(0, offset - Math.max(0, surface.clientWidth - MAP_WORLD_WIDTH * zoom) / 2),
-    top: Math.max(0, offset - Math.max(0, surface.clientHeight - MAP_WORLD_HEIGHT * zoom) / 2),
-  };
-};
-
-const rememberMapScroll = (root: HTMLElement, surface: HTMLElement): void => {
-  root.dataset.mapScrollLeft = String(surface.scrollLeft);
-  root.dataset.mapScrollTop = String(surface.scrollTop);
 };
 
 const readSurfaceZoom = (surface: HTMLElement): number => {
   const value = Number(surface.dataset.zoom ?? 1);
   return Number.isFinite(value) && value > 0 ? value : 1;
 };
+
+interface MapCamera {
+  x: number;
+  y: number;
+}
+
+const defaultMapCamera = (): MapCamera => ({
+  x: MAP_WORLD_WIDTH / 2,
+  y: MAP_WORLD_HEIGHT / 2,
+});
+
+const getMapCamera = (root: HTMLElement): MapCamera => {
+  const fallback = defaultMapCamera();
+  const x = Number(root.dataset.mapCameraX);
+  const y = Number(root.dataset.mapCameraY);
+  return {
+    x: Number.isFinite(x) ? x : fallback.x,
+    y: Number.isFinite(y) ? y : fallback.y,
+  };
+};
+
+const writeMapCamera = (root: HTMLElement, camera: MapCamera): void => {
+  root.dataset.mapCameraX = formatCameraValue(camera.x);
+  root.dataset.mapCameraY = formatCameraValue(camera.y);
+  const surface = root.querySelector<HTMLElement>("[data-map-surface]");
+  if (surface) {
+    surface.dataset.cameraX = formatCameraValue(camera.x);
+    surface.dataset.cameraY = formatCameraValue(camera.y);
+  }
+};
+
+const setMapCamera = (root: HTMLElement, camera: MapCamera): void => {
+  writeMapCamera(root, camera);
+  applyMapZoom(root, getMapZoom(root));
+};
+
+const readSurfaceCamera = (surface: HTMLElement): MapCamera => {
+  const fallback = defaultMapCamera();
+  const x = Number(surface.dataset.cameraX);
+  const y = Number(surface.dataset.cameraY);
+  return {
+    x: Number.isFinite(x) ? x : fallback.x,
+    y: Number.isFinite(y) ? y : fallback.y,
+  };
+};
+
+const surfaceViewportSize = (surface: HTMLElement): { width: number; height: number } => {
+  const rect = surface.getBoundingClientRect();
+  return {
+    width: rect.width || surface.clientWidth || 1,
+    height: rect.height || surface.clientHeight || 1,
+  };
+};
+
+const positiveModulo = (value: number, divisor: number): number => (
+  ((value % divisor) + divisor) % divisor
+);
+
+const formatCameraValue = (value: number): string => (
+  String(Math.round(value * 1000) / 1000)
+);
 
 interface TutorialStep {
   target: string;
@@ -1489,10 +1529,8 @@ const coerceValue = (value: string): string | number => {
 const startPan = (root: HTMLElement, surface: HTMLElement, event: PointerEvent): void => {
   const startX = event.clientX;
   const startY = event.clientY;
-  const origin = {
-    left: surface.scrollLeft,
-    top: surface.scrollTop,
-  };
+  const origin = getMapCamera(root);
+  const zoom = getMapZoom(root);
   let moved = false;
 
   const move = (moveEvent: PointerEvent) => {
@@ -1502,9 +1540,10 @@ const startPan = (root: HTMLElement, surface: HTMLElement, event: PointerEvent):
     moved = true;
     surface.dataset.justPanned = "1";
     surface.classList.add("is-panning");
-    surface.scrollLeft = origin.left - dx;
-    surface.scrollTop = origin.top - dy;
-    rememberMapScroll(root, surface);
+    setMapCamera(root, {
+      x: origin.x - dx / zoom,
+      y: origin.y - dy / zoom,
+    });
     moveEvent.preventDefault();
   };
 
@@ -1513,7 +1552,6 @@ const startPan = (root: HTMLElement, surface: HTMLElement, event: PointerEvent):
     window.removeEventListener("pointerup", finish);
     window.removeEventListener("pointercancel", finish);
     surface.classList.remove("is-panning");
-    rememberMapScroll(root, surface);
     if (moved) window.setTimeout(() => {
       if (surface.dataset.justPanned === "1") delete surface.dataset.justPanned;
     }, 0);
@@ -1546,8 +1584,8 @@ const startMove = (root: HTMLElement, store: SyncrelStore, card: HTMLElement, id
     if (!moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
     moved = true;
     card.classList.add("is-dragging");
-    card.style.left = `${Math.max(8, origin.x + dx)}px`;
-    card.style.top = `${Math.max(8, origin.y + dy)}px`;
+    card.style.left = `${origin.x + dx}px`;
+    card.style.top = `${origin.y + dy}px`;
   };
 
   const finish = (upEvent: PointerEvent) => {
@@ -1562,8 +1600,8 @@ const startMove = (root: HTMLElement, store: SyncrelStore, card: HTMLElement, id
     }
     if (moved) {
       store.moveEntity(id, {
-        x: Math.max(8, origin.x + (upEvent.clientX - startX) / zoom),
-        y: Math.max(8, origin.y + (upEvent.clientY - startY) / zoom),
+        x: origin.x + (upEvent.clientX - startX) / zoom,
+        y: origin.y + (upEvent.clientY - startY) / zoom,
       });
     } else if (id !== store.getState().workspace.selectedEntityId) {
       store.select(id);
