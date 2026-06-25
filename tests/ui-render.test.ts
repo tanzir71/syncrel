@@ -254,6 +254,9 @@ describe("UI render contracts", () => {
 
   it("renders selected card editing and quick-create affordances on the canvas", () => {
     const html = renderSpatialMap(state());
+    const css = styles();
+    const inspectorHeadRule = cssRule(css, ".entity-inspector__head");
+    const inspectorCloseRule = cssRule(css, ".entity-inspector__close");
 
     expect(html).toContain('data-entity-inspector="feature-1"');
     expect(html).toContain('data-close-inspector');
@@ -265,6 +268,9 @@ describe("UI render contracts", () => {
     expect(html).toContain("Write spec");
     expect(html).toContain('data-quick-create="right"');
     expect(html).toContain('data-quick-create="bottom"');
+    expect(inspectorHeadRule).toContain("grid-template-columns: minmax(0, 1fr) 22px;");
+    expect(inspectorCloseRule).toContain("margin-right: 0;");
+    expect(inspectorCloseRule).not.toContain("margin-right: -");
   });
 
   it("keeps spec access visible for selected note cards", () => {
