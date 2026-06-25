@@ -67,6 +67,10 @@ const state = (): SyncrelState => ({
 describe("UI render contracts", () => {
   it("renders a landing access point while keeping app room links explicit", () => {
     const html = renderLandingPage();
+    const primaryRoomLinks = Array.from(
+      html.matchAll(/href="\?room=(syncrel-[A-Za-z0-9]{22})" data-landing-app-link/g),
+      (match) => match[1],
+    );
 
     expect(html).toContain('class="landing-shell"');
     expect(html).toContain('class="landing-brand__mark"');
@@ -74,7 +78,9 @@ describe("UI render contracts", () => {
     expect(html).toContain('<h1 id="landing-title">Syncrel</h1>');
     expect(html).toContain("Canvas ideation linked to frameworks, fields, specs, and polls.");
     expect(html).toContain('data-landing-app-link');
-    expect(html).toContain(landingWorkspaceUrl("syncrel-start", "edit"));
+    expect(primaryRoomLinks).toHaveLength(3);
+    expect(new Set(primaryRoomLinks)).toHaveLength(1);
+    expect(html).not.toContain('href="?room=syncrel-start" data-landing-app-link');
     expect(html).toContain(landingWorkspaceUrl("syncrel-start", "view"));
     expect(html).toContain("browser-based workspace");
     expect(html).toContain(">Start workspace</a>");

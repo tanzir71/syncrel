@@ -1,3 +1,5 @@
+import { createWorkspaceRoomId } from "../domain/share";
+
 type LandingAccess = "edit" | "view";
 
 const STARTER_ROOM = "syncrel-start";
@@ -49,7 +51,7 @@ export const landingWorkspaceUrl = (room = STARTER_ROOM, access: LandingAccess =
     : `?room=${encodedRoom}`;
 };
 
-export const renderLandingPage = (): string => `
+export const renderLandingPage = (startRoom = createWorkspaceRoomId()): string => `
   <main class="landing-shell">
     <header class="landing-header">
       <a class="landing-brand" href="/" aria-label="Syncrel home">
@@ -63,7 +65,7 @@ ${brandMark}
         <a href="#compare">Compare</a>
         <a href="#start">Start</a>
       </nav>
-      <a class="landing-header__cta" href="${landingWorkspaceUrl()}" data-landing-app-link>Open workspace</a>
+      <a class="landing-header__cta" href="${landingWorkspaceUrl(startRoom)}" data-landing-app-link>Open workspace</a>
     </header>
 
     <section class="landing-hero" aria-labelledby="landing-title">
@@ -75,7 +77,7 @@ ${brandMark}
           technical specs, and reader feedback stay connected.
         </p>
         <div class="landing-actions" aria-label="Primary actions">
-          <a class="landing-button landing-button--primary" href="${landingWorkspaceUrl()}" data-landing-app-link>Start workspace</a>
+          <a class="landing-button landing-button--primary" href="${landingWorkspaceUrl(startRoom)}" data-landing-app-link>Start workspace</a>
           <a class="landing-button landing-button--secondary" href="${landingWorkspaceUrl(STARTER_ROOM, "view")}">Open view-only</a>
         </div>
         <dl class="landing-signal-strip" aria-label="Product signals">
@@ -262,7 +264,7 @@ ${brandMark}
         <p>Open a room, choose a framework, and begin with starter notes that already know how to become fields and specs.</p>
       </div>
       <div class="landing-start__actions">
-        <a class="landing-button landing-button--primary" href="${landingWorkspaceUrl()}" data-landing-app-link>Open Syncrel</a>
+        <a class="landing-button landing-button--primary" href="${landingWorkspaceUrl(startRoom)}" data-landing-app-link>Open Syncrel</a>
         <a class="landing-button landing-button--secondary" href="#compare">Compare first</a>
       </div>
     </section>
