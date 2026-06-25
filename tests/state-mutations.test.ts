@@ -12,6 +12,7 @@ import {
   patchSpecPollOption,
   patchSpecPollQuestion,
   patchRelation,
+  renameWorkspace,
   removeEntity,
   removeRelation,
   removeSpecPollOption,
@@ -69,6 +70,15 @@ describe("state mutations", () => {
     expect(next.workspace.selectedEntityId).toBe("feature-1");
     expect(next.entities).toHaveLength(2);
     expect(baseState().workspace.selectedEntityId).toBeNull();
+  });
+
+  it("renames the workspace without changing its room id or share target", () => {
+    const next = renameWorkspace(baseState(), "  Enterprise renewal board  ", 12);
+
+    expect(next.workspace.name).toBe("Enterprise renewal board");
+    expect(next.workspace.room).toBe("acme-strategy");
+    expect(next.workspace.id).toBe("workspace-1");
+    expect(next.workspace.updatedAt).toBe(12);
   });
 
   it("patches entity name, document, and fields from one lens for all other lenses", () => {

@@ -157,11 +157,13 @@ describe("UI render contracts", () => {
     expect(top).toContain("Sync Rel");
     expect(top).toContain('class="room-switcher"');
     expect(top).toContain('data-room-switch');
+    expect(top).toContain('data-rename-workspace');
     expect(top).toContain('data-new-workspace');
     expect(top).toContain('data-delete-workspace');
     expect(top).toContain('value="room-1" selected');
+    expect(top).toContain("Acme · room-1");
     expect(top).toContain('value="discovery-room"');
-    expect(top).not.toContain("Acme</span>");
+    expect(top).toContain("Discovery · discovery-room");
     expect(top).not.toContain("?room=");
     expect(top).not.toContain("New workspace</button>");
     expect(top).toContain('data-new-workspace');
@@ -234,6 +236,7 @@ describe("UI render contracts", () => {
 
     expect(top).toContain('data-access-mode="view"');
     expect(top).toContain("View only");
+    expect(top).not.toContain('data-rename-workspace');
     expect(top).not.toContain('data-new-workspace');
     expect(top).not.toContain('data-delete-workspace');
   });
@@ -255,6 +258,7 @@ describe("UI render contracts", () => {
 
     expect(selectRule).toContain("appearance: none;");
     expect(selectRule).toContain("padding-right: 32px;");
+    expect(selectRule).not.toContain("text-transform: lowercase;");
     expect(chevronRule).toContain("right: 10px;");
     expect(chevronRule).toContain("pointer-events: none;");
     expect(dangerRule).toContain("border-color: #000000;");

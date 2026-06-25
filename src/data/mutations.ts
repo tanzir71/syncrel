@@ -72,6 +72,19 @@ export const selectRelation = (state: SyncrelState, relationId: string | null, n
   return next;
 };
 
+export const renameWorkspace = (
+  state: SyncrelState,
+  name: string,
+  now = Date.now(),
+): SyncrelState => {
+  const cleanName = name.trim().replace(/\s+/g, " ");
+  if (!cleanName) return state;
+  const next = cloneState(state);
+  next.workspace.name = cleanName;
+  next.workspace.updatedAt = now;
+  return next;
+};
+
 export const addEntity = (state: SyncrelState, input: EntityInput = {}, now = Date.now()): SyncrelState => {
   const next = cloneState(state);
   const name = input.name?.trim() || "New feature";

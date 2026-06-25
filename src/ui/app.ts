@@ -292,7 +292,7 @@ export const renderCommandBar = (
         <select data-room-switch aria-label="Switch room" title="Switch room">
           ${roomOptions.map((room) => `
             <option value="${escapeHtml(room.room)}" ${room.room === state.workspace.room ? "selected" : ""}>
-              ${escapeHtml(room.room)}
+              ${escapeHtml(roomOptionLabel(room))}
             </option>
           `).join("")}
         </select>
@@ -300,6 +300,7 @@ export const renderCommandBar = (
       ${isViewOnly
         ? `<span class="access-mode-badge" data-view-only-badge>View only</span>`
         : `
+          <button type="button" class="workspace-icon-command" data-rename-workspace title="Rename workspace" aria-label="Rename workspace">${iconSvg("rename")}</button>
           <button type="button" class="workspace-icon-command" data-new-workspace title="New room" aria-label="New room">${iconSvg("new")}</button>
           <button type="button" class="workspace-icon-command workspace-icon-command--danger" data-delete-workspace title="Delete room" aria-label="Delete room">${iconSvg("trash")}</button>
         `}
@@ -411,6 +412,12 @@ const workspaceRoomOptions = (state: SyncrelState, rooms: WorkspaceRoomRecord[])
     if (!byRoom.has(room.room)) byRoom.set(room.room, room);
   }
   return Array.from(byRoom.values());
+};
+
+const roomOptionLabel = (room: WorkspaceRoomRecord): string => {
+  const cleanName = room.name.trim();
+  if (!cleanName || cleanName === room.room) return room.room;
+  return `${cleanName} · ${room.room}`;
 };
 
 const activeFrameworkIndexFor = (
@@ -586,6 +593,7 @@ type ToolbarIcon =
   | "settings"
   | "chat"
   | "new"
+  | "rename"
   | "share"
   | "trash"
   | "send"
@@ -613,6 +621,7 @@ const iconSvg = (icon: ToolbarIcon): string => {
     settings: `<path d="M5 7h14" /><path d="M5 12h14" /><path d="M5 17h14" /><circle cx="9" cy="7" r="1.6" fill="currentColor" stroke="none" /><circle cx="15" cy="12" r="1.6" fill="currentColor" stroke="none" /><circle cx="11" cy="17" r="1.6" fill="currentColor" stroke="none" />`,
     chat: `<path d="M5 6h14v10H9l-4 4V6z" /><path d="M9 10h6" /><path d="M9 13h4" />`,
     new: `<path d="M12 5v14" /><path d="M5 12h14" />`,
+    rename: `<path d="M5 19l4.5-1 9-9a2.1 2.1 0 00-3-3l-9 9L5 19z" /><path d="M13.5 6.5l4 4" /><path d="M5 21h14" />`,
     share: `<path d="M9 15l6-6" /><path d="M10 8h6v6" /><path d="M5 6v13h13" />`,
     trash: `<path d="M5 7h14" /><path d="M10 11v6" /><path d="M14 11v6" /><path d="M8 7l1-3h6l1 3" /><path d="M7 7l1 13h8l1-13" />`,
     send: `<path d="M4 12l16-7-7 16-2-7-7-2z" /><path d="M11 14l4-4" />`,
@@ -784,6 +793,11 @@ const wireEvents = (
 
     if (target.closest("[data-new-workspace]")) {
       createWorkspace();
+      return;
+    }
+
+    if (target.closest("[data-rename-workspace]")) {
+      renameCurrentWorkspace(store, refreshRooms);
       return;
     }
 
@@ -1295,6 +1309,16 @@ const wireEvents = (
 
 const createWorkspace = (): void => {
   window.location.href = workspaceUrlForRoom(`syncrel-${Date.now().toString(36)}`);
+};
+
+const renameCurrentWorkspace = (store: SyncrelStore, refreshRooms: () => void): void => {
+  const state = store.getState();
+  const nextName = window.prompt("Rename workspace", state.workspace.name);
+  if (nextName === null) return;
+  const cleanName = nextName.trim();
+  if (!cleanName) return;
+  store.renameWorkspace(cleanName);
+  refreshRooms();
 };
 
 const switchWorkspace = (room: string): void => {

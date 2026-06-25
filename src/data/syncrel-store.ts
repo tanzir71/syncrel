@@ -16,6 +16,7 @@ import {
   patchRelation,
   patchSpecPollOption,
   patchSpecPollQuestion,
+  renameWorkspace,
   removeEntity,
   removeRelation,
   removeSpecPoll,
@@ -152,6 +153,10 @@ export class SyncrelStore {
 
   patchEntity(entityId: string, patch: EntityPatch): void {
     this.setState(patchEntity(this.getState(), entityId, patch));
+  }
+
+  renameWorkspace(name: string): void {
+    this.setState(renameWorkspace(this.getState(), name));
   }
 
   moveEntity(entityId: string, position: { x: number; y: number }): void {

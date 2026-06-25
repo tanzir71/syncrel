@@ -1028,7 +1028,7 @@ body[data-route="landing"] #app {
 
 .command-bar {
   display: grid;
-  grid-template-columns: minmax(250px, 0.82fr) minmax(280px, 1.28fr) minmax(260px, 0.9fr);
+  grid-template-columns: minmax(310px, 0.9fr) minmax(280px, 1.2fr) minmax(260px, 0.9fr);
   align-items: center;
   gap: 10px;
   border-bottom: 1px solid #000000;
@@ -1079,7 +1079,6 @@ body[data-route="landing"] #app {
   font-size: 11px;
   font-weight: 700;
   padding-right: 32px;
-  text-transform: lowercase;
 }
 
 .room-switcher::after {
