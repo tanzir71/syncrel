@@ -1,0 +1,157 @@
+# Syncrel — Competitive Analysis & Refinement Plan
+
+_Prepared June 2026. Scope: competitive positioning, performance, real‑time sync, and a feature roadmap for Syncrel (the local‑first product‑strategy workspace) with cross‑cutting notes for the React/shadcn `tutorapp.quest` prototype._
+
+---
+
+## 1. Executive summary
+
+Syncrel occupies a genuinely differentiated niche: a **local‑first, single relational graph** that unifies a spatial map, an editable grid, a spec document, and customer feedback — deployable as static files with no server. The closest commercial analogue is **Fibery** (entity graph + whiteboards + PRDs); the dominant incumbent is **Productboard** (feedback → roadmap). Neither is local‑first, and one strong feedback‑centric competitor — **Cycle** — was acquired by Atlassian and is being sunset, displacing customers and opening a window.
+
+The blocker today is not features, it is **feel**. Both Syncrel and the tutorapp prototype lag because of architecture, not hardware. The single biggest cause in Syncrel was rebuilding the entire DOM on every keystroke and drag. This plan documents the competitive picture, the concrete lag sources, a prioritized performance program, a Google‑Docs‑style sync architecture, and a Now/Next/Later feature roadmap.
+
+**Shipped in this pass** (committed, type‑checked, tested, built):
+
+1. **Density & UI** — a single sizing scale; compact controls and checkboxes; denser map cards and grid; the interface now suits narrow, dense panels.
+2. **Canvas** — robust drag (pointer capture, click/drag threshold, clamping) and **draw‑to‑connect** (drag a card's handle onto another card; live preview; directional arrowheads).
+3. **Performance (P0)** — replaced the full‑`innerHTML` re‑render with a static shell plus **per‑region, dirty‑checked repaints** and **event delegation**; text‑focused regions are never clobbered.
+4. **Sync prototype** — an optional, dependency‑free **WebSocket relay provider** for Yjs (`?wss=wss://host`), the transport half of Google‑Docs‑style sync.
+
+---
+
+## 2. Competitive landscape
+
+| Tool | Core job | Strengths | Gaps / watch‑outs | Entry price |
+|---|---|---|---|---|
+| **Productboard** | Feedback → prioritization → roadmap | Aggregates feedback across channels and maps it to features; formula prioritization (RICE, WSJF, ROI, custom), now down to sub‑features; AI insight extraction; embeds Figma/FigJam/Miro/Loom | Heavyweight; cloud‑only; less flexible data model | ~$25/user/mo |
+| **Fibery** | Connected product workspace | Flexible **entity graph** ("product knowledge graph"), collaborative **whiteboards** (insert views into boards), PRD editor, AI; share spaces without sharing data | Power = complexity; setup curve; cloud‑only | ~$10–12/user/mo |
+| **Aha!** | Strategic roadmapping | Enterprise portfolio visibility, goals/initiatives, dependency & capacity planning, AI | Expensive; heavy process | ~$59/user/mo |
+| **Airfocus** | Modular prioritization & roadmaps | Highly customizable scoring frameworks; modular, not rigid | Narrower than full suites | ~$19/user/mo |
+| **Dovetail** | Research / insights repository | Tag findings → themes; evidence for stakeholders; strong for research‑heavy teams | Not a roadmapping tool | ~$29/user/mo |
+| **Cycle** | Feedback hub on autopilot | AI feedback capture/processing, Slack/Intercom/HubSpot/calls, deep Linear & GitHub loop | **Acquired by Atlassian; product sunsetting (≈Oct 2025)** — folding into Jira; customers migrating | — |
+| **Eraser / Miro / tldraw / React Flow** | Canvas & diagrams | Eraser = sharp technical diagrams; Miro = collaborative whiteboard; tldraw = high‑perf infinite‑canvas SDK with multiplayer; React Flow = node‑graph with built‑in pan/zoom/drag and **virtualization** | Generic canvases aren't product‑data‑aware — Syncrel's constraint to keep the map entity/relation‑specific is correct | — |
+
+**Reading of the market.** Productboard owns "customer‑centric roadmapping"; Aha! owns enterprise strategy; Dovetail owns research; Fibery owns "flexible connected workspace." Prioritization frameworks (RICE et al.) are now table stakes. AI feedback summarization is becoming standard. The Cycle exit removes a beloved, design‑forward, Linear‑integrated feedback tool from the independent market.
+
+---
+
+## 3. Where Syncrel can win (positioning)
+
+Differentiators that none of the incumbents combine:
+
+- **Local‑first & own‑your‑data.** Instant local reads/writes, offline capability, static/cheap hosting, no vendor lock‑in. This is both a performance story (zero‑latency interactions) and a trust story.
+- **One relational graph across four lenses.** Map, grid, spec, and feedback all render from the same entities/relations — no copies, no re‑syncing between modules. Fibery is the only close analogue and it is far heavier.
+- **Sharp, dense, operational UI.** Eraser‑like technical aesthetic rather than a generic SaaS whiteboard — now actually dense after this pass.
+- **No‑login survey packets + Linear handoff.** Compressed, serverless voting links and engineering‑ready JSON fit a static deployment with no OAuth.
+- **Regional wedge.** The Revenue framework's Saudi‑enterprise framing is a concrete beachhead most global tools ignore.
+
+**Immediate opportunity:** position against the **Cycle sunset** — "local‑first feedback‑to‑spec for teams who want to own their data," with the Linear handoff Cycle users already expect.
+
+---
+
+## 4. Why it feels laggy (diagnosis)
+
+Performance target to anchor against: **interaction latency under ~100 ms** from input to first visual feedback; local‑first apps should feel "faster than the network" because reads/writes are local. The lag is architectural.
+
+**Syncrel (code‑grounded):**
+
+1. **Full DOM rebuild on every state change (primary cause — now fixed).** `mountApp` ran `root.innerHTML = renderApp(state)` on _every_ mutation: every drag commit, every debounced keystroke, every field edit destroyed and recreated the rail, command bar, SVG map + all cards, the entire grid, spec, utility dock, and feedback list. This also wiped focus/caret (separately patched) and re‑bound all listeners each time.
+2. **Whole‑state deep clone per mutation.** `cloneState` copies every entity, relation, feedback, vote, and schema field on each edit — O(total state) per keystroke.
+3. **Single‑blob CRDT.** The entire `SyncrelState` is stored at one Yjs map key (`state`). Every change re‑serializes and syncs the _whole document_, so network deltas are document‑sized rather than field‑sized — the opposite of granular collaborative sync. (The architecture doc already flags this.)
+4. **P2P signaling cost.** `y-webrtc` depends on public signaling servers, which add latency/jitter and can fail — not the reliable, low‑latency channel collaborative editing needs.
+
+**tutorapp.quest (React + shadcn/Radix + Vite):** different stack, familiar causes — unmemoized components re‑rendering on unrelated state, a large Radix/shadcn dependency surface shipped in one bundle, no route‑level code‑splitting, and likely un‑virtualized long lists. React's own guidance: memoize (or adopt the React 19 compiler), split bundles, and virtualize lists beyond ~50–100 items.
+
+---
+
+## 5. Performance plan (prioritized)
+
+**P0 — shipped this pass.** Static shell + per‑region dirty‑checked repaints + event delegation. A keystroke in the spec doc now touches only the spec region (and is skipped entirely while that field has focus); editing a field repaints only the grid and the affected map cards; unrelated regions and the shell are untouched. Listeners are bound once at the root and survive repaints.
+
+**P1 — granular updates (next).**
+- **Per‑entity DOM identity.** Give each card/row a stable key and reconcile by key so only changed nodes update. Options: a tiny keyed‑diff helper (hand‑rolled, ~100 LOC) or a small library (`morphdom`, ~3 kB, or `lit-html`). Keep the no‑framework posture for Syncrel; reserve libraries for the React app.
+- **Drag on `requestAnimationFrame`.** Coalesce pointer‑move writes to one per frame; commit once on drop (already commit‑on‑drop).
+- **Stop deep‑cloning whole state.** Use structural sharing (copy only the touched entity/array) or an immutable helper (Immer). This removes O(n) work per keystroke.
+
+**P2 — scale & payload.**
+- **Virtualize the grid** when rows exceed ~100 (render only visible rows + buffer).
+- **Code‑split** heavy/optional modules (framework engine, survey/Linear exporters, the vote page — already a separate entry) so the first paint ships less JS. Current app chunk ≈ 325 kB / ~102 kB gzipped.
+- **Granular CRDT** (see §6) so sync deltas shrink from document‑sized to field/character‑sized.
+
+**tutorapp.quest.** Profile with React DevTools; wrap pure components in `React.memo` or enable the React 19 compiler (typically 30–60% fewer re‑renders); split routes with `React.lazy`; import Radix primitives individually and audit bundle with `rollup-plugin-visualizer`; virtualize long lists.
+
+**Measurement (make it a habit).** Track INP / interaction latency against the 100 ms budget, run Lighthouse on the built site, and watch the frame budget (16 ms) during drag. Add a perf check to CI so regressions are caught.
+
+---
+
+## 6. Real‑time sync architecture (Google‑Docs‑style)
+
+**Principle.** Google Docs feels instant because edits apply to a local model immediately and synchronize in the background. Yjs is the right foundation: it is a CRDT (conflict‑free), peer‑aware, transport‑swappable, and pairs a network provider with local persistence (`y-indexeddb`). The work is to (a) use a reliable transport and (b) make the data model granular.
+
+**Phase 1 — reliable transport (shipped prototype).** `src/data/websocket-sync.ts` adds a dependency‑free `WebsocketSyncProvider`: on connect it sends full Yjs state, then streams incremental updates both ways over a central WebSocket relay, applying remote updates with the provider as transaction origin to prevent echo loops, with auto‑reconnect. Enable with `?wss=wss://your-host`; default **off** so the static/local‑first posture is preserved. A central relay is more reliable and lower‑latency than public WebRTC signaling.
+
+**Phase 2 — granular CRDT model (the real unlock).** Replace the single `state` blob with shared types:
+- Entities: a `Y.Map` keyed by entity id, each value its own `Y.Map` of fields → only the edited field syncs.
+- Relations: a `Y.Map`/`Y.Array` of edges.
+- Spec documents: a **`Y.Text`** per entity → character‑level merge, i.e. true concurrent editing like Google Docs.
+Observe deeply and update only the affected DOM node (ties directly into P1). This shrinks each update to a tiny delta and eliminates whole‑state last‑writer‑wins.
+
+**Phase 3 — presence & hosting.** Add the **Awareness** protocol for live cursors, selection highlights, and who‑is‑online. For production, run a managed sync server — `y-websocket`/**Hocuspocus**, or hosted **Liveblocks / PartyKit / y‑sweet** — with auth and server‑side persistence. Keep `y-webrtc` as the optional serverless path; keep `y-indexeddb` for offline. Conflicts resolve automatically via the CRDT; the server is for relay + durability, not for merge logic.
+
+**Net:** Phase 1 is in place; Phases 2–3 convert Syncrel from "syncs the whole doc occasionally" to "streams keystrokes with cursors," which is the Google‑Docs experience.
+
+---
+
+## 7. Feature roadmap (Now / Next / Later)
+
+**Now (1–3 weeks).**
+- **Relation inspector** — select an edge to relabel/retype/delete (drawing exists; editing/removal does not).
+- **Undo/redo** via Yjs `UndoManager` (near‑free with CRDT).
+- **Keyboard & command palette** — select/move/link/create without the mouse; `⌘K` to jump to an entity or run a framework.
+- **Create/delete entities on canvas** (double‑click empty space to add; the data model supports it).
+- **CSV import/export** for the grid (named in the handoff doc).
+- **Empty/onboarding states** that teach the map↔grid↔spec binding.
+
+**Next (1–2 months).**
+- **AI insight extraction** from feedback (theme/impact tagging) — Productboard parity.
+- **Feedback intake integrations** (Slack, Intercom, email) — step into the Cycle gap.
+- **Saved views & filters** on the grid (by framework, status, score).
+- **Presence & cursors** (Phase 3 sync).
+- **Embeds** (Figma/FigJam/Loom) in the spec document.
+
+**Later (quarter+).**
+- **Objectives/portfolio roadmap** view — Aha! parity for outcomes.
+- **Public roadmap & voting portal** (extends the no‑login survey).
+- **Granular sharing/permissions**, incl. "share a space without sharing data" (Fibery‑style).
+- **Mobile/responsive companion**; **AI PRD drafting** from linked feedback + scores.
+
+---
+
+## 8. What shipped & how to use it
+
+- **Density/UI, canvas drag + draw‑to‑connect, incremental rendering, sync prototype** — all committed to git (baseline → improvements → perf/sync) and verified: `npm run build` (tsc + vite) and `npm test` (11/11) pass.
+- **Flags:** `?wss=wss://host` enables central‑relay sync; `?p2p=1|0` forces/disables WebRTC; `?room=<id>` selects a workspace.
+- **Draw a relation:** hover a card → drag the `+` handle onto a target card (type comes from the Spatial Map's relation‑type select). The dropdown form remains as a fallback.
+
+---
+
+## 9. Engineering next steps
+
+1. Land P1 (keyed reconcile + structural sharing) — removes the remaining whole‑region/whole‑state work.
+2. Migrate to the granular CRDT model (§6 Phase 2); wire deep observers to keyed DOM updates.
+3. Add **Playwright** e2e for the map‑grid‑spec binding and draw‑to‑connect (Playwright is already a dev dependency; the handoff requests it).
+4. Stand up a `y-websocket`/Hocuspocus server and add Awareness presence.
+5. Add an INP/Lighthouse budget check to CI.
+
+---
+
+## Sources
+
+- [Productboard release notes](https://support.productboard.com/hc/en-us/articles/360060759874-Productboard-Release-Notes) · [Productboard 2026 review (Featurebase)](https://www.featurebase.app/blog/what-is-productboard) · [Prioritization frameworks](https://www.productboard.com/glossary/product-prioritization-frameworks/)
+- [Fibery — Whiteboards](https://fibery.com/features/whiteboards) · [Fibery — Product management](https://fibery.com/product-management) · [Fibery vs Productboard](https://fibery.io/blog/fibery-vs-x/fibery-vs-productboard/)
+- [Best product management tools 2026 (airfocus)](https://airfocus.com/blog/best-product-management-tools-compared/) · [Aha! vs Productboard (monday.com)](https://monday.com/blog/rnd/aha-vs-productboard/) · [Productboard alternatives (UserJot)](https://userjot.com/blog/top-9-productboard-alternatives)
+- [Cycle joining Atlassian](https://www.atlassian.com/blog/announcements/cycle-joining-atlassian) · [Cycle alternatives after acquisition](https://blog.buildbetter.ai/cycle-app-acquired-by-atlassian-top-alternatives-for-product-teams/)
+- [tldraw SDK](https://tldraw.dev/) · [React Flow — performance](https://reactflow.dev/learn/advanced-use/performance)
+- [Yjs](https://github.com/yjs/yjs) · [Yjs docs](https://docs.yjs.dev/) · [CRDT libraries 2026 (Yjs/Automerge/Loro)](https://www.pkgpulse.com/guides/yjs-vs-automerge-vs-loro-crdt-libraries-2026)
+- [Optimistic UI patterns](https://simonhearne.com/2021/optimistic-ui-patterns/) · [Local‑first / snappy UI (RxDB)](https://rxdb.info/articles/local-first-future.html)
+- [React performance best practices 2025](https://dev.to/alex_bobes/react-performance-optimization-15-best-practices-for-2025-17l9) · [Avoiding unnecessary re‑renders](https://react.wiki/performance/avoid-unnecessary-rerenders/)
