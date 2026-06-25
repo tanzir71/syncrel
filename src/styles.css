@@ -1791,6 +1791,7 @@ body[data-route="landing"] #app {
 }
 
 .share-modal[hidden],
+.workspace-import-modal[hidden],
 .share-toast[hidden] {
   display: none;
 }
@@ -1885,6 +1886,78 @@ body[data-route="landing"] #app {
   font-size: var(--fs-body);
   font-weight: 760;
   box-shadow: 4px 4px 0 rgba(16, 17, 20, 0.16);
+}
+
+.workspace-import-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 33;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  background: rgba(16, 17, 20, 0.18);
+  padding: 16px;
+}
+
+.workspace-import-dialog {
+  display: grid;
+  width: min(460px, calc(100vw - 32px));
+  border: 1px solid #000000;
+  background: #ffffff;
+  box-shadow: 6px 6px 0 rgba(16, 17, 20, 0.16);
+}
+
+.workspace-import-dialog__head {
+  display: flex;
+  min-height: 38px;
+  align-items: stretch;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+
+.workspace-import-dialog__head > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 10px;
+}
+
+.workspace-import-dialog__head strong {
+  font-size: var(--fs-head);
+}
+
+.workspace-import-dialog__head span,
+.workspace-import-dialog__note {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+
+.workspace-import-dialog__actions {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+}
+
+.workspace-import-dialog__actions button {
+  display: grid;
+  gap: 4px;
+  height: auto;
+  min-height: 62px;
+  justify-items: start;
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.workspace-import-dialog__actions span {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  line-height: 1.35;
+}
+
+.workspace-import-dialog__note {
+  margin: 0;
+  border-top: 1px solid var(--soft-line);
+  padding: 8px 10px 10px;
 }
 
 .command-list {
@@ -3856,6 +3929,64 @@ body[data-route="landing"] #app {
 
 .utility-body button {
   width: 100%;
+}
+
+.utility-group--workspace-file {
+  gap: 8px;
+}
+
+.utility-group--workspace-file > div:first-child {
+  display: grid;
+  gap: 4px;
+}
+
+.utility-group--workspace-file strong {
+  font-size: var(--fs-head);
+}
+
+.workspace-file-picker {
+  display: grid;
+  gap: 6px;
+  border: 1px dashed #000000;
+  background: #ffffff;
+  padding: 8px;
+}
+
+.workspace-file-picker span {
+  color: #4f5968;
+  font-size: var(--fs-meta);
+  font-weight: 760;
+}
+
+.workspace-file-picker input {
+  width: 100%;
+  font-size: var(--fs-meta);
+}
+
+.workspace-file-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--soft-line);
+  background: #fbfcfe;
+}
+
+.workspace-file-summary span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  border-right: 1px solid var(--soft-line);
+  padding: 7px 8px;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+
+.workspace-file-summary span:last-child {
+  border-right: 0;
+}
+
+.workspace-file-summary b {
+  color: var(--ink);
+  font-size: var(--fs-head);
 }
 
 .empty-state {

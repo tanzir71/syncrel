@@ -1,8 +1,17 @@
 import type { SyncrelStore } from "../data/syncrel-store";
-import { deleteWorkspaceRoom, listWorkspaceRooms, type WorkspaceRoomRecord } from "../data/persistence";
+import { deleteWorkspaceRoom, listWorkspaceRooms, saveSnapshot, type WorkspaceRoomRecord } from "../data/persistence";
 import type { EntityStatus, EntityType, FieldType, FrameworkId, SyncrelState } from "../domain/types";
 import { visibleFrameworkEntities } from "../domain/framework-scope";
 import { enabledFrameworks, frameworkCatalog, frameworkTemplate } from "../domain/framework-manager";
+import {
+  appendWorkspaceImport,
+  exportWorkspaceFile,
+  importedWorkspaceRoom,
+  parseWorkspaceFile,
+  prepareImportedWorkspaceState,
+  workspaceFileName,
+  type WorkspaceExportFile,
+} from "../domain/workspace-file";
 import { renderFrameworkLibrary } from "./framework-library";
 import { renderSpatialMap, CARD_ANCHOR_X, CARD_ANCHOR_Y, MAP_WORLD_HEIGHT, MAP_WORLD_WIDTH } from "./spatial-map";
 import { renderSpecEditor } from "./spec-editor";
@@ -173,6 +182,30 @@ export const renderShell = (): string => `
         </label>
       </div>
       <p class="share-dialog__note">View-only links open the room without editing controls in this client.</p>
+    </section>
+  </div>
+  <div class="workspace-import-modal" data-workspace-import-modal hidden>
+    <section class="workspace-import-dialog" role="dialog" aria-modal="true" aria-label="Import workspace file">
+      <div class="workspace-import-dialog__head">
+        <div>
+          <strong>Import workspace file</strong>
+          <span data-workspace-import-summary>Choose how to place this file.</span>
+        </div>
+        <button type="button" class="tool-panel__close" data-close-workspace-import title="Close import" aria-label="Close import">
+          ${iconSvg("close")}
+        </button>
+      </div>
+      <div class="workspace-import-dialog__actions">
+        <button type="button" data-workspace-import-action="append">
+          <strong>Append to current workspace</strong>
+          <span>Add cards, fields, links, specs, polls, and chat without overwriting existing room data.</span>
+        </button>
+        <button type="button" data-workspace-import-action="new">
+          <strong>Create new workspace</strong>
+          <span>Save this file as its own room with a fresh local workspace link.</span>
+        </button>
+      </div>
+      <p class="workspace-import-dialog__note">Import never replaces an existing room automatically.</p>
     </section>
   </div>
   <div class="share-toast" data-share-toast role="status" aria-live="polite" hidden></div>
@@ -650,6 +683,8 @@ const wireEvents = (
   requestRender: () => void,
   refreshRooms: () => void,
 ): void => {
+  let pendingWorkspaceImport: WorkspaceExportFile | null = null;
+
   root.addEventListener("click", (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
@@ -664,8 +699,33 @@ const wireEvents = (
       return;
     }
 
+    if (target.closest("[data-workspace-import-modal]") === target) {
+      closeWorkspaceImportModal(root);
+      pendingWorkspaceImport = null;
+      return;
+    }
+
     if (target.closest("[data-close-share-modal]")) {
       closeShareModal(root);
+      return;
+    }
+
+    if (target.closest("[data-close-workspace-import]")) {
+      closeWorkspaceImportModal(root);
+      pendingWorkspaceImport = null;
+      return;
+    }
+
+    const workspaceImportAction = target.closest<HTMLElement>("[data-workspace-import-action]");
+    if (workspaceImportAction) {
+      void applyWorkspaceImportChoice(
+        root,
+        store,
+        workspaceImportAction.dataset.workspaceImportAction === "new" ? "new" : "append",
+        pendingWorkspaceImport,
+        refreshRooms,
+      );
+      pendingWorkspaceImport = null;
       return;
     }
 
@@ -934,23 +994,8 @@ const wireEvents = (
       return;
     }
 
-    if (target.closest("[data-export-linear]")) {
-      writeLinearExport(root, store);
-      return;
-    }
-
-    if (target.closest("[data-export-csv]")) {
-      openToolPanel(root, "settings");
-      writeUtility(root, store.exportCsv(checkedEntityIds(root, store.getState())));
-      return;
-    }
-
-    if (target.closest("[data-import-csv]")) {
-      const raw = root.querySelector<HTMLTextAreaElement>("[data-csv-import]")?.value
-        ?? root.querySelector<HTMLTextAreaElement>("[data-utility-output]")?.value
-        ?? "";
-      if (!raw.trim()) return;
-      store.importCsv(raw);
+    if (target.closest("[data-export-workspace]")) {
+      exportCurrentWorkspace(root, store);
       return;
     }
 
@@ -992,6 +1037,13 @@ const wireEvents = (
   root.addEventListener("change", (event) => {
     const target = event.target;
     if (!(target instanceof HTMLElement)) return;
+
+    if (target instanceof HTMLInputElement && target.dataset.importWorkspaceFile !== undefined) {
+      void handleWorkspaceImportFile(root, target, (file) => {
+        pendingWorkspaceImport = file;
+      });
+      return;
+    }
 
     if (target instanceof HTMLInputElement && target.dataset.relationLabel !== undefined) {
       store.patchRelation(target.dataset.relationLabel, { label: target.value });
@@ -1281,6 +1333,10 @@ const wireEvents = (
     const mod = event.metaKey || event.ctrlKey;
     if (event.key === "Escape" && !isTextEditingActive()) {
       if (closeShareModal(root)) return;
+      if (closeWorkspaceImportModal(root)) {
+        pendingWorkspaceImport = null;
+        return;
+      }
       if (closeChatPanel(root)) return;
       if (closeToolPanels(root)) return;
       const state = store.getState();
@@ -1339,6 +1395,109 @@ const deleteCurrentWorkspace = async (store: SyncrelStore, refreshRooms: () => v
   } else {
     createWorkspace();
   }
+};
+
+type WorkspaceImportMode = "append" | "new";
+
+const exportCurrentWorkspace = (root: HTMLElement, store: SyncrelStore): void => {
+  const state = store.getState();
+  const exportedAt = Date.now();
+  downloadTextFile(
+    workspaceFileName(state, exportedAt),
+    exportWorkspaceFile(state, exportedAt),
+    "application/json",
+  );
+  showShareToast(root, "Workspace file downloaded");
+};
+
+const handleWorkspaceImportFile = async (
+  root: HTMLElement,
+  input: HTMLInputElement,
+  setPendingFile: (file: WorkspaceExportFile) => void,
+): Promise<void> => {
+  const file = input.files?.[0];
+  if (!file) return;
+  try {
+    const workspaceFile = parseWorkspaceFile(await file.text());
+    setPendingFile(workspaceFile);
+    openWorkspaceImportModal(root, workspaceFile);
+  } catch {
+    closeWorkspaceImportModal(root);
+    showShareToast(root, "Import failed: choose a Syncrel workspace file");
+  } finally {
+    input.value = "";
+  }
+};
+
+const applyWorkspaceImportChoice = async (
+  root: HTMLElement,
+  store: SyncrelStore,
+  mode: WorkspaceImportMode,
+  pendingFile: WorkspaceExportFile | null,
+  refreshRooms: () => void,
+): Promise<void> => {
+  if (!pendingFile) {
+    closeWorkspaceImportModal(root);
+    showShareToast(root, "Choose a workspace file first");
+    return;
+  }
+
+  if (mode === "append") {
+    store.setState(appendWorkspaceImport(store.getState(), pendingFile.state));
+    closeWorkspaceImportModal(root);
+    refreshRooms();
+    showShareToast(root, "Workspace appended");
+    return;
+  }
+
+  const currentRoom = store.getState().workspace.room;
+  const rooms = await listWorkspaceRooms();
+  const room = importedWorkspaceRoom(
+    pendingFile.state,
+    [currentRoom, ...rooms.map((record) => record.room)],
+  );
+  await saveSnapshot(room, prepareImportedWorkspaceState(pendingFile.state, room));
+  closeWorkspaceImportModal(root);
+  showShareToast(root, "Imported as new workspace");
+  window.setTimeout(() => switchWorkspace(room), 220);
+};
+
+const openWorkspaceImportModal = (root: HTMLElement, file: WorkspaceExportFile): void => {
+  const modal = root.querySelector<HTMLElement>("[data-workspace-import-modal]");
+  const summary = root.querySelector<HTMLElement>("[data-workspace-import-summary]");
+  if (summary) {
+    summary.textContent = workspaceImportSummary(file);
+  }
+  if (modal) modal.hidden = false;
+};
+
+const closeWorkspaceImportModal = (root: HTMLElement): boolean => {
+  const modal = root.querySelector<HTMLElement>("[data-workspace-import-modal]");
+  const wasOpen = Boolean(modal && !modal.hidden);
+  if (modal) modal.hidden = true;
+  return wasOpen;
+};
+
+const workspaceImportSummary = (file: WorkspaceExportFile): string => {
+  const { state } = file;
+  return `${state.workspace.name} (${file.sourceRoom}) - ${plural(state.entities.length, "card")}, ${plural(state.relations.length, "link")}, ${plural(state.schema.fields.length, "field")}`;
+};
+
+const plural = (count: number, label: string): string => (
+  `${count} ${label}${count === 1 ? "" : "s"}`
+);
+
+const downloadTextFile = (filename: string, text: string, mimeType: string): void => {
+  const blob = new Blob([text], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.style.display = "none";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
 };
 
 export const workspaceUrlForRoom = (room: string, href = window.location.href): string => {
@@ -2100,11 +2259,6 @@ const closeTutorial = (root: HTMLElement): void => {
   localStorage.setItem(TUTORIAL_KEY, "1");
 };
 
-const writeLinearExport = (root: HTMLElement, store: SyncrelStore): void => {
-  openToolPanel(root, "settings");
-  writeUtility(root, store.exportLinear(checkedEntityIds(root, store.getState())));
-};
-
 const nextEntityPosition = (state: SyncrelState): { x: number; y: number } => {
   const index = visibleFrameworkEntities(state).length;
   const column = index % 3;
@@ -2197,25 +2351,9 @@ const updateSpecPollOptionDisplay = (root: HTMLElement, optionId: string, label:
   if (display) display.textContent = label || "Untitled option";
 };
 
-const checkedEntityIds = (root: HTMLElement, state: SyncrelState): string[] => {
-  const checked = checkedGridEntityIds(root);
-  if (checked.length > 0) return checked;
-  const selected = selectedEntity(state);
-  return selected ? [selected.id] : visibleFrameworkEntities(state).slice(0, 3).map((entity) => entity.id);
-};
-
 const checkedGridEntityIds = (root: HTMLElement): string[] => (
   Array.from(root.querySelectorAll<HTMLInputElement>("[data-export-check]:checked")).map((input) => input.value)
 );
-
-const writeUtility = (root: HTMLElement, value: string): void => {
-  const output = root.querySelector<HTMLTextAreaElement>("[data-utility-output]");
-  if (output) {
-    output.value = value;
-    output.focus();
-    output.select();
-  }
-};
 
 const coerceValue = (value: string): string | number => {
   const trimmed = value.trim();

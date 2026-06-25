@@ -264,6 +264,19 @@ describe("UI render contracts", () => {
     expect(html).toContain("View-only link");
   });
 
+  it("renders a whole-workspace file import modal with append and new-room choices", () => {
+    const html = renderShell();
+
+    expect(html).toContain('data-workspace-import-modal');
+    expect(html).toContain('aria-label="Import workspace file"');
+    expect(html).toContain('data-workspace-import-summary');
+    expect(html).toContain('data-workspace-import-action="append"');
+    expect(html).toContain('data-workspace-import-action="new"');
+    expect(html).toContain('data-close-workspace-import');
+    expect(html).toContain("Append to current workspace");
+    expect(html).toContain("Create new workspace");
+  });
+
   it("builds explicit edit and view share links for the current room", () => {
     const href = "https://example.com/app?room=old-room&p2p=1&access=view";
 
@@ -925,13 +938,27 @@ describe("UI render contracts", () => {
 
   it("renders settings without legacy survey vote imports", () => {
     const settings = renderSettingsPanel(state());
+    const css = styles();
 
     expect(settings).toContain("Settings & data");
-    expect(settings).toContain('class="utility-group utility-group--output"');
+    expect(settings).toContain("Workspace file");
+    expect(settings).toContain("Export the entire current room");
+    expect(settings).toContain('class="utility-group utility-group--workspace-file"');
+    expect(settings).toContain('data-export-workspace');
+    expect(settings).toContain('data-import-workspace-file');
+    expect(settings).toContain('type="file"');
+    expect(settings).toContain('accept="application/json,.json,.syncrel.json"');
     expect(settings).not.toContain('class="utility-group utility-group--votes"');
     expect(settings).not.toContain('data-vote-import');
     expect(settings).not.toContain('data-import-votes');
-    expect(settings).toContain('class="utility-group utility-group--csv"');
+    expect(settings).not.toContain('class="utility-group utility-group--output"');
+    expect(settings).not.toContain('data-utility-output');
+    expect(settings).not.toContain('data-csv-import');
+    expect(settings).not.toContain('data-import-csv');
+    expect(settings).not.toContain('data-export-csv');
+    expect(settings).not.toContain('data-export-linear');
+    expect(css).toContain(".workspace-file-picker");
+    expect(css).toContain(".workspace-import-dialog");
   });
 
   it("renders a tabbed framework library with active and predefined frameworks", () => {
