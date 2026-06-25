@@ -304,6 +304,8 @@ describe("UI render contracts", () => {
 
   it("keeps axis labels in a fixed map overlay and marks the surface as draggable", () => {
     const html = renderSpatialMap(state());
+    const css = styles();
+    const yAxisRule = cssRule(css, ".axis--y");
     const worldIndex = html.indexOf('data-map-world');
     const overlayIndex = html.indexOf('data-map-overlay');
 
@@ -314,6 +316,7 @@ describe("UI render contracts", () => {
     expect(html).toContain('class="axis axis--x"');
     expect(html).toContain('class="axis axis--y"');
     expect(overlayIndex).toBeGreaterThan(worldIndex);
+    expect(yAxisRule).toContain("top: 38px;");
   });
 
   it("keeps the map hint pinned to the surface top-left outside the transformed world", () => {
