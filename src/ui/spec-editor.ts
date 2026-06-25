@@ -23,26 +23,6 @@ export const renderSpecEditor = (state: SyncrelState, outlineExpanded = false): 
   const outlineId = `spec-outline-${escapeHtml(entity.id)}`;
   return `
     <section class="panel panel--spec panel--spec-immersive">
-      <div class="spec-command-strip">
-        <div>
-          <span>Spec Document</span>
-          <strong>${escapeHtml(entity.name)}</strong>
-        </div>
-        <div class="spec-command-strip__tools">
-          <button
-            type="button"
-            class="spec-outline-toggle ${outlineExpanded ? "is-active" : ""}"
-            data-toggle-spec-outline
-            aria-controls="${outlineId}"
-            aria-expanded="${outlineExpanded ? "true" : "false"}"
-            title="${outlineExpanded ? "Hide document outline" : "Show document outline"}"
-          >Outline</button>
-          <button type="button" data-spec-insert="heading">H2</button>
-          <button type="button" data-spec-insert="bullet">List</button>
-          <button type="button" data-spec-insert="decision">Decision</button>
-          <button type="button" data-spec-insert="question">Question</button>
-        </div>
-      </div>
       <div class="spec-workspace" ${outlineExpanded ? 'data-spec-outline-expanded="true"' : 'data-spec-outline-collapsed="true"'}>
         <aside class="spec-outline" id="${outlineId}" data-spec-outline-panel aria-label="Document outline" aria-hidden="${outlineExpanded ? "false" : "true"}">
           <strong>Outline</strong>
@@ -50,14 +30,32 @@ export const renderSpecEditor = (state: SyncrelState, outlineExpanded = false): 
         </aside>
         <section class="spec-editor-pane" aria-label="Spec writing surface">
           <div class="spec-page">
-            <div class="spec-page__toolbar">
-              <label>
-                <span>Title</span>
-                <input data-spec-title="${escapeHtml(entity.id)}" value="${escapeHtml(entity.name)}" />
-              </label>
+            <div class="spec-page__header">
+              <input
+                class="spec-title-inline"
+                type="text"
+                data-spec-title="${escapeHtml(entity.id)}"
+                value="${escapeHtml(entity.name)}"
+                aria-label="Spec title"
+                autocomplete="off"
+              />
               <div class="spec-writing-meta">
                 <span>${wordCount} words</span>
                 <span class="status-chip">${escapeHtml(entity.status)}</span>
+              </div>
+              <div class="spec-page__actions">
+                <button
+                  type="button"
+                  class="spec-outline-toggle ${outlineExpanded ? "is-active" : ""}"
+                  data-toggle-spec-outline
+                  aria-controls="${outlineId}"
+                  aria-expanded="${outlineExpanded ? "true" : "false"}"
+                  title="${outlineExpanded ? "Hide document outline" : "Show document outline"}"
+                >Outline</button>
+                <button type="button" data-spec-insert="heading">H2</button>
+                <button type="button" data-spec-insert="bullet">List</button>
+                <button type="button" data-spec-insert="decision">Decision</button>
+                <button type="button" data-spec-insert="question">Question</button>
               </div>
             </div>
             <div class="spec-writing-surface">
@@ -66,6 +64,7 @@ export const renderSpecEditor = (state: SyncrelState, outlineExpanded = false): 
                 spellcheck="true"
                 autocomplete="off"
                 autocapitalize="sentences"
+                rows="12"
                 placeholder="Write the spec. Start with context, decision, constraints, and open questions."
               >${escapeHtml(doc)}</textarea>
             </div>

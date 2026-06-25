@@ -210,15 +210,14 @@ const renderSpecPanelShell = (): string => `
   <section class="tool-panel tool-panel--spec" data-tool-panel="spec" data-spec-dock hidden>
     <div class="tool-panel__chrome spec-dock__chrome">
       <div>
-        <strong>Spec Doc</strong>
-        <span>Canvas-linked writing surface</span>
+        <strong>Spec</strong>
       </div>
       <button
         type="button"
         class="tool-panel__close"
         data-close-panel="spec"
-        title="Close Spec Doc"
-        aria-label="Close Spec Doc"
+        title="Close Spec"
+        aria-label="Close Spec"
       >
         ${iconSvg("close")}
       </button>
@@ -923,6 +922,11 @@ const wireEvents = (
 
     if (target instanceof HTMLInputElement && target.dataset.inlineTitle !== undefined) {
       store.patchEntity(target.dataset.inlineTitle, { name: target.value });
+      return;
+    }
+
+    if (target instanceof HTMLInputElement && target.dataset.specTitle !== undefined) {
+      store.patchEntity(target.dataset.specTitle, { name: target.value });
       return;
     }
 
