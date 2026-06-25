@@ -144,7 +144,7 @@ const renderCard = (entity: SyncrelEntity, selected: boolean): string => {
 const renderMapEmptyState = (): string => `
   <div class="map-empty">
     <strong>No entities yet</strong>
-    <span>Double-click the canvas or press + to create a feature that appears in the map, grid, and spec.</span>
+    <span>Double-click the canvas or press + to create the first node.</span>
     <button type="button" data-add-entity title="Create feature" aria-label="Create feature">+</button>
   </div>
 `;

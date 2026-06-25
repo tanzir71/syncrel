@@ -1909,7 +1909,17 @@ textarea::-webkit-scrollbar-thumb {
   position: absolute;
   left: 24px;
   top: 52px;
-  width: min(340px, calc(100% - 48px));
+  display: grid;
+  width: min(300px, calc(100vw - 56px));
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr) 28px;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 3px;
+}
+
+.map-empty span {
+  max-width: 28ch;
 }
 
 .grid-empty {
@@ -1934,6 +1944,13 @@ textarea::-webkit-scrollbar-thumb {
   width: 26px;
   min-height: 26px;
   padding: 0;
+}
+
+.map-empty button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  width: 28px;
+  min-height: 28px;
 }
 
 .axis {

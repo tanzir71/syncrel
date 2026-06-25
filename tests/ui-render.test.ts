@@ -333,6 +333,23 @@ describe("UI render contracts", () => {
     expect(css).toContain("max-width: min(620px, calc(100% - 20px));");
   });
 
+  it("keeps the empty canvas prompt readable inside the one-pixel map world", () => {
+    const emptyState = state();
+    emptyState.entities = [];
+    emptyState.relations = [];
+    emptyState.workspace.selectedEntityId = null;
+    const html = renderSpatialMap(emptyState);
+    const css = styles();
+    const emptyRule = cssRule(css, ".map-empty");
+
+    expect(html).toContain('class="map-empty"');
+    expect(html).toContain("Double-click the canvas or press + to create the first node.");
+    expect(emptyRule).toContain("width: min(300px, calc(100vw - 56px));");
+    expect(emptyRule).toContain("grid-template-columns: minmax(0, 1fr) 28px;");
+    expect(css).toContain(".map-empty span");
+    expect(css).not.toContain("width: min(340px, calc(100% - 48px));");
+  });
+
   it("keeps tutorial cards inside the viewport for full-canvas targets", () => {
     const canvasPosition = tutorialCardPosition(
       { left: 0, top: 44, right: 390, bottom: 700, width: 390, height: 656 },
