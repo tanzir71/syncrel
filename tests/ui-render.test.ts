@@ -10,6 +10,10 @@ import { renderSpecEditor } from "../src/ui/spec-editor";
 import type { SyncrelState } from "../src/domain/types";
 
 const styles = (): string => readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+const cssRule = (css: string, selector: string): string => {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return css.match(new RegExp(`${escaped}\\s*\\{[\\s\\S]*?\\n\\}`))?.[0] ?? "";
+};
 
 const state = (): SyncrelState => ({
   version: 1,
@@ -197,25 +201,26 @@ describe("UI render contracts", () => {
     expect(html).toContain('data-tool-toggle="feedback"');
   });
 
-  it("keeps quick-create hover-only while the selected connector handle stays persistent", () => {
+  it("keeps quick-create hover-only while the connector handle stays persistent", () => {
     const css = styles();
+    const quickRule = cssRule(css, ".map-card__quick");
+    const handleRule = cssRule(css, ".map-card__handle");
 
     expect(css).toContain(".map-card__delete::before");
     expect(css).toContain(".map-card__delete::after");
     expect(css).toContain(".entity-inspector__close::before");
     expect(css).toContain(".entity-inspector__close::after");
     expect(css).toContain("transform: translate(-50%, -50%) rotate(var(--button-x-angle));");
-    expect(css).toContain(".map-card__quick {");
-    expect(css).toContain("opacity: 0;");
-    expect(css).toContain("pointer-events: none;");
+    expect(quickRule).toContain("opacity: 0;");
+    expect(quickRule).toContain("pointer-events: none;");
     expect(css).toContain(".map-card:hover .map-card__quick");
     expect(css).not.toContain(".map-card.is-selected .map-card__quick");
     expect(css).not.toContain(".map-card:focus-within .map-card__quick");
     expect(css).toContain(".map-card__quick:focus-visible");
-    expect(css).toContain(".map-card:hover .map-card__handle");
-    expect(css).toContain(".map-card.is-selected .map-card__handle");
+    expect(handleRule).toContain("opacity: 1;");
+    expect(handleRule).toContain("pointer-events: auto;");
+    expect(css).not.toContain(".map-card:hover .map-card__handle,\n.map-card.is-selected .map-card__handle");
     expect(css).toContain(".map-card__handle::before");
-    expect(css).toContain("pointer-events: auto;");
   });
 
   it("styles framework tab strips as compact controls without black filler", () => {
