@@ -11,7 +11,7 @@ export interface GridSort {
 const baseColumns: SchemaField[] = [
   { key: "name", label: "Entity", type: "text" },
   { key: "status", label: "Status", type: "select", options: ["active", "planned", "done", "archived"] },
-  { key: "type", label: "Type", type: "select", options: ["goal", "actor", "impact", "feature", "deliverable", "feedback"] },
+  { key: "type", label: "Type", type: "select", options: ["goal", "actor", "impact", "feature", "deliverable", "note"] },
 ];
 
 const fieldTypeOptions: FieldType[] = [
@@ -53,7 +53,7 @@ export const renderStructuralGrid = (state: SyncrelState, sort: GridSort | null 
             <thead>
               <tr>
                 <th class="grid-check">
-                  <label class="grid-check__box" title="Select all rows for exports, surveys, Linear, or delete">
+                  <label class="grid-check__box" title="Select all rows for exports, Linear, or delete">
                     <input type="checkbox" data-export-check-all aria-label="Select all rows for row actions" />
                   </label>
                 </th>
@@ -75,7 +75,7 @@ export const renderStructuralGrid = (state: SyncrelState, sort: GridSort | null 
               ` : rows.map((entity) => `
                 <tr data-row-id="${escapeHtml(entity.id)}" class="${entity.id === state.workspace.selectedEntityId ? "is-selected" : ""}">
                   <td class="grid-check">
-                    <label class="grid-check__box" title="Select row for exports, surveys, Linear, or delete">
+                    <label class="grid-check__box" title="Select row for exports, Linear, or delete">
                       <input type="checkbox" data-export-check value="${escapeHtml(entity.id)}" aria-label="Select ${escapeHtml(entity.name)} for row actions" />
                     </label>
                   </td>

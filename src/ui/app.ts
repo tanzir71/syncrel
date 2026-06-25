@@ -2,12 +2,11 @@ import type { SyncrelStore } from "../data/syncrel-store";
 import { deleteWorkspaceRoom, listWorkspaceRooms, type WorkspaceRoomRecord } from "../data/persistence";
 import type { EntityStatus, EntityType, FieldType, FrameworkId, SyncrelState } from "../domain/types";
 import { enabledFrameworks, frameworkCatalog, frameworkTemplate } from "../domain/framework-manager";
-import { renderFeedbackPanel } from "./feedback-panel";
 import { renderFrameworkLibrary } from "./framework-library";
 import { renderSpatialMap, CARD_ANCHOR_X, CARD_ANCHOR_Y, MAP_WORLD_HEIGHT, MAP_WORLD_WIDTH } from "./spatial-map";
 import { renderSpecEditor } from "./spec-editor";
 import { renderStructuralGrid, type GridSort } from "./structural-grid";
-import { renderSettingsPanel, renderSurveyPanel } from "./dialogs";
+import { renderSettingsPanel } from "./dialogs";
 import { escapeHtml, selectedEntity } from "./render-utils";
 
 let docTimer: number | null = null;
@@ -15,6 +14,7 @@ const DRAG_THRESHOLD = 3;
 const SVG_NS = "http://www.w3.org/2000/svg";
 const TUTORIAL_KEY = "syncrel:tutorial-seen";
 const CHAT_AUTHOR_KEY = "syncrel:chat-author";
+const SPEC_VIEWER_KEY = "syncrel:spec-viewer";
 const MAP_ZOOM_MIN = 0.35;
 const MAP_ZOOM_MAX = 2.5;
 const MAP_ZOOM_STEP = 0.15;
@@ -47,9 +47,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
     map: region("map"),
     grid: region("grid"),
     spec: region("spec"),
-    survey: region("survey"),
     settings: region("settings"),
-    feedback: region("feedback"),
     chat: region("chat"),
   };
   const signature: Record<string, string> = {};
@@ -67,10 +65,8 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
     paint(regions.frameworks, "frameworks", renderFrameworkLibrary(state), signature);
     paint(regions.map, "map", renderSpatialMap(state), signature);
     paint(regions.grid, "grid", renderStructuralGrid(state, getGridSort(root)), signature);
-    paint(regions.spec, "spec", renderSpecEditor(state, isSpecOutlineExpanded(root)), signature);
-    paint(regions.survey, "survey", renderSurveyPanel(state), signature);
+    paint(regions.spec, "spec", renderSpecEditor(state, isSpecOutlineExpanded(root), specViewerId()), signature);
     paint(regions.settings, "settings", renderSettingsPanel(state), signature);
-    paint(regions.feedback, "feedback", renderFeedbackPanel(state), signature);
     paint(regions.chat, "chat", renderChatMessages(state), signature);
     applyMapZoom(root, getMapZoom(root));
     applyCanvasTool(root, getActiveTool(root));
@@ -124,8 +120,6 @@ export const renderShell = (): string => `
         <div class="region region--framework-welcome" data-region="frameworkWelcome"></div>
         <div class="tool-panel-stack" data-tool-panel-stack>
           ${renderToolPanelShell("grid", "Fields")}
-          ${renderToolPanelShell("survey", "Survey")}
-          ${renderToolPanelShell("feedback", "Feedback")}
           ${renderToolPanelShell("settings", "Settings & Data")}
         </div>
         ${renderSpecPanelShell()}
@@ -462,9 +456,7 @@ export const renderBottomToolbar = (state: SyncrelState, activeTool: CanvasTool 
       ${renderToolModeButton("connector", "Link", "Drag from one card to another", activeTool)}
       ${renderToolModeButton("note", "Note", "Click the canvas to place notes", activeTool)}
       ${renderDrawerButton("grid", "Fields", "Open field schema and rows", "field", String(state.schema.fields.length))}
-      ${renderDrawerButton("survey", "Survey", "Open survey form preview", "survey", String(state.entities.length))}
       ${renderDrawerButton("spec", "Spec", "Open selected card spec document", "spec", selected?.status ? selected.status.slice(0, 1).toUpperCase() : "-")}
-      ${renderDrawerButton("feedback", "Feedback", "Open feedback notes", "feedback", String(state.feedback.length))}
       ${renderDrawerButton("settings", "More", "Open settings and data tools", "settings", "Data")}
     </div>
     <div class="bottom-toolbar__utility">
@@ -526,9 +518,7 @@ const renderDrawerButton = (
 type ToolbarIcon =
   | CanvasTool
   | "field"
-  | "survey"
   | "spec"
-  | "feedback"
   | "settings"
   | "chat"
   | "new"
@@ -555,9 +545,7 @@ const iconSvg = (icon: ToolbarIcon): string => {
     connector: `<circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="12" r="2.5" /><path d="M8.5 12h7" />`,
     note: `<path d="M6 4h9l3 3v13H6V4z" /><path d="M15 4v4h4" /><path d="M9 12h6" /><path d="M9 16h4" />`,
     field: `<rect x="4" y="5" width="16" height="14" rx="1" /><path d="M4 10h16" /><path d="M9 5v14" /><path d="M15 5v14" />`,
-    survey: `<path d="M7 4h10v16H7z" /><path d="M9.5 9l1.2 1.2L13 8" /><path d="M15 10h1" /><path d="M9.5 15l1.2 1.2L13 14" /><path d="M15 16h1" />`,
     spec: `<path d="M6 4h8l4 4v12H6V4z" /><path d="M14 4v5h4" /><path d="M9 13h6" /><path d="M9 17h5" />`,
-    feedback: `<path d="M5 6h14v9H9l-4 4V6z" /><path d="M9 10h6" /><path d="M9 13h4" />`,
     settings: `<path d="M5 7h14" /><path d="M5 12h14" /><path d="M5 17h14" /><circle cx="9" cy="7" r="1.6" fill="currentColor" stroke="none" /><circle cx="15" cy="12" r="1.6" fill="currentColor" stroke="none" /><circle cx="11" cy="17" r="1.6" fill="currentColor" stroke="none" />`,
     chat: `<path d="M5 6h14v10H9l-4 4V6z" /><path d="M9 10h6" /><path d="M9 13h4" />`,
     new: `<path d="M12 5v14" /><path d="M5 12h14" />`,
@@ -663,6 +651,54 @@ const wireEvents = (
 
     if (target.closest("[data-toggle-spec-outline]")) {
       toggleSpecOutline(root);
+      return;
+    }
+
+    const addSpecPoll = target.closest<HTMLElement>("[data-add-spec-poll]");
+    if (addSpecPoll) {
+      blurActiveTextControl();
+      const entityId = addSpecPoll.dataset.addSpecPoll || store.getState().workspace.selectedEntityId;
+      if (entityId) store.addSpecPoll(entityId);
+      return;
+    }
+
+    const removeSpecPoll = target.closest<HTMLElement>("[data-remove-spec-poll]");
+    if (removeSpecPoll) {
+      blurActiveTextControl();
+      store.removeSpecPoll(removeSpecPoll.dataset.specPollEntity ?? "", removeSpecPoll.dataset.removeSpecPoll ?? "");
+      return;
+    }
+
+    const addSpecPollOption = target.closest<HTMLElement>("[data-add-spec-poll-option]");
+    if (addSpecPollOption) {
+      blurActiveTextControl();
+      store.addSpecPollOption(
+        addSpecPollOption.dataset.specPollEntity ?? "",
+        addSpecPollOption.dataset.addSpecPollOption ?? "",
+      );
+      return;
+    }
+
+    const removeSpecPollOption = target.closest<HTMLElement>("[data-remove-spec-poll-option]");
+    if (removeSpecPollOption) {
+      blurActiveTextControl();
+      store.removeSpecPollOption(
+        removeSpecPollOption.dataset.specPollEntity ?? "",
+        removeSpecPollOption.dataset.removeSpecPollOption ?? "",
+        removeSpecPollOption.dataset.specPollOption ?? "",
+      );
+      return;
+    }
+
+    const specPollVote = target.closest<HTMLElement>("[data-spec-poll-vote]");
+    if (specPollVote) {
+      blurActiveTextControl();
+      store.voteSpecPoll(
+        specPollVote.dataset.specPollEntity ?? "",
+        specPollVote.dataset.specPollVote ?? "",
+        specPollVote.dataset.specPollOption ?? "",
+        specViewerId(),
+      );
       return;
     }
 
@@ -804,11 +840,6 @@ const wireEvents = (
       return;
     }
 
-    if (target.closest("[data-generate-survey]")) {
-      writeSurveyLink(root, store);
-      return;
-    }
-
     if (target.closest("[data-export-linear]")) {
       writeLinearExport(root, store);
       return;
@@ -826,17 +857,6 @@ const wireEvents = (
         ?? "";
       if (!raw.trim()) return;
       store.importCsv(raw);
-      return;
-    }
-
-    if (target.closest("[data-import-votes]")) {
-      const raw = root.querySelector<HTMLTextAreaElement>("[data-vote-import]")?.value ?? "";
-      if (!raw.trim()) return;
-      try {
-        store.importSurveyResponse(JSON.parse(raw));
-      } catch {
-        /* ignore malformed vote JSON */
-      }
       return;
     }
 
@@ -925,11 +945,6 @@ const wireEvents = (
       return;
     }
 
-    if (target instanceof HTMLInputElement && target.dataset.specTitle !== undefined) {
-      store.patchEntity(target.dataset.specTitle, { name: target.value });
-      return;
-    }
-
     if (target instanceof HTMLInputElement && target.dataset.inspectorName !== undefined) {
       store.patchEntity(target.dataset.inspectorName, { name: target.value });
       return;
@@ -998,11 +1013,32 @@ const wireEvents = (
       return;
     }
 
+    if (target instanceof HTMLInputElement && target.dataset.specPollQuestion !== undefined) {
+      store.patchSpecPollQuestion(
+        target.dataset.specPollEntity ?? "",
+        target.dataset.specPollQuestion,
+        target.value,
+      );
+      return;
+    }
+
+    if (target instanceof HTMLInputElement && target.dataset.specPollOptionLabel !== undefined) {
+      store.patchSpecPollOption(
+        target.dataset.specPollEntity ?? "",
+        target.dataset.specPollOptionLabel,
+        target.dataset.specPollOption ?? "",
+        target.value,
+      );
+      updateSpecPollOptionDisplay(root, target.dataset.specPollOption ?? "", target.value);
+      return;
+    }
+
     if (target instanceof HTMLTextAreaElement && target.dataset.specDoc !== undefined) {
       const id = target.dataset.specDoc;
       const value = target.value;
       if (docTimer) window.clearTimeout(docTimer);
       docTimer = window.setTimeout(() => store.patchEntity(id, { doc: value }), 220);
+      return;
     }
   });
 
@@ -1053,21 +1089,6 @@ const wireEvents = (
       form.reset();
       openChatPanel(root);
       window.setTimeout(() => focusChatInput(root), 0);
-      return;
-    }
-
-    if (form.matches("[data-feedback-form]")) {
-      event.preventDefault();
-      const selected = selectedEntity(store.getState());
-      if (!selected) return;
-      const data = new FormData(form);
-      store.addFeedback({
-        entityId: selected.id,
-        client: String(data.get("client") ?? "Unknown client"),
-        source: String(data.get("source") ?? "Meeting"),
-        text: String(data.get("text") ?? ""),
-        weight: Number(data.get("weight") ?? 3),
-      });
       return;
     }
 
@@ -1266,6 +1287,17 @@ const chatAuthorName = (): string => {
   return name;
 };
 
+const specViewerId = (): string => {
+  const existing = localStorage.getItem(SPEC_VIEWER_KEY);
+  if (existing) return existing;
+  const randomId = typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  const id = `viewer-${randomId}`;
+  localStorage.setItem(SPEC_VIEWER_KEY, id);
+  return id;
+};
+
 const toggleToolPanel = (root: HTMLElement, name: string): void => {
   setToolPanel(root, name);
 };
@@ -1368,7 +1400,7 @@ const createEntityAt = (
 ): void => {
   if (tool === "note") {
     store.addEntity({
-      type: "feedback",
+      type: "note",
       name: "New note",
       status: "active",
       doc: "# New note\n\n",
@@ -1730,17 +1762,17 @@ const tutorialSteps: TutorialStep[] = [
   {
     target: "[data-tool-toggle='grid']",
     title: "Open structured fields",
-    body: "Fields, specs, survey, feedback, and settings all expand from this toolbar while the canvas stays visible.",
+    body: "Fields, specs, and settings expand from this toolbar while the canvas stays visible.",
   },
   {
-    target: "[data-tool-toggle='survey']",
-    title: "Preview the survey",
-    body: "Survey is a shareable form preview for stakeholder scoring, not a raw JSON task. Generate a link when the preview looks right.",
+    target: "[data-tool-toggle='spec']",
+    title: "Add spec polls",
+    body: "Open Spec to write the doc and add inline polls that readers can vote on after reading.",
   },
   {
     target: "[data-tool-toggle='settings']",
     title: "Reveal data tools only when needed",
-    body: "Imports, exports, and returned vote JSON live in Settings & data so the normal workflow stays focused.",
+    body: "Imports and exports live in Settings & data so the normal workflow stays focused.",
   },
 ];
 
@@ -1805,20 +1837,6 @@ const closeTutorial = (root: HTMLElement): void => {
   const layer = root.querySelector<HTMLElement>("[data-tutorial-layer]");
   if (layer) layer.hidden = true;
   localStorage.setItem(TUTORIAL_KEY, "1");
-};
-
-const writeSurveyLink = (root: HTMLElement, store: SyncrelStore): void => {
-  const state = store.getState();
-  const ids = checkedEntityIds(root, state);
-  const audience = root.querySelector<HTMLInputElement>("[data-survey-audience]")?.value ?? "External council";
-  const link = `${window.location.origin}${window.location.pathname}vote.html?q=${store.createSurvey(ids, audience)}`;
-  openToolPanel(root, "survey");
-  const output = root.querySelector<HTMLTextAreaElement>("[data-survey-output]");
-  if (output) {
-    output.value = link;
-    output.focus();
-    output.select();
-  }
 };
 
 const writeLinearExport = (root: HTMLElement, store: SyncrelStore): void => {
@@ -1908,6 +1926,22 @@ const executeCommand = (root: HTMLElement, store: SyncrelStore, action: string):
 const isTextEditingActive = (): boolean => {
   const active = document.activeElement;
   return active instanceof HTMLElement && active.matches("input, textarea, select, [contenteditable='true']");
+};
+
+const blurActiveTextControl = (): void => {
+  const active = document.activeElement;
+  if (
+    active instanceof HTMLElement &&
+    active.matches("input:not([type=checkbox]):not([type=radio]), textarea, [contenteditable='true']")
+  ) {
+    active.blur();
+  }
+};
+
+const updateSpecPollOptionDisplay = (root: HTMLElement, optionId: string, label: string): void => {
+  if (!optionId) return;
+  const display = root.querySelector<HTMLElement>(`[data-spec-poll-option-display="${cssEscape(optionId)}"]`);
+  if (display) display.textContent = label || "Untitled option";
 };
 
 const checkedEntityIds = (root: HTMLElement, state: SyncrelState): string[] => {

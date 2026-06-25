@@ -232,7 +232,7 @@ const impactRelations: RelationType[] = [
   { key: "drives", label: "drives", inverseLabel: "driven by" },
   { key: "impacts", label: "impacts", inverseLabel: "impacted by" },
   { key: "resolved-by", label: "resolved by", inverseLabel: "resolves" },
-  { key: "feedback-origin", label: "feedback origin", inverseLabel: "originates feedback" },
+  { key: "signal-origin", label: "signal origin", inverseLabel: "originates signal" },
   { key: "blocked-by", label: "blocked by", inverseLabel: "blocks" },
 ];
 
@@ -615,17 +615,13 @@ export class FrameworkManager {
 
   private applyRevenue(state: SyncrelState): SyncrelState {
     const next = this.withSchema(state, revenueFields, impactRelations);
-    const feedbackWeights = new Map<string, number>();
-    for (const item of next.feedback) {
-      feedbackWeights.set(item.entityId, (feedbackWeights.get(item.entityId) ?? 0) + item.weight);
-    }
 
     next.entities = next.entities.map((entity, index) => {
       const contractValue = numberField(entity.fields, "contractValue");
       const urgency = stringField(entity.fields, "clientUrgency", "Medium");
       const urgencyMultiplier = urgency === "High" ? 1.2 : 1;
-      const feedbackWeight = Math.max(1, feedbackWeights.get(entity.id) ?? 1);
-      const weightedPipelineValue = Math.round(contractValue * urgencyMultiplier * feedbackWeight);
+      const signalWeight = Math.max(1, numberField(entity.fields, "impactScore", 1));
+      const weightedPipelineValue = Math.round(contractValue * urgencyMultiplier * signalWeight);
       return {
         ...entity,
         fields: {

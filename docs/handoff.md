@@ -8,7 +8,7 @@ Build on Syncrel as a local-first product strategy ecosystem inspired by Product
 
 - Sharp rectangular UI, no rounded cards or glass.
 - Dense but readable operational interface.
-- True app first screen: map, grid, spec, feedback, and utilities are all visible.
+- True app first screen: map, grid, spec, framework controls, settings, and chat are available without a marketing shell.
 - Spatial map is for database entities and semantic relations only. Do not turn it into a generic whiteboard.
 - Keep the static/shared-hosting posture. Avoid server requirements unless explicitly requested.
 
@@ -22,14 +22,11 @@ Implemented:
 - Three synchronized lenses:
   - Spatial Map
   - Structural Grid
-  - Spec Document
+  - Spec Document with inline reader polls
 - Framework templates:
   - RICE
   - User Story Mapping
   - Revenue Assignment
-- Feedback logger with weight-based impact score updates.
-- Compressed survey link generator and external `vote.html` response page.
-- Survey response importer.
 - Linear-ready JSON exporter.
 - Domain and mutation tests.
 
@@ -37,7 +34,6 @@ Implemented:
 
 - `src/domain/types.ts`: canonical data model.
 - `src/domain/framework-manager.ts`: template/schema injection.
-- `src/domain/survey.ts`: voting packet encode/decode/import.
 - `src/domain/linear-exporter.ts`: Linear JSON export.
 - `src/data/mutations.ts`: pure state mutations used by all lenses.
 - `src/data/syncrel-store.ts`: browser store and persistence/sync boundary.
@@ -50,7 +46,7 @@ Implemented:
 
 - The MVP stores one canonical `SyncrelState` object in a Yjs map. This is straightforward and works for the first build. For heavier simultaneous editing, split state into Y maps keyed by entity ID and Y text types for docs.
 - WebRTC is disabled on localhost unless the URL includes `?p2p=1`; deployed hosts enable it by default. This avoids local QA failures when public signaling DNS is blocked.
-- The spec editor is a textarea rather than Tiptap/Editor.js. This keeps bundle size low and preserves static hosting simplicity. A future editor can slot in behind `store.patchEntity(entityId, { doc })`.
+- The spec editor is a textarea with inline poll blocks rather than Tiptap/Editor.js. This keeps bundle size low and preserves static hosting simplicity. A future editor can slot in behind `store.patchEntity(entityId, { doc })` and the poll mutations.
 - The spatial map is custom DOM/SVG. This avoids importing a generic drawing engine and keeps the surface product-data-specific.
 - The Linear exporter produces copyable JSON, not authenticated API calls. Add a backend or OAuth flow only when secrets can be stored safely.
 
@@ -60,7 +56,7 @@ Implemented:
 2. Add a real resizable pane layout if users need persistent custom workspaces.
 3. Add CSV import/export for the structural grid.
 4. Add a dedicated relation inspector for changing edge labels after creation.
-5. Add richer vote import validation and duplicate respondent handling.
+5. Add richer poll analytics and shareable read-only doc links.
 6. Add Playwright e2e tests for the map-grid-spec binding flow.
 
 ## Verification Commands

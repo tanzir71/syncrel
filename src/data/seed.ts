@@ -28,7 +28,7 @@ export const createSeedState = (): SyncrelState => ({
     relationTypes: [
       { key: "drives", label: "drives", inverseLabel: "driven by" },
       { key: "blocked-by", label: "blocked by", inverseLabel: "blocks" },
-      { key: "feedback-origin", label: "feedback origin", inverseLabel: "originates feedback" },
+      { key: "signal-origin", label: "signal origin", inverseLabel: "originates signal" },
     ],
   },
   entities: [
@@ -90,9 +90,9 @@ export const createSeedState = (): SyncrelState => ({
       updatedAt: now,
     },
     {
-      id: "feature-offline-voting",
+      id: "feature-inline-polls",
       type: "feature",
-      name: "Offline client voting packet",
+      name: "Inline spec polls",
       status: "planned",
       fields: {
         reach: 4200,
@@ -107,7 +107,20 @@ export const createSeedState = (): SyncrelState => ({
         priorityVotes: 0,
         priority: "Medium",
       },
-      doc: "# Offline client voting packet\n\n## Problem\nStakeholders need to rank features without logging into the workspace.\n\n## Scope\n- Compress selected features into a URL-safe payload\n- Collect simple 0-5 votes and notes\n- Import returned payload into Syncrel",
+      doc: "# Inline spec polls\n\n## Problem\nReaders should be able to vote on open questions while they are inside the spec, instead of leaving the document for a separate form.\n\n## Scope\n- Add polls directly inside the spec writing surface\n- Let each unique viewer vote once per poll\n- Show lightweight results beside the poll",
+      polls: [
+        {
+          id: "poll-inline-spec-priority",
+          question: "Which inline polling behavior should ship first?",
+          options: [
+            { id: "poll-inline-spec-priority-option-1", label: "One vote per viewer" },
+            { id: "poll-inline-spec-priority-option-2", label: "Anonymous result sharing" },
+          ],
+          votes: [],
+          createdAt: now,
+          updatedAt: now,
+        },
+      ],
       position: { x: 430, y: 510 },
       createdAt: now,
       updatedAt: now,
@@ -131,27 +144,4 @@ export const createSeedState = (): SyncrelState => ({
       createdAt: now,
     },
   ],
-  feedback: [
-    {
-      id: "fb-feature-usage-billing-1",
-      entityId: "feature-usage-billing",
-      client: "Aramco",
-      source: "QBR",
-      text: "Usage reporting is required before the next expansion order can proceed.",
-      status: "linked",
-      weight: 5,
-      createdAt: now,
-    },
-    {
-      id: "fb-feature-linear-export-1",
-      entityId: "feature-linear-export",
-      client: "Internal Engineering",
-      source: "Planning",
-      text: "Specs should arrive as structured JSON so the implementation team can import them cleanly.",
-      status: "linked",
-      weight: 3,
-      createdAt: now,
-    },
-  ],
-  votes: [],
 });

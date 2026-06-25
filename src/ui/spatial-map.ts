@@ -6,8 +6,9 @@ const colorByType: Record<string, string> = {
   actor: "map-card--actor",
   impact: "map-card--impact",
   feature: "map-card--feature",
+  note: "map-card--note",
   deliverable: "map-card--deliverable",
-  feedback: "map-card--feedback",
+  feedback: "map-card--note",
 };
 
 // Card geometry. Anchors are the card centre offsets used to draw relations.
@@ -166,7 +167,7 @@ const renderEntityInspector = (state: SyncrelState, entity: SyncrelEntity): stri
     <label>
       <span>Type</span>
       <select data-inspector-type="${escapeHtml(entity.id)}">
-        ${["goal", "actor", "impact", "feature", "deliverable", "feedback"].map((type) => (
+        ${["goal", "actor", "impact", "feature", "deliverable", "note"].map((type) => (
           `<option value="${escapeHtml(type)}" ${type === entity.type ? "selected" : ""}>${escapeHtml(type)}</option>`
         )).join("")}
       </select>
@@ -194,19 +195,17 @@ const renderEntityInspector = (state: SyncrelState, entity: SyncrelEntity): stri
     </div>
     <div class="entity-inspector__actions">
       <button type="button" data-quick-source="${escapeHtml(entity.id)}" data-quick-create="right">Duplicate linked</button>
-      ${entity.type === "feedback"
-        ? `<button type="button" data-tool-toggle="feedback">Open feedback</button>`
-        : `<button type="button" data-tool-toggle="grid">Edit fields</button>`}
+      <button type="button" data-tool-toggle="grid">Edit fields</button>
     </div>
   </form>
 `;
 
 const specActionLabel = (entity: SyncrelEntity): string => (
-  entity.type === "feedback" ? "Open note spec" : "Write spec"
+  entity.type === "note" || entity.type === "feedback" ? "Open note spec" : "Write spec"
 );
 
 const specTitle = (entity: SyncrelEntity): string => (
-  entity.type === "feedback" ? "Note spec" : "Product spec"
+  entity.type === "note" || entity.type === "feedback" ? "Note spec" : "Product spec"
 );
 
 const docSummary = (doc: string): string => {
@@ -277,7 +276,7 @@ const relationTypeOptions = (state: SyncrelState, selected = "drives"): string =
     : [
       { key: "drives", label: "drives" },
       { key: "blocked-by", label: "blocked by" },
-      { key: "feedback-origin", label: "feedback origin" },
+      { key: "signal-origin", label: "signal origin" },
     ];
   if (!types.some((type) => type.key === selected)) types.push({ key: selected, label: selected });
   return types.map((type) => (

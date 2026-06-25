@@ -27,8 +27,6 @@ const state = (entities: SyncrelEntity[] = [feature()]): SyncrelState => ({
   },
   entities,
   relations: [],
-  feedback: [],
-  votes: [],
   schema: {
     fields: [],
     relationTypes: [],
@@ -135,34 +133,12 @@ describe("FrameworkManager", () => {
     expect(next.entities.map((entity) => entity.fields.releaseSlice)).toEqual(["MVP", "MVP", "MVP", "Release 1.1"]);
   });
 
-  it("injects revenue fields and calculates weighted pipeline value from linked feedback", () => {
+  it("injects revenue fields and calculates weighted pipeline value from customer signal strength", () => {
     const manager = new FrameworkManager();
     const base = state([
-      feature({ id: "feature-1", fields: { contractValue: 120000, clientUrgency: "High" } }),
-      feature({ id: "feature-2", fields: { contractValue: 80000, clientUrgency: "Low" } }),
+      feature({ id: "feature-1", fields: { contractValue: 120000, clientUrgency: "High", impactScore: 5 } }),
+      feature({ id: "feature-2", fields: { contractValue: 80000, clientUrgency: "Low", impactScore: 1 } }),
     ]);
-    base.feedback = [
-      {
-        id: "fb-1",
-        entityId: "feature-1",
-        client: "Aramco",
-        source: "Meeting",
-        text: "Need exportable billing usage.",
-        status: "open",
-        weight: 5,
-        createdAt: 1,
-      },
-      {
-        id: "fb-2",
-        entityId: "feature-2",
-        client: "SMB Pilot",
-        source: "Email",
-        text: "Nice to have alert copy tweaks.",
-        status: "open",
-        weight: 1,
-        createdAt: 1,
-      },
-    ];
 
     const next = manager.applyTemplate(base, "revenue");
 

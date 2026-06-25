@@ -26,8 +26,6 @@ const state = (entities: SyncrelEntity[] = [entity()]): SyncrelState => ({
   },
   entities,
   relations: [],
-  feedback: [],
-  votes: [],
   schema: {
     fields: [
       { key: "reach", label: "Reach", type: "number" },

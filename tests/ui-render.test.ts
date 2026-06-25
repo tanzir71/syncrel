@@ -9,7 +9,7 @@ import {
   shouldKeepToolPanelOnCanvasClick,
 } from "../src/ui/app";
 import { renderFrameworkLibrary } from "../src/ui/framework-library";
-import { renderSettingsPanel, renderSurveyPanel } from "../src/ui/dialogs";
+import { renderSettingsPanel } from "../src/ui/dialogs";
 import { renderSpatialMap } from "../src/ui/spatial-map";
 import { renderStructuralGrid, sortGridEntities } from "../src/ui/structural-grid";
 import { renderSpecEditor } from "../src/ui/spec-editor";
@@ -48,8 +48,6 @@ const state = (): SyncrelState => ({
     },
   ],
   relations: [],
-  feedback: [],
-  votes: [],
   schema: {
     fields: [],
     relationTypes: [],
@@ -69,8 +67,8 @@ describe("UI render contracts", () => {
     expect(frameworkIndex).toBeLessThan(stackIndex);
     expect(html).toContain('data-tool-panel="grid"');
     expect(html).toContain('data-tool-panel="spec"');
-    expect(html).toContain('data-tool-panel="survey"');
-    expect(html).toContain('data-tool-panel="feedback"');
+    expect(html).not.toContain('data-tool-panel="survey"');
+    expect(html).not.toContain('data-tool-panel="feedback"');
     expect(html).toContain('data-tool-panel="settings"');
     expect(html).toContain('data-chat-panel');
     expect(html).toContain('data-region="chat"');
@@ -120,8 +118,8 @@ describe("UI render contracts", () => {
     expect(bottom).toContain('data-add-entity');
     expect(bottom).toContain('data-tool-toggle="grid"');
     expect(bottom).toContain('data-tool-toggle="spec"');
-    expect(bottom).toContain('data-tool-toggle="survey"');
-    expect(bottom).toContain('data-tool-toggle="feedback"');
+    expect(bottom).not.toContain('data-tool-toggle="survey"');
+    expect(bottom).not.toContain('data-tool-toggle="feedback"');
     expect(bottom).toContain('data-tool-toggle="settings"');
     expect(bottom).toContain('data-zoom-out');
     expect(bottom).toContain('data-zoom-reset');
@@ -216,7 +214,7 @@ describe("UI render contracts", () => {
     noteState.entities = [
       {
         id: "note-1",
-        type: "feedback",
+        type: "note",
         name: "Procurement blocker note",
         status: "active",
         fields: {},
@@ -229,10 +227,10 @@ describe("UI render contracts", () => {
 
     const html = renderSpatialMap(noteState);
 
-    expect(html).toContain('class="map-card map-card--feedback is-selected"');
+    expect(html).toContain('class="map-card map-card--note is-selected"');
     expect(html).toContain('data-open-spec="note-1"');
     expect(html).toContain("Open note spec");
-    expect(html).toContain('data-tool-toggle="feedback"');
+    expect(html).not.toContain('data-tool-toggle="feedback"');
   });
 
   it("keeps quick-create hover-only while the connector handle stays persistent", () => {
@@ -358,7 +356,7 @@ describe("UI render contracts", () => {
     expect(html).toContain('class="grid-sort-button is-active"');
     expect(html).toContain('data-grid-sort-key="status"');
     expect(html).toContain('aria-label="Select all rows for row actions"');
-    expect(html).toContain('title="Select row for exports, surveys, Linear, or delete"');
+    expect(html).toContain('title="Select row for exports, Linear, or delete"');
     expect(html).toContain('data-delete-entity="feature-1"');
     expect(html).toContain('class="grid-row-actions"');
     expect(css).toContain(".grid-check__box {");
@@ -442,6 +440,7 @@ describe("UI render contracts", () => {
     expect(html).toContain('aria-expanded="false"');
     expect(html).toContain('data-spec-insert="heading"');
     expect(html).toContain('data-spec-insert="decision"');
+    expect(html).toContain('data-add-spec-poll');
     expect(html).toContain('placeholder="Write the spec');
     expect(html).toContain('class="spec-title-inline"');
     expect(html).toContain('aria-label="Spec title"');
@@ -473,16 +472,51 @@ describe("UI render contracts", () => {
     expect(css).toContain(".spec-writing-surface textarea");
   });
 
-  it("renders survey and settings as separate bottom toolbar panels", () => {
-    const survey = renderSurveyPanel(state());
+  it("renders inline spec polls for doc readers to vote after reading", () => {
+    const pollState = state();
+    (pollState.entities[0] as any).polls = [
+      {
+        id: "poll-1",
+        question: "Which billing launch shape is clearer?",
+        options: [
+          { id: "option-1", label: "Meter events first" },
+          { id: "option-2", label: "Invoice preview first" },
+        ],
+        votes: [
+          { viewerId: "viewer-a", optionId: "option-1", votedAt: 10 },
+          { viewerId: "viewer-b", optionId: "option-1", votedAt: 11 },
+          { viewerId: "viewer-c", optionId: "option-2", votedAt: 12 },
+        ],
+        createdAt: 1,
+        updatedAt: 12,
+      },
+    ];
+
+    const html = renderSpecEditor(pollState, false, "viewer-c");
+    const css = styles();
+
+    expect(html).toContain('class="spec-poll"');
+    expect(html).toContain('data-spec-poll="poll-1"');
+    expect(html).toContain('data-spec-poll-question="poll-1"');
+    expect(html).toContain('data-add-spec-poll-option="poll-1"');
+    expect(html).toContain('data-spec-poll-vote="poll-1"');
+    expect(html).toContain('data-spec-poll-option="option-2"');
+    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain("Which billing launch shape is clearer?");
+    expect(html).toContain("67%");
+    expect(html).toContain("3 votes");
+    expect(css).toContain(".spec-poll");
+    expect(css).toContain(".spec-poll-option__bar");
+  });
+
+  it("renders settings without legacy survey vote imports", () => {
     const settings = renderSettingsPanel(state());
 
-    expect(survey).toContain("Survey form preview");
-    expect(survey).toContain('class="survey-preview"');
-    expect(survey).toContain('data-survey-output');
     expect(settings).toContain("Settings & data");
     expect(settings).toContain('class="utility-group utility-group--output"');
-    expect(settings).toContain('class="utility-group utility-group--votes"');
+    expect(settings).not.toContain('class="utility-group utility-group--votes"');
+    expect(settings).not.toContain('data-vote-import');
+    expect(settings).not.toContain('data-import-votes');
     expect(settings).toContain('class="utility-group utility-group--csv"');
   });
 

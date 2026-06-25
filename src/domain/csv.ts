@@ -11,7 +11,7 @@ import {
 
 const BASE_HEADERS = ["id", "type", "name", "status", "doc", "positionX", "positionY"] as const;
 const BASE_HEADER_SET = new Set<string>(BASE_HEADERS);
-const ENTITY_TYPES: EntityType[] = ["goal", "actor", "impact", "feature", "feedback", "deliverable"];
+const ENTITY_TYPES: EntityType[] = ["goal", "actor", "impact", "feature", "note", "feedback", "deliverable"];
 const ENTITY_STATUSES: EntityStatus[] = ["active", "planned", "done", "archived"];
 
 export const exportGridCsv = (state: SyncrelState, entityIds: string[] = []): string => {

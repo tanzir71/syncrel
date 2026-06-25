@@ -3,27 +3,31 @@ import { IndexeddbPersistence } from "y-indexeddb";
 import { WebrtcProvider } from "y-webrtc";
 import { FrameworkManager } from "../domain/framework-manager";
 import { exportLinearIssues } from "../domain/linear-exporter";
-import { createSurveyToken, mergeSurveyResponse, type SurveyResponseInput } from "../domain/survey";
 import { exportGridCsv, importGridCsv } from "../domain/csv";
 import type { FrameworkId, RelationPatch, SyncrelState } from "../domain/types";
 import {
   addEntity,
-  addFeedback,
+  addSpecPoll,
+  addSpecPollOption,
   linkEntities,
   markFrameworkWelcomeSeen,
   moveEntity,
   patchEntity,
   patchRelation,
+  patchSpecPollOption,
+  patchSpecPollQuestion,
   removeEntity,
   removeRelation,
+  removeSpecPoll,
+  removeSpecPollOption,
   selectEntity,
   selectRelation,
   addSchemaField,
   addChatMessage,
+  voteSpecPoll,
   type ChatMessageInput,
   type EntityInput,
   type EntityPatch,
-  type FeedbackInput,
   type RelationInput,
   type SchemaFieldInput,
 } from "./mutations";
@@ -142,8 +146,32 @@ export class SyncrelStore {
     this.setState(removeRelation(this.getState(), relationId));
   }
 
-  addFeedback(input: FeedbackInput): void {
-    this.setState(addFeedback(this.getState(), input));
+  addSpecPoll(entityId: string): void {
+    this.setState(addSpecPoll(this.getState(), entityId));
+  }
+
+  patchSpecPollQuestion(entityId: string, pollId: string, question: string): void {
+    this.setState(patchSpecPollQuestion(this.getState(), entityId, pollId, question));
+  }
+
+  patchSpecPollOption(entityId: string, pollId: string, optionId: string, label: string): void {
+    this.setState(patchSpecPollOption(this.getState(), entityId, pollId, optionId, label));
+  }
+
+  addSpecPollOption(entityId: string, pollId: string): void {
+    this.setState(addSpecPollOption(this.getState(), entityId, pollId));
+  }
+
+  removeSpecPollOption(entityId: string, pollId: string, optionId: string): void {
+    this.setState(removeSpecPollOption(this.getState(), entityId, pollId, optionId));
+  }
+
+  removeSpecPoll(entityId: string, pollId: string): void {
+    this.setState(removeSpecPoll(this.getState(), entityId, pollId));
+  }
+
+  voteSpecPoll(entityId: string, pollId: string, optionId: string, viewerId: string): void {
+    this.setState(voteSpecPoll(this.getState(), entityId, pollId, optionId, viewerId));
   }
 
   addChatMessage(input: ChatMessageInput): void {
@@ -168,14 +196,6 @@ export class SyncrelStore {
 
   markFrameworkWelcomeSeen(templateId: FrameworkId): void {
     this.setState(markFrameworkWelcomeSeen(this.getState(), templateId));
-  }
-
-  createSurvey(entityIds: string[], audience: string): string {
-    return createSurveyToken(this.getState(), entityIds, { audience, expiresAt: Date.now() + 1000 * 60 * 60 * 24 * 14 });
-  }
-
-  importSurveyResponse(response: SurveyResponseInput): void {
-    this.setState(mergeSurveyResponse(this.getState(), response));
   }
 
   exportLinear(entityIds: string[]): string {

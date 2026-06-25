@@ -1,6 +1,5 @@
 import {
   cloneState,
-  numberField,
   type EntityStatus,
   type EntityType,
   type FieldType,
@@ -8,7 +7,6 @@ import {
   type RelationPatch,
   type SchemaField,
   type SyncrelChatMessage,
-  type SyncrelFeedback,
   type SyncrelRelation,
   type SyncrelState,
 } from "../domain/types";
@@ -36,14 +34,6 @@ export interface RelationInput {
   toId: string;
   type: string;
   label: string;
-}
-
-export interface FeedbackInput {
-  entityId: string;
-  client: string;
-  source: string;
-  text: string;
-  weight: number;
 }
 
 export interface SchemaFieldInput {
@@ -116,8 +106,6 @@ export const removeEntity = (state: SyncrelState, entityId: string, now = Date.n
   );
   next.entities = next.entities.filter((entity) => entity.id !== entityId);
   next.relations = next.relations.filter((relation) => !removedRelationIds.has(relation.id));
-  next.feedback = next.feedback.filter((item) => item.entityId !== entityId);
-  next.votes = next.votes.filter((vote) => vote.entityId !== entityId);
   if (next.workspace.selectedEntityId === entityId) {
     next.workspace.selectedEntityId = next.entities[0]?.id ?? null;
   }
@@ -267,33 +255,138 @@ export const removeRelation = (state: SyncrelState, relationId: string, now = Da
   return next;
 };
 
-export const addFeedback = (state: SyncrelState, input: FeedbackInput, now = Date.now()): SyncrelState => {
+export const addSpecPoll = (state: SyncrelState, entityId: string, now = Date.now()): SyncrelState => {
   const next = cloneState(state);
-  const feedback: SyncrelFeedback = {
-    id: `fb-${input.entityId}-${now}`,
-    entityId: input.entityId,
-    client: input.client,
-    source: input.source,
-    text: input.text,
-    status: "linked",
-    weight: Math.max(1, Math.min(5, Math.round(input.weight))),
-    createdAt: now,
-  };
-  next.feedback = [feedback, ...next.feedback];
   next.entities = next.entities.map((entity) => {
-    if (entity.id !== input.entityId) return entity;
+    if (entity.id !== entityId) return entity;
+    const existing = entity.polls ?? [];
+    const pollId = uniqueSpecPollId(existing.map((poll) => poll.id), now);
     return {
       ...entity,
-      fields: {
-        ...entity.fields,
-        impactScore: numberField(entity.fields, "impactScore") + feedback.weight,
-      },
+      polls: [
+        ...existing,
+        {
+          id: pollId,
+          question: "What should readers vote on?",
+          options: [
+            { id: `${pollId}-option-1`, label: "Option 1" },
+            { id: `${pollId}-option-2`, label: "Option 2" },
+          ],
+          votes: [],
+          createdAt: now,
+          updatedAt: now,
+        },
+      ],
       updatedAt: now,
     };
   });
   next.workspace.updatedAt = now;
   return next;
 };
+
+export const patchSpecPollQuestion = (
+  state: SyncrelState,
+  entityId: string,
+  pollId: string,
+  question: string,
+  now = Date.now(),
+): SyncrelState => updateSpecPoll(state, entityId, pollId, now, (poll) => ({
+  ...poll,
+  question,
+  updatedAt: now,
+}));
+
+export const patchSpecPollOption = (
+  state: SyncrelState,
+  entityId: string,
+  pollId: string,
+  optionId: string,
+  label: string,
+  now = Date.now(),
+): SyncrelState => updateSpecPoll(state, entityId, pollId, now, (poll) => ({
+  ...poll,
+  options: poll.options.map((option) => (
+    option.id === optionId ? { ...option, label } : option
+  )),
+  updatedAt: now,
+}));
+
+export const addSpecPollOption = (
+  state: SyncrelState,
+  entityId: string,
+  pollId: string,
+  now = Date.now(),
+): SyncrelState => updateSpecPoll(state, entityId, pollId, now, (poll) => {
+  const nextIndex = poll.options.length + 1;
+  return {
+    ...poll,
+    options: [
+      ...poll.options,
+      {
+        id: uniqueSpecPollOptionId(poll.options.map((option) => option.id), pollId, nextIndex),
+        label: `Option ${nextIndex}`,
+      },
+    ],
+    updatedAt: now,
+  };
+});
+
+export const removeSpecPollOption = (
+  state: SyncrelState,
+  entityId: string,
+  pollId: string,
+  optionId: string,
+  now = Date.now(),
+): SyncrelState => updateSpecPoll(state, entityId, pollId, now, (poll) => {
+  if (poll.options.length <= 2) return poll;
+  return {
+    ...poll,
+    options: poll.options.filter((option) => option.id !== optionId),
+    votes: poll.votes.filter((vote) => vote.optionId !== optionId),
+    updatedAt: now,
+  };
+});
+
+export const removeSpecPoll = (
+  state: SyncrelState,
+  entityId: string,
+  pollId: string,
+  now = Date.now(),
+): SyncrelState => {
+  const next = cloneState(state);
+  next.entities = next.entities.map((entity) => (
+    entity.id === entityId
+      ? {
+        ...entity,
+        polls: (entity.polls ?? []).filter((poll) => poll.id !== pollId),
+        updatedAt: now,
+      }
+      : entity
+  ));
+  next.workspace.updatedAt = now;
+  return next;
+};
+
+export const voteSpecPoll = (
+  state: SyncrelState,
+  entityId: string,
+  pollId: string,
+  optionId: string,
+  viewerId: string,
+  now = Date.now(),
+): SyncrelState => updateSpecPoll(state, entityId, pollId, now, (poll) => {
+  if (!poll.options.some((option) => option.id === optionId)) return poll;
+  const safeViewerId = viewerId.trim();
+  if (!safeViewerId) return poll;
+  return {
+    ...poll,
+    votes: [
+      ...poll.votes.filter((vote) => vote.viewerId !== safeViewerId),
+      { viewerId: safeViewerId, optionId, votedAt: now },
+    ],
+    updatedAt: now,
+  };
+});
 
 export const addChatMessage = (
   state: SyncrelState,
@@ -314,6 +407,29 @@ export const addChatMessage = (
   return next;
 };
 
+const updateSpecPoll = (
+  state: SyncrelState,
+  entityId: string,
+  pollId: string,
+  now: number,
+  update: (poll: NonNullable<SyncrelState["entities"][number]["polls"]>[number]) => NonNullable<SyncrelState["entities"][number]["polls"]>[number],
+): SyncrelState => {
+  const next = cloneState(state);
+  let changed = false;
+  next.entities = next.entities.map((entity) => {
+    if (entity.id !== entityId) return entity;
+    const polls = entity.polls ?? [];
+    const nextPolls = polls.map((poll) => {
+      if (poll.id !== pollId) return poll;
+      changed = true;
+      return update(poll);
+    });
+    return changed ? { ...entity, polls: nextPolls, updatedAt: now } : entity;
+  });
+  if (changed) next.workspace.updatedAt = now;
+  return next;
+};
+
 const slugify = (value: string): string => {
   const slug = value
     .trim()
@@ -329,6 +445,24 @@ const uniqueEntityId = (state: SyncrelState, seed: string): string => {
   let index = 2;
   while (used.has(`${seed}-${index}`)) index += 1;
   return `${seed}-${index}`;
+};
+
+const uniqueSpecPollId = (usedIds: string[], now: number): string => {
+  const used = new Set(usedIds);
+  const seed = `poll-${now}`;
+  if (!used.has(seed)) return seed;
+  let index = 2;
+  while (used.has(`${seed}-${index}`)) index += 1;
+  return `${seed}-${index}`;
+};
+
+const uniqueSpecPollOptionId = (usedIds: string[], pollId: string, seedIndex: number): string => {
+  const used = new Set(usedIds);
+  const seed = `${pollId}-option-${seedIndex}`;
+  if (!used.has(seed)) return seed;
+  let index = seedIndex + 1;
+  while (used.has(`${pollId}-option-${index}`)) index += 1;
+  return `${pollId}-option-${index}`;
 };
 
 const uniqueFieldKey = (state: SyncrelState, seed: string): string => {

@@ -12,7 +12,6 @@ export default defineConfig({
     rollupOptions: {
       input: {
         app: "index.html",
-        vote: "vote.html",
       },
     },
   },

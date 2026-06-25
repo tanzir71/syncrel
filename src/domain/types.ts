@@ -1,4 +1,4 @@
-export type EntityType = "goal" | "actor" | "impact" | "feature" | "feedback" | "deliverable";
+export type EntityType = "goal" | "actor" | "impact" | "feature" | "note" | "feedback" | "deliverable";
 
 export type EntityStatus = "active" | "planned" | "done" | "archived";
 
@@ -69,10 +69,31 @@ export interface SyncrelEntity {
   status: EntityStatus;
   fields: Record<string, unknown>;
   doc: string;
+  polls?: SpecPoll[];
   position: {
     x: number;
     y: number;
   };
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface SpecPollOption {
+  id: string;
+  label: string;
+}
+
+export interface SpecPollVote {
+  viewerId: string;
+  optionId: string;
+  votedAt: number;
+}
+
+export interface SpecPoll {
+  id: string;
+  question: string;
+  options: SpecPollOption[];
+  votes: SpecPollVote[];
   createdAt: number;
   updatedAt: number;
 }
@@ -89,26 +110,6 @@ export interface SyncrelRelation {
 export interface RelationPatch {
   type?: string;
   label?: string;
-}
-
-export interface SyncrelFeedback {
-  id: string;
-  entityId: string;
-  client: string;
-  source: string;
-  text: string;
-  status: "open" | "linked" | "resolved";
-  weight: number;
-  createdAt: number;
-}
-
-export interface SurveyVote {
-  id: string;
-  entityId: string;
-  respondent: string;
-  score: number;
-  note: string;
-  receivedAt: number;
 }
 
 export interface SyncrelChatMessage {
@@ -133,8 +134,6 @@ export interface SyncrelState {
   };
   entities: SyncrelEntity[];
   relations: SyncrelRelation[];
-  feedback: SyncrelFeedback[];
-  votes: SurveyVote[];
   chat?: SyncrelChatMessage[];
   schema: {
     fields: SchemaField[];
@@ -148,11 +147,14 @@ export const cloneState = (state: SyncrelState): SyncrelState => ({
   entities: state.entities.map((entity) => ({
     ...entity,
     fields: { ...entity.fields },
+    polls: entity.polls?.map((poll) => ({
+      ...poll,
+      options: poll.options.map((option) => ({ ...option })),
+      votes: poll.votes.map((vote) => ({ ...vote })),
+    })),
     position: { ...entity.position },
   })),
   relations: state.relations.map((relation) => ({ ...relation })),
-  feedback: state.feedback.map((item) => ({ ...item })),
-  votes: state.votes.map((vote) => ({ ...vote })),
   chat: state.chat?.map((message) => ({ ...message })),
   schema: {
     fields: state.schema.fields.map((field) => ({

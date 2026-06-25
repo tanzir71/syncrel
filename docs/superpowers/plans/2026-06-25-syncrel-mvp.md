@@ -2,11 +2,11 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build a local-first product strategy workspace with synchronized spatial, grid, and spec lenses plus feedback, survey, framework, and Linear handoff flows.
+**Goal:** Build a local-first product strategy workspace with synchronized spatial, grid, and spec lenses plus inline spec polls, framework, and Linear handoff flows.
 
 **Architecture:** A Vite + vanilla TypeScript app owns a single normalized entity graph. Domain modules are pure and tested; the browser store wraps Yjs, y-indexeddb, y-webrtc, and Dexie; UI components render from the same state and write through one mutation API.
 
-**Tech Stack:** Vite, TypeScript, Dexie, Yjs, y-indexeddb, y-webrtc, lz-string, native Web Components-style DOM modules, Vitest.
+**Tech Stack:** Vite, TypeScript, Dexie, Yjs, y-indexeddb, y-webrtc, native Web Components-style DOM modules, Vitest.
 
 ---
 
@@ -14,15 +14,14 @@
 
 **Files:**
 - Create: `tests/framework-manager.test.ts`
-- Create: `tests/survey-linear.test.ts`
+- Create: `tests/state-mutations.test.ts`
 - Create: `src/domain/types.ts`
 - Create: `src/domain/framework-manager.ts`
-- Create: `src/domain/survey.ts`
 - Create: `src/domain/linear-exporter.ts`
 
 - [x] **Step 1: Write failing tests first**
 
-Tests assert RICE score calculation, user story mapping field injection, revenue weighting, compressed survey round-trip, survey response merge, and Linear JSON payload generation.
+Tests assert RICE score calculation, user story mapping field injection, revenue weighting, inline spec poll edits/voting, and Linear JSON payload generation.
 
 - [x] **Step 2: Run tests to verify they fail**
 
@@ -47,15 +46,15 @@ Expected: PASS.
 
 - [ ] **Step 1: Initialize Yjs and Dexie**
 
-Expose a `SyncrelStore` that initializes a `Y.Doc`, Y maps/arrays for entities, relations, feedback, and settings, a `y-indexeddb` provider, a `y-webrtc` provider, and a Dexie snapshot database.
+Expose a `SyncrelStore` that initializes a `Y.Doc`, Y maps/arrays for entities, relations, inline polls, and settings, a `y-indexeddb` provider, a `y-webrtc` provider, and a Dexie snapshot database.
 
 - [ ] **Step 2: Add mutation API**
 
-Add typed actions for selecting an entity, patching fields, moving canvas cards, linking entities, editing docs, adding feedback, applying frameworks, merging votes, and exporting snapshots.
+Add typed actions for selecting an entity, patching fields, moving canvas cards, linking entities, editing docs, adding inline polls, applying frameworks, voting in polls, and exporting snapshots.
 
 - [ ] **Step 3: Add seed state**
 
-Provide a realistic B2B product workspace with goals, themes, features, feedback, relations, and documents.
+Provide a realistic B2B product workspace with goals, themes, features, inline spec polls, relations, and documents.
 
 ### Task 3: App Shell And Lenses
 
@@ -66,7 +65,6 @@ Provide a realistic B2B product workspace with goals, themes, features, feedback
 - Create: `src/ui/spatial-map.ts`
 - Create: `src/ui/structural-grid.ts`
 - Create: `src/ui/spec-editor.ts`
-- Create: `src/ui/feedback-panel.ts`
 - Create: `src/ui/dialogs.ts`
 - Create: `src/styles.css`
 
@@ -80,7 +78,7 @@ Spatial cards, grid rows, and spec editor all bind to the same selected entity. 
 
 - [ ] **Step 3: Build product team workflows**
 
-Add framework template selector, feedback logger, survey generator/importer, and Linear JSON exporter.
+Add framework template selector, inline spec polls, settings import/export utilities, and Linear JSON exporter.
 
 ### Task 4: Handoff Docs And Verification
 
@@ -96,4 +94,3 @@ Document the product intent, architecture, data model, modules, workflows, and n
 - [ ] **Step 2: Verify**
 
 Run: `npm test`, `npm run build`, browser smoke test on desktop and mobile viewport.
-

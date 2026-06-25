@@ -1,18 +1,23 @@
 import { describe, expect, it } from "vitest";
 import {
-  addFeedback,
   addChatMessage,
   addEntity,
+  addSpecPoll,
+  addSpecPollOption,
   addSchemaField,
   linkEntities,
   moveEntity,
   markFrameworkWelcomeSeen,
   patchEntity,
+  patchSpecPollOption,
+  patchSpecPollQuestion,
   patchRelation,
   removeEntity,
   removeRelation,
+  removeSpecPollOption,
   selectRelation,
   selectEntity,
+  voteSpecPoll,
 } from "../src/data/mutations";
 import type { SyncrelState } from "../src/domain/types";
 
@@ -51,8 +56,6 @@ const baseState = (): SyncrelState => ({
     },
   ],
   relations: [],
-  feedback: [],
-  votes: [],
   schema: {
     fields: [],
     relationTypes: [],
@@ -110,24 +113,6 @@ describe("state mutations", () => {
     ]);
   });
 
-  it("adds linked feedback and raises the target entity impact score", () => {
-    const next = addFeedback(baseState(), {
-      entityId: "feature-1",
-      client: "Aramco",
-      source: "Meeting",
-      text: "This is blocking expansion.",
-      weight: 4,
-    }, 50);
-
-    expect(next.feedback[0]).toMatchObject({
-      entityId: "feature-1",
-      client: "Aramco",
-      status: "linked",
-      weight: 4,
-    });
-    expect(next.entities.find((entity) => entity.id === "feature-1")?.fields.impactScore).toBe(4);
-  });
-
   it("adds capped room chat messages to the shared workspace state", () => {
     const withManyMessages = {
       ...baseState(),
@@ -153,6 +138,40 @@ describe("state mutations", () => {
     });
     expect(next.chat?.[0].id).toBe("chat-1");
     expect(next.workspace.updatedAt).toBe(150);
+  });
+
+  it("edits inline spec polls and keeps one vote per unique viewer", () => {
+    const withPoll = addSpecPoll(baseState(), "feature-1", 200);
+    const createdEntity = withPoll.entities.find((entity) => entity.id === "feature-1");
+    const pollId = createdEntity?.polls?.[0].id ?? "";
+    const firstOptionId = createdEntity?.polls?.[0].options[0]?.id ?? "";
+    const secondOptionId = createdEntity?.polls?.[0].options[1]?.id ?? "";
+
+    expect(createdEntity?.polls?.[0]).toMatchObject({
+      question: "What should readers vote on?",
+      options: [
+        { label: "Option 1" },
+        { label: "Option 2" },
+      ],
+      votes: [],
+    });
+
+    const editedQuestion = patchSpecPollQuestion(withPoll, "feature-1", pollId, "Which launch shape is clearer?", 210);
+    const editedFirst = patchSpecPollOption(editedQuestion, "feature-1", pollId, firstOptionId, "Meter events first", 220);
+    const withThird = addSpecPollOption(editedFirst, "feature-1", pollId, 230);
+    const thirdOptionId = withThird.entities.find((entity) => entity.id === "feature-1")?.polls?.[0].options[2]?.id ?? "";
+    const editedThird = patchSpecPollOption(withThird, "feature-1", pollId, thirdOptionId, "Invoice preview first", 240);
+    const withoutSecond = removeSpecPollOption(editedThird, "feature-1", pollId, secondOptionId, 250);
+    const firstVote = voteSpecPoll(withoutSecond, "feature-1", pollId, firstOptionId, "viewer-1", 260);
+    const changedVote = voteSpecPoll(firstVote, "feature-1", pollId, thirdOptionId, "viewer-1", 270);
+
+    const poll = changedVote.entities.find((entity) => entity.id === "feature-1")?.polls?.[0];
+    expect(poll?.question).toBe("Which launch shape is clearer?");
+    expect(poll?.options.map((option) => option.label)).toEqual(["Meter events first", "Invoice preview first"]);
+    expect(poll?.votes).toEqual([
+      { viewerId: "viewer-1", optionId: thirdOptionId, votedAt: 270 },
+    ]);
+    expect(changedVote.workspace.updatedAt).toBe(270);
   });
 
   it("adds a planned feature at a canvas position and selects it", () => {
@@ -182,35 +201,11 @@ describe("state mutations", () => {
       label: "drives",
     }, 40);
     linked.workspace.selectedEntityId = "feature-1";
-    linked.feedback = [
-      {
-        id: "fb-1",
-        entityId: "feature-1",
-        client: "Aramco",
-        source: "QBR",
-        text: "Critical",
-        status: "linked",
-        weight: 5,
-        createdAt: 1,
-      },
-    ];
-    linked.votes = [
-      {
-        id: "vote-1",
-        entityId: "feature-1",
-        respondent: "PMO",
-        score: 5,
-        note: "Critical",
-        receivedAt: 1,
-      },
-    ];
 
     const next = removeEntity(linked, "feature-1", 70);
 
     expect(next.entities.map((entity) => entity.id)).toEqual(["goal-1"]);
     expect(next.relations).toEqual([]);
-    expect(next.feedback).toEqual([]);
-    expect(next.votes).toEqual([]);
     expect(next.workspace.selectedEntityId).toBe("goal-1");
     expect(next.workspace.selectedRelationId).toBeNull();
   });
