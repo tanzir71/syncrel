@@ -43,8 +43,10 @@ const brandMark = `
         </svg>`;
 
 export const landingWorkspaceUrl = (room = STARTER_ROOM, access: LandingAccess = "edit"): string => {
-  const safeAccess: LandingAccess = access === "view" ? "view" : "edit";
-  return `?room=${encodeURIComponent(room)}&access=${safeAccess}`;
+  const encodedRoom = encodeURIComponent(room);
+  return access === "view"
+    ? `?room=${encodedRoom}&access=view`
+    : `?room=${encodedRoom}`;
 };
 
 export const renderLandingPage = (): string => `

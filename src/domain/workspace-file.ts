@@ -9,6 +9,7 @@ import {
   type SyncrelState,
 } from "./types";
 import { migrateLegacyFieldReferences } from "./state-migrations";
+import { createWorkspaceShareKeys } from "./share";
 
 export const WORKSPACE_FILE_KIND = "syncrel.workspace";
 const WORKSPACE_FILE_VERSION = 1;
@@ -117,6 +118,7 @@ export const prepareImportedWorkspaceState = (
     ...next.workspace,
     id: `workspace-${room}`,
     room,
+    share: createWorkspaceShareKeys(),
     updatedAt: now,
   };
   const entityIds = new Set(next.entities.map((entity) => entity.id));

@@ -4,6 +4,21 @@ import type { EntityStatus, EntityType, FieldType, FrameworkId, SyncrelState } f
 import { visibleFrameworkEntities } from "../domain/framework-scope";
 import { enabledFrameworks, frameworkCatalog, frameworkTemplate } from "../domain/framework-manager";
 import {
+  accessModeFromUrl,
+  createShareToken,
+  createWorkspaceRoomId,
+  shouldStartReadOnlyFromUrl,
+  type ShareAccess,
+  workspaceShareLink,
+} from "../domain/share";
+export {
+  accessModeFromUrl,
+  createShareToken,
+  createWorkspaceRoomId,
+  shouldStartReadOnlyFromUrl,
+  workspaceShareLink,
+} from "../domain/share";
+import {
   appendWorkspaceImport,
   exportWorkspaceFile,
   importedWorkspaceRoom,
@@ -32,7 +47,6 @@ const MAP_GRID_BASE_SIZE = 22;
 const FRAMEWORK_TOPBAR_LIMIT = 3;
 
 export type CanvasTool = "select" | "hand" | "node" | "connector" | "note";
-export type ShareAccess = "edit" | "view";
 
 const DEFAULT_CANVAS_TOOL: CanvasTool = "select";
 
@@ -42,7 +56,7 @@ const DEFAULT_CANVAS_TOOL: CanvasTool = "select";
 export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
   root.innerHTML = renderShell();
   root.dataset.activeTool = DEFAULT_CANVAS_TOOL;
-  root.dataset.accessMode = accessModeFromUrl();
+  root.dataset.accessMode = accessModeFromUrl(window.location.href, store.getState());
   let roomRecords: WorkspaceRoomRecord[] = [];
   let latestState: SyncrelState | null = null;
   let activeUserCount = store.activeUserCount();
@@ -1364,7 +1378,7 @@ const wireEvents = (
 };
 
 const createWorkspace = (): void => {
-  window.location.href = workspaceUrlForRoom(`syncrel-${Date.now().toString(36)}`);
+  window.location.href = workspaceUrlForRoom(createWorkspaceRoomId());
 };
 
 const renameCurrentWorkspace = (store: SyncrelStore, refreshRooms: () => void): void => {
@@ -1506,22 +1520,6 @@ export const workspaceUrlForRoom = (room: string, href = window.location.href): 
   return url.toString();
 };
 
-export const workspaceShareLink = (
-  room: string,
-  access: ShareAccess,
-  href = window.location.href,
-): string => {
-  const url = new URL(href);
-  url.searchParams.set("room", room);
-  url.searchParams.set("access", access);
-  return url.toString();
-};
-
-export const accessModeFromUrl = (href = window.location.href): ShareAccess => {
-  const url = new URL(href);
-  return url.searchParams.get("access") === "view" ? "view" : "edit";
-};
-
 const getAccessMode = (root: HTMLElement): ShareAccess => (
   root.dataset.accessMode === "view" ? "view" : "edit"
 );
@@ -1544,9 +1542,10 @@ const closeShareModal = (root: HTMLElement): boolean => {
 };
 
 const populateShareLinks = (root: HTMLElement, store: SyncrelStore): void => {
-  const room = store.getState().workspace.room;
-  const editLink = workspaceShareLink(room, "edit");
-  const viewLink = workspaceShareLink(room, "view");
+  const workspace = store.getState().workspace;
+  const keys = workspace.share;
+  const editLink = workspaceShareLink(workspace.room, "edit", window.location.href, keys);
+  const viewLink = workspaceShareLink(workspace.room, "view", window.location.href, keys);
   const editInput = root.querySelector<HTMLInputElement>("[data-share-edit-link]");
   const viewInput = root.querySelector<HTMLInputElement>("[data-share-view-link]");
   if (editInput) editInput.value = editLink;
@@ -1557,7 +1556,8 @@ const copyShareLink = (root: HTMLElement, store: SyncrelStore, access: ShareAcce
   populateShareLinks(root, store);
   const selector = access === "view" ? "[data-share-view-link]" : "[data-share-edit-link]";
   const input = root.querySelector<HTMLInputElement>(selector);
-  const link = input?.value || workspaceShareLink(store.getState().workspace.room, access);
+  const workspace = store.getState().workspace;
+  const link = input?.value || workspaceShareLink(workspace.room, access, window.location.href, workspace.share);
   input?.select();
   const write = navigator.clipboard?.writeText(link);
   if (write) {
@@ -1631,7 +1631,7 @@ const specViewerId = (): string => {
   if (existing) return existing;
   const randomId = typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
-    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+    : createShareToken(22);
   const id = `viewer-${randomId}`;
   localStorage.setItem(SPEC_VIEWER_KEY, id);
   return id;

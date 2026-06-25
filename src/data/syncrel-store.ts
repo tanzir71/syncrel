@@ -36,6 +36,7 @@ import { createSeedState } from "./seed";
 import { loadLatestSnapshot, saveSnapshot } from "./persistence";
 import { WebsocketSyncProvider } from "./websocket-sync";
 import { migrateLegacyFieldReferences } from "../domain/state-migrations";
+import { ensureWorkspaceShareKeys, workspaceShareKeysFromUrl } from "../domain/share";
 
 type Listener = (state: SyncrelState) => void;
 type PresenceListener = (activeUserCount: number) => void;
@@ -57,7 +58,7 @@ export class SyncrelStore {
   private readonly awareness: Awareness | null;
   private readonly websocket: WebsocketSyncProvider | null;
   private readonly undoManager: Y.UndoManager;
-  private readonly readOnly: boolean;
+  private readOnly: boolean;
   private readonly listeners = new Set<Listener>();
   private readonly presenceListeners = new Set<PresenceListener>();
   private readonly frameworkManager = new FrameworkManager();
@@ -103,10 +104,15 @@ export class SyncrelStore {
       window.setTimeout(done, 650);
     });
 
+    const shareKeys = workspaceShareKeysFromUrl();
     if (!store.root.has(ROOT_KEY)) {
       const snapshot = await loadLatestSnapshot(room);
       const seed = createSeedState();
-      store.commitState(snapshot ?? { ...seed, workspace: { ...seed.workspace, room } });
+      store.commitState(ensureWorkspaceShareKeys(snapshot ?? { ...seed, workspace: { ...seed.workspace, room } }, shareKeys));
+    } else {
+      const state = store.getState();
+      const secured = ensureWorkspaceShareKeys(state, shareKeys);
+      if (secured !== state) store.commitState(secured);
     }
     store.undoManager.clear();
 
@@ -117,6 +123,10 @@ export class SyncrelStore {
     const value = this.root.get(ROOT_KEY);
     if (value && typeof value === "object") return migrateLegacyFieldReferences(value as SyncrelState);
     return createSeedState();
+  }
+
+  setReadOnly(readOnly: boolean): void {
+    this.readOnly = readOnly;
   }
 
   subscribe(listener: Listener): () => void {

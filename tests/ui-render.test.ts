@@ -6,6 +6,7 @@ import {
   renderCommandBar,
   renderFrameworkWelcome,
   renderShell,
+  accessModeFromUrl,
   emptyCanvasClickEffect,
   shouldKeepToolPanelOnCanvasClick,
   tutorialCardPosition,
@@ -290,9 +291,28 @@ describe("UI render contracts", () => {
 
   it("builds explicit edit and view share links for the current room", () => {
     const href = "https://example.com/app?room=old-room&p2p=1&access=view";
+    const keys = { editKey: "edit_secret_123", viewKey: "view_secret_456" };
+    const shareState = state();
+    shareState.workspace.share = keys;
 
+    const editLink = workspaceShareLink("room-1", "edit", href, keys);
+    const viewLink = workspaceShareLink("room-1", "view", href, keys);
+
+    expect(editLink).toBe("https://example.com/app?room=room-1&p2p=1&access=edit&share=edit_secret_123");
+    expect(viewLink).toBe("https://example.com/app?room=room-1&p2p=1&access=view&share=view_secret_456");
+    expect(editLink).not.toContain("view_secret_456");
+    expect(viewLink).not.toContain("edit_secret_123");
+    expect(accessModeFromUrl(editLink, shareState)).toBe("edit");
+    expect(accessModeFromUrl(viewLink.replace("access=view", "access=edit"), shareState)).toBe("view");
     expect(workspaceShareLink("room-1", "edit", href)).toBe("https://example.com/app?room=room-1&p2p=1&access=edit");
     expect(workspaceShareLink("room-1", "view", href)).toBe("https://example.com/app?room=room-1&p2p=1&access=view");
+  });
+
+  it("creates fresh workspaces with unguessable room ids instead of timestamp slugs", () => {
+    const source = appSource();
+
+    expect(source).toContain("createWorkspaceRoomId()");
+    expect(source).not.toContain("Date.now().toString(36)");
   });
 
   it("renders view access as read-only in the command bar", () => {
@@ -306,8 +326,9 @@ describe("UI render contracts", () => {
   });
 
   it("initializes view share links with a read-only store", () => {
-    expect(mainSource()).toContain('readOnly: accessModeFromUrl() === "view"');
-    expect(storeSource()).toContain("private readonly readOnly");
+    expect(mainSource()).toContain("readOnly: shouldStartReadOnlyFromUrl()");
+    expect(mainSource()).toContain("store.setReadOnly(accessModeFromUrl(window.location.href, store.getState()) === \"view\")");
+    expect(storeSource()).toContain("private readOnly");
     expect(storeSource()).toContain("allowReadOnlyWrite");
     expect(storeSource()).toContain("if (this.readOnly && !options.allowReadOnlyWrite) return;");
     expect(storeSource()).toContain("allowReadOnlyWrite: true");

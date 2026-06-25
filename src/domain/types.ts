@@ -128,6 +128,10 @@ export interface SyncrelState {
     activeFramework: FrameworkId | null;
     enabledFrameworks?: FrameworkId[];
     frameworkWelcomeSeen?: FrameworkId[];
+    share?: {
+      editKey: string;
+      viewKey: string;
+    };
     selectedEntityId: string | null;
     selectedRelationId?: string | null;
     updatedAt: number;
