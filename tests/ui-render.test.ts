@@ -76,10 +76,22 @@ describe("UI render contracts", () => {
   });
 
   it("renders primary onboarding actions in the command bar and bottom toolbar", () => {
-    const top = renderCommandBar(state());
+    const top = renderCommandBar(state(), [
+      { room: "room-1", name: "Acme", savedAt: 20 },
+      { room: "discovery-room", name: "Discovery", savedAt: 10 },
+    ]);
     const bottom = renderBottomToolbar(state(), "node");
 
-    expect(top).toContain("New workspace");
+    expect(top).toContain("Sync Rel");
+    expect(top).toContain('class="room-switcher"');
+    expect(top).toContain('data-room-switch');
+    expect(top).toContain('data-new-workspace');
+    expect(top).toContain('data-delete-workspace');
+    expect(top).toContain('value="room-1" selected');
+    expect(top).toContain('value="discovery-room"');
+    expect(top).not.toContain("Acme</span>");
+    expect(top).not.toContain("?room=");
+    expect(top).not.toContain("New workspace</button>");
     expect(top).toContain('data-new-workspace');
     expect(top).toContain("RICE scoring");
     expect(top).toContain('data-framework-bar');

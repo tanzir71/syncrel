@@ -1,4 +1,5 @@
 import type { SyncrelStore } from "../data/syncrel-store";
+import { deleteWorkspaceRoom, listWorkspaceRooms, type WorkspaceRoomRecord } from "../data/persistence";
 import type { EntityStatus, EntityType, FieldType, FrameworkId, SyncrelState } from "../domain/types";
 import { enabledFrameworks, frameworkCatalog, frameworkTemplate } from "../domain/framework-manager";
 import { renderFeedbackPanel } from "./feedback-panel";
@@ -29,6 +30,8 @@ const DEFAULT_CANVAS_TOOL: CanvasTool = "select";
 export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
   root.innerHTML = renderShell();
   root.dataset.activeTool = DEFAULT_CANVAS_TOOL;
+  let roomRecords: WorkspaceRoomRecord[] = [];
+  let latestState: SyncrelState | null = null;
 
   const region = (name: string): HTMLElement => {
     const el = root.querySelector<HTMLElement>(`[data-region="${name}"]`);
@@ -50,7 +53,8 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
   const signature: Record<string, string> = {};
 
   const render = (state: SyncrelState) => {
-    paint(regions.commandBar, "commandBar", renderCommandBar(state), signature);
+    latestState = state;
+    paint(regions.commandBar, "commandBar", renderCommandBar(state, roomRecords), signature);
     paint(regions.bottomToolbar, "bottomToolbar", renderBottomToolbar(state, getActiveTool(root)), signature);
     paint(
       regions.frameworkWelcome,
@@ -70,8 +74,16 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
     applyToolPanelState(root);
   };
 
-  wireEvents(root, store, () => render(store.getState()));
+  const refreshRooms = (): void => {
+    void listWorkspaceRooms().then((records) => {
+      roomRecords = records;
+      if (latestState) render(latestState);
+    });
+  };
+
+  wireEvents(root, store, () => render(store.getState()), refreshRooms);
   store.subscribe(render);
+  refreshRooms();
   window.setTimeout(() => {
     if (localStorage.getItem(TUTORIAL_KEY) !== "1") openTutorial(root, 0);
   }, 120);
@@ -188,7 +200,7 @@ const renderSpecPanelShell = (): string => `
   </section>
 `;
 
-export const renderCommandBar = (state: SyncrelState): string => {
+export const renderCommandBar = (state: SyncrelState, rooms: WorkspaceRoomRecord[] = []): string => {
   const selected = state.workspace.selectedEntityId
     ? state.entities.find((entity) => entity.id === state.workspace.selectedEntityId) ?? null
     : null;
@@ -199,12 +211,22 @@ export const renderCommandBar = (state: SyncrelState): string => {
   const visibleFrameworkTabs = visibleFrameworkTopbarTabs(frameworkTabs, activeFrameworkIndex);
   const hasPreviousFramework = activeFrameworkIndex > 0;
   const hasNextFramework = activeFrameworkIndex >= 0 && activeFrameworkIndex < frameworkTabs.length - 1;
+  const roomOptions = workspaceRoomOptions(state, rooms);
   return `
     <div class="workspace-title">
-      <strong>Syncrel</strong>
-      <span>${escapeHtml(state.workspace.name)}</span>
-      <code>?room=${escapeHtml(state.workspace.room)}</code>
-      <button type="button" class="text-command" data-new-workspace>New workspace</button>
+      <strong>Sync Rel</strong>
+      <label class="room-switcher">
+        <span class="sr-only">Room</span>
+        <select data-room-switch aria-label="Switch room" title="Switch room">
+          ${roomOptions.map((room) => `
+            <option value="${escapeHtml(room.room)}" ${room.room === state.workspace.room ? "selected" : ""}>
+              ${escapeHtml(room.room)}
+            </option>
+          `).join("")}
+        </select>
+      </label>
+      <button type="button" class="workspace-icon-command" data-new-workspace title="New room" aria-label="New room">${iconSvg("new")}</button>
+      <button type="button" class="workspace-icon-command workspace-icon-command--danger" data-delete-workspace title="Delete room" aria-label="Delete room">${iconSvg("trash")}</button>
     </div>
     <nav class="framework-topbar" data-framework-bar aria-label="Framework views">
       <button
@@ -272,6 +294,19 @@ export const renderCommandBar = (state: SyncrelState): string => {
       </div>
     </div>
   `;
+};
+
+const workspaceRoomOptions = (state: SyncrelState, rooms: WorkspaceRoomRecord[]): WorkspaceRoomRecord[] => {
+  const current: WorkspaceRoomRecord = {
+    room: state.workspace.room,
+    name: state.workspace.name,
+    savedAt: state.workspace.updatedAt,
+  };
+  const byRoom = new Map<string, WorkspaceRoomRecord>([[current.room, current]]);
+  for (const room of [...rooms].sort((a, b) => b.savedAt - a.savedAt)) {
+    if (!byRoom.has(room.room)) byRoom.set(room.room, room);
+  }
+  return Array.from(byRoom.values());
 };
 
 const activeFrameworkIndexFor = (
@@ -455,6 +490,7 @@ type ToolbarIcon =
   | "settings"
   | "new"
   | "share"
+  | "trash"
   | "undo"
   | "redo"
   | "command"
@@ -481,6 +517,7 @@ const iconSvg = (icon: ToolbarIcon): string => {
     settings: `<path d="M5 7h14" /><path d="M5 12h14" /><path d="M5 17h14" /><circle cx="9" cy="7" r="1.6" fill="currentColor" stroke="none" /><circle cx="15" cy="12" r="1.6" fill="currentColor" stroke="none" /><circle cx="11" cy="17" r="1.6" fill="currentColor" stroke="none" />`,
     new: `<path d="M12 5v14" /><path d="M5 12h14" />`,
     share: `<path d="M9 15l6-6" /><path d="M10 8h6v6" /><path d="M5 6v13h13" />`,
+    trash: `<path d="M5 7h14" /><path d="M10 11v6" /><path d="M14 11v6" /><path d="M8 7l1-3h6l1 3" /><path d="M7 7l1 13h8l1-13" />`,
     undo: `<path d="M9 8H4v5" /><path d="M4 8l5 5" /><path d="M20 17a7 7 0 00-11-5" />`,
     redo: `<path d="M15 8h5v5" /><path d="M20 8l-5 5" /><path d="M4 17a7 7 0 0111-5" />`,
     command: `<circle cx="11" cy="11" r="5.5" /><path d="M16 16l3.5 3.5" />`,
@@ -500,7 +537,12 @@ const iconSvg = (icon: ToolbarIcon): string => {
 // repaints, so we never re-bind handlers after a render.
 // ---------------------------------------------------------------------------
 
-const wireEvents = (root: HTMLElement, store: SyncrelStore, requestRender: () => void): void => {
+const wireEvents = (
+  root: HTMLElement,
+  store: SyncrelStore,
+  requestRender: () => void,
+  refreshRooms: () => void,
+): void => {
   root.addEventListener("click", (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
@@ -570,6 +612,11 @@ const wireEvents = (root: HTMLElement, store: SyncrelStore, requestRender: () =>
 
     if (target.closest("[data-new-workspace]")) {
       createWorkspace();
+      return;
+    }
+
+    if (target.closest("[data-delete-workspace]")) {
+      void deleteCurrentWorkspace(store, refreshRooms);
       return;
     }
 
@@ -778,6 +825,11 @@ const wireEvents = (root: HTMLElement, store: SyncrelStore, requestRender: () =>
 
     if (target instanceof HTMLInputElement && target.dataset.relationLabel !== undefined) {
       store.patchRelation(target.dataset.relationLabel, { label: target.value });
+      return;
+    }
+
+    if (target instanceof HTMLSelectElement && target.dataset.roomSwitch !== undefined) {
+      switchWorkspace(target.value);
       return;
     }
 
@@ -1066,10 +1118,36 @@ const wireEvents = (root: HTMLElement, store: SyncrelStore, requestRender: () =>
 };
 
 const createWorkspace = (): void => {
-  const url = new URL(window.location.href);
-  url.searchParams.set("room", `syncrel-${Date.now().toString(36)}`);
-  window.location.href = url.toString();
+  window.location.href = workspaceUrlForRoom(`syncrel-${Date.now().toString(36)}`);
 };
+
+const switchWorkspace = (room: string): void => {
+  if (!isValidWorkspaceRoom(room)) return;
+  window.location.href = workspaceUrlForRoom(room);
+};
+
+const deleteCurrentWorkspace = async (store: SyncrelStore, refreshRooms: () => void): Promise<void> => {
+  const room = store.getState().workspace.room;
+  const confirmed = window.confirm(`Delete room "${room}" from this device?`);
+  if (!confirmed) return;
+  store.destroy();
+  await deleteWorkspaceRoom(room);
+  const remaining = (await listWorkspaceRooms()).filter((item) => item.room !== room);
+  refreshRooms();
+  if (remaining[0]) {
+    switchWorkspace(remaining[0].room);
+  } else {
+    createWorkspace();
+  }
+};
+
+export const workspaceUrlForRoom = (room: string, href = window.location.href): string => {
+  const url = new URL(href);
+  url.searchParams.set("room", room);
+  return url.toString();
+};
+
+const isValidWorkspaceRoom = (room: string): boolean => /^[a-zA-Z0-9_-]{1,64}$/.test(room);
 
 const toggleToolPanel = (root: HTMLElement, name: string): void => {
   setToolPanel(root, name);
