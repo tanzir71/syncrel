@@ -104,6 +104,22 @@ describe("UI render contracts", () => {
     expect(html).toContain(">buy me a coffee</a>");
   });
 
+  it("demonstrates the product workflow immediately after the landing hero", () => {
+    const html = renderLandingPage();
+    const heroIndex = html.indexOf('class="landing-hero"');
+    const workflowIndex = html.indexOf('class="landing-section landing-workflow"');
+    const systemIndex = html.indexOf('id="system"');
+
+    expect(workflowIndex).toBeGreaterThan(heroIndex);
+    expect(workflowIndex).toBeLessThan(systemIndex);
+    expect(html).toContain('href="#workflow"');
+    expect(html).toContain("Select framework");
+    expect(html).toContain("Customise nodes");
+    expect(html).toContain("Add spec docs + polls");
+    expect(html).toContain("Share edit and view links");
+    expect(html).toContain("teammates can read, vote, and respond in context");
+  });
+
   it("routes the root URL to landing and room URLs to the workspace app", () => {
     const source = mainSource();
 
@@ -134,6 +150,10 @@ describe("UI render contracts", () => {
     expect(heroLedeRule).toContain("font-size: clamp(20px, 2.4vw, 30px);");
     expect(css).toContain("padding: clamp(46px, 6vw, 82px) clamp(28px, 6vw, 84px);");
     expect(css).toContain(".landing-product-preview");
+    expect(css).toContain(".landing-workflow");
+    expect(css).toContain(".landing-workflow__steps");
+    expect(css).toContain(".landing-workflow__share");
+    expect(css).toContain("transform: translateX(-50%) rotate(90deg);");
     expect(css).toContain(".landing-comparison");
     expect(css).toContain(".landing-shell .landing-button--primary");
     expect(css).toContain(".landing-shell .landing-header__cta");

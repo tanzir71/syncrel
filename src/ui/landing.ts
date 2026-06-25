@@ -49,6 +49,7 @@ export const renderLandingPage = (): string => `
         <strong>Syncrel</strong>
       </a>
       <nav class="landing-nav" aria-label="Landing navigation">
+        <a href="#workflow">Workflow</a>
         <a href="#system">Product</a>
         <a href="#frameworks">Frameworks</a>
         <a href="#compare">Compare</a>
@@ -139,6 +140,42 @@ export const renderLandingPage = (): string => `
           <span>Revenue</span>
         </div>
       </section>
+    </section>
+
+    <section class="landing-section landing-workflow" id="workflow">
+      <div class="landing-section__head">
+        <span>Workflow</span>
+        <h2>Select framework &gt; customise nodes &gt; add spec docs + polls &gt; share links.</h2>
+        <p>Syncrel makes the product strategy loop explicit: start with a framework, shape the map, write the spec beside it, then invite teammates to read and vote.</p>
+      </div>
+      <div class="landing-workflow__steps" aria-label="Syncrel workflow">
+        <article>
+          <span>01</span>
+          <h3>Select framework</h3>
+          <p>Pick RICE, Story Map, Revenue, Kano, OKRs, JTBD, or another model to turn the canvas into a focused workspace.</p>
+        </article>
+        <article>
+          <span>02</span>
+          <h3>Customise nodes</h3>
+          <p>Edit cards inline, add fields, connect entities, and keep each framework view clean instead of mixing every idea together.</p>
+        </article>
+        <article>
+          <span>03</span>
+          <h3>Add spec docs + polls</h3>
+          <p>Open the split spec, write the decision narrative, and place polls directly inside the doc where context is fresh.</p>
+        </article>
+        <article>
+          <span>04</span>
+          <h3>Share edit and view links</h3>
+          <p>Send edit access to collaborators or view-only access to readers so teammates can read, vote, and respond in context.</p>
+        </article>
+      </div>
+      <div class="landing-workflow__share" aria-label="Share loop">
+        <strong>Share loop</strong>
+        <span>Edit link for builders</span>
+        <span>View link for readers</span>
+        <span>Unique poll votes after the spec is read</span>
+      </div>
     </section>
 
     <section class="landing-section" id="system">
