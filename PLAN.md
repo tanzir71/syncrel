@@ -8,7 +8,7 @@ _Prepared June 2026. Scope: competitive positioning, performance, real‑time sy
 
 Syncrel occupies a genuinely differentiated niche: a **local‑first, single relational graph** that unifies a spatial map, an editable grid, a spec document, and customer feedback — deployable as static files with no server. The closest commercial analogue is **Fibery** (entity graph + whiteboards + PRDs); the dominant incumbent is **Productboard** (feedback → roadmap). Neither is local‑first, and one strong feedback‑centric competitor — **Cycle** — was acquired by Atlassian and is being sunset, displacing customers and opening a window.
 
-The blocker today is not features, it is **feel**. Both Syncrel and the tutorapp prototype lag because of architecture, not hardware. The single biggest cause in Syncrel was rebuilding the entire DOM on every keystroke and drag. This plan documents the competitive picture, the concrete lag sources, a prioritized performance program, a Google‑Docs‑style sync architecture, and a Now/Next/Later feature roadmap. It also proposes a multi-surface, file-oriented workspace (boards, sheets, docs) so ideation stays fluid (§7).
+The blocker today is not features, it is **feel**. Syncrel is meant primarily as an **internal team tool**, so fast multi-user sync and dead-simple sharing — room links you can send a teammate, like the tutor app — are first-class priorities. Both Syncrel and the tutorapp prototype lag because of architecture, not hardware. The single biggest cause in Syncrel was rebuilding the entire DOM on every keystroke and drag. This plan documents the competitive picture, the concrete lag sources, a prioritized performance program, a Google‑Docs‑style sync architecture, and a Now/Next/Later feature roadmap. It also proposes a multi-surface, file-oriented workspace (boards, sheets, docs) so ideation stays fluid (§7).
 
 **Shipped in this pass** (committed, type‑checked, tested, built):
 
@@ -136,27 +136,41 @@ Today Syncrel is one fixed layout — map + grid + spec + feedback — over a si
 
 ## 8. Feature roadmap (Now / Next / Later)
 
-**Now (1–3 weeks).**
-- **Relation inspector** — select an edge to relabel/retype/delete (drawing exists; editing/removal does not).
-- **Undo/redo** via Yjs `UndoManager` (near‑free with CRDT).
-- **Keyboard & command palette** — select/move/link/create without the mouse; `⌘K` to jump to an entity or run a framework.
-- **Create/delete entities on canvas** (double‑click empty space to add; the data model supports it).
-- **CSV import/export** for the grid (named in the handoff doc).
-- **Empty/onboarding states** that teach the map↔grid↔spec binding.
+Context: Syncrel is built **primarily for internal team use**, so this roadmap is reordered by **ease of build** (you'll start the _Now_ items soon) and **sharing/collaboration is pulled forward**. Effort tags: **S** = small (hours–day), **M** = medium (days), **L** = larger (week+).
 
-**Next (1–2 months).**
+### Sharing & collaboration (the internal-team priority)
+
+Most of the sharing primitive already exists — workspaces are scoped by `?room=<id>` — so team sharing is mostly surfacing and hosting, not new architecture:
+
+- **(S) Shareable workspace links** — a **Share** button that names the room and copies its URL; a teammate opens the link and lands in the same workspace. _Highest leverage, lowest effort — it leads the Now list._
+- **(S–M) Live multiplayer** — the `?wss=` relay added this pass already streams a room in real time; run a small relay (or hosted y‑websocket / PartyKit) so a shared link becomes a shared **live** session, then layer presence/cursors (Next).
+- **(S) Deploy like the tutor app** — `npm run build` emits a static `dist/` you host anywhere and send a URL, exactly as you shared the tutor app; add an optional snapshot export (or a tiny `save.php`‑style endpoint) for environments without the relay.
+
+### Now — ordered easiest-first
+
+- **(S) Shareable workspace links** — see above; do this first.
+- **(S) Empty & onboarding states** that teach the map↔grid↔spec binding (pure UI/copy).
+- **(S) CSV export** of the grid; **(M) CSV import** to create entities (handoff item).
+- **(S–M) Create / delete entities on the canvas** — double‑click empty space to add; delete affordance on a selected card; one `addEntity` / `removeEntity` mutation.
+- **(M) Relation inspector** — click an edge to relabel / retype / delete (needs SVG hit‑areas + `removeRelation`).
+- **(M) Undo / redo** — wire Yjs `UndoManager` to the root doc + `Cmd‑Z` / `Cmd‑Shift‑Z`.
+- **(L) Command palette & keyboard nav** — `Cmd‑K` to jump / create / run a framework; largest Now item, do last.
+
+### Next (1–2 months)
+
+- **Presence & cursors** — who's online, live selection and cursors via the Awareness protocol; completes real team collaboration and pairs with Sharing above.
 - **Multi-surface workspace** — Board, Sheet, and Doc files for fluid ideation, with promotion into the graph (see §7).
+- **Saved views & filters** on the grid (by framework, status, score).
 - **AI insight extraction** from feedback (theme/impact tagging) — Productboard parity.
 - **Feedback intake integrations** (Slack, Intercom, email) — step into the Cycle gap.
-- **Saved views & filters** on the grid (by framework, status, score).
-- **Presence & cursors** (Phase 3 sync).
 - **Embeds** (Figma/FigJam/Loom) in the spec document.
 
-**Later (quarter+).**
-- **Objectives/portfolio roadmap** view — Aha! parity for outcomes.
-- **Public roadmap & voting portal** (extends the no‑login survey).
-- **Granular sharing/permissions**, incl. "share a space without sharing data" (Fibery‑style).
-- **Mobile/responsive companion**; **AI PRD drafting** from linked feedback + scores.
+### Later (quarter+)
+
+- **Granular sharing & permissions** — member roles and "share a space without sharing data" (Fibery‑style); shared room links are the internal default until then.
+- **Objectives / portfolio roadmap** view — Aha! parity for outcomes.
+- **Public roadmap & voting portal** (extends the no‑login survey) — lower priority for an internal tool.
+- **Mobile / responsive companion**; **AI PRD drafting** from linked feedback + scores.
 
 ---
 
