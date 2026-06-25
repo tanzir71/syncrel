@@ -8,6 +8,7 @@ import {
   renderShell,
   shouldKeepToolPanelOnCanvasClick,
   tutorialCardPosition,
+  workspaceShareLink,
 } from "../src/ui/app";
 import { renderFrameworkLibrary } from "../src/ui/framework-library";
 import { renderSettingsPanel } from "../src/ui/dialogs";
@@ -18,6 +19,8 @@ import type { SyncrelState } from "../src/domain/types";
 
 const styles = (): string => readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
 const appSource = (): string => readFileSync(new URL("../src/ui/app.ts", import.meta.url), "utf8");
+const mainSource = (): string => readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
+const storeSource = (): string => readFileSync(new URL("../src/data/syncrel-store.ts", import.meta.url), "utf8");
 const cssRule = (css: string, selector: string): string => {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return css.match(new RegExp(`${escaped}\\s*\\{[\\s\\S]*?\\n\\}`))?.[0] ?? "";
@@ -105,6 +108,8 @@ describe("UI render contracts", () => {
     expect(top).toContain('title="Room chat - 3 active"');
     expect(top).toContain('data-toggle-chat');
     expect(top).toContain('data-share-workspace');
+    expect(top).toContain('aria-label="Share workspace"');
+    expect(top).toContain("<span>Share</span>");
     expect(top).toContain('data-start-tutorial');
     expect(top).toContain('data-open-command');
     expect(top).not.toContain('data-open-settings');
@@ -134,6 +139,42 @@ describe("UI render contracts", () => {
     expect(bottom).not.toContain('data-share-workspace');
     expect(bottom).not.toContain('data-start-tutorial');
     expect(bottom).not.toContain('data-open-command');
+  });
+
+  it("renders a dedicated share dialog with separate edit and view links", () => {
+    const html = renderShell();
+
+    expect(html).toContain('data-share-modal');
+    expect(html).toContain('aria-label="Share workspace"');
+    expect(html).toContain('data-share-edit-link');
+    expect(html).toContain('data-share-view-link');
+    expect(html).toContain('data-copy-share-link="edit"');
+    expect(html).toContain('data-copy-share-link="view"');
+    expect(html).toContain('data-share-toast');
+    expect(html).toContain("Edit link");
+    expect(html).toContain("View-only link");
+  });
+
+  it("builds explicit edit and view share links for the current room", () => {
+    const href = "https://example.com/app?room=old-room&p2p=1&access=view";
+
+    expect(workspaceShareLink("room-1", "edit", href)).toBe("https://example.com/app?room=room-1&p2p=1&access=edit");
+    expect(workspaceShareLink("room-1", "view", href)).toBe("https://example.com/app?room=room-1&p2p=1&access=view");
+  });
+
+  it("renders view access as read-only in the command bar", () => {
+    const top = renderCommandBar(state(), [], 1, "view");
+
+    expect(top).toContain('data-access-mode="view"');
+    expect(top).toContain("View only");
+    expect(top).not.toContain('data-new-workspace');
+    expect(top).not.toContain('data-delete-workspace');
+  });
+
+  it("initializes view share links with a read-only store", () => {
+    expect(mainSource()).toContain('readOnly: accessModeFromUrl() === "view"');
+    expect(storeSource()).toContain("private readonly readOnly");
+    expect(storeSource()).toContain("if (this.readOnly) return;");
   });
 
   it("styles the bottom toolbar as an immersive overlay without reserving a grey layout row", () => {

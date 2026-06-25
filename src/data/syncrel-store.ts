@@ -37,6 +37,9 @@ import { WebsocketSyncProvider } from "./websocket-sync";
 
 type Listener = (state: SyncrelState) => void;
 type PresenceListener = (activeUserCount: number) => void;
+interface SyncrelStoreOptions {
+  readOnly?: boolean;
+}
 
 const ROOT_KEY = "state";
 
@@ -48,6 +51,7 @@ export class SyncrelStore {
   private readonly awareness: Awareness | null;
   private readonly websocket: WebsocketSyncProvider | null;
   private readonly undoManager: Y.UndoManager;
+  private readonly readOnly: boolean;
   private readonly listeners = new Set<Listener>();
   private readonly presenceListeners = new Set<PresenceListener>();
   private readonly frameworkManager = new FrameworkManager();
@@ -60,6 +64,7 @@ export class SyncrelStore {
     persistence: IndexeddbPersistence,
     webrtc: WebrtcProvider | null,
     websocket: WebsocketSyncProvider | null,
+    options: SyncrelStoreOptions = {},
   ) {
     this.doc = doc;
     this.root = this.doc.getMap("syncrel");
@@ -67,18 +72,19 @@ export class SyncrelStore {
     this.webrtc = webrtc;
     this.awareness = webrtc?.awareness ?? null;
     this.websocket = websocket;
+    this.readOnly = options.readOnly === true;
     this.undoManager = new Y.UndoManager(this.root, { captureTimeout: 0 });
     this.root.observe(() => this.emit());
     this.awareness?.setLocalStateField("syncrel", { active: true, joinedAt: Date.now() });
     this.awareness?.on("change", this.onPresenceChange);
   }
 
-  static async create(room = roomFromUrl()): Promise<SyncrelStore> {
+  static async create(room = roomFromUrl(), options: SyncrelStoreOptions = {}): Promise<SyncrelStore> {
     const doc = new Y.Doc();
     const persistence = new IndexeddbPersistence(`syncrel:${room}`, doc);
     const webrtc = createWebrtcProvider(room, doc);
     const websocket = createWebsocketProvider(room, doc);
-    const store = new SyncrelStore(doc, persistence, webrtc, websocket);
+    const store = new SyncrelStore(doc, persistence, webrtc, websocket, options);
 
     await new Promise<void>((resolve) => {
       let resolved = false;
@@ -94,7 +100,7 @@ export class SyncrelStore {
     if (!store.root.has(ROOT_KEY)) {
       const snapshot = await loadLatestSnapshot(room);
       const seed = createSeedState();
-      store.setState(snapshot ?? { ...seed, workspace: { ...seed.workspace, room } });
+      store.commitState(snapshot ?? { ...seed, workspace: { ...seed.workspace, room } });
     }
     store.undoManager.clear();
 
@@ -124,6 +130,11 @@ export class SyncrelStore {
   }
 
   setState(state: SyncrelState): void {
+    if (this.readOnly) return;
+    this.commitState(state);
+  }
+
+  private commitState(state: SyncrelState): void {
     this.root.set(ROOT_KEY, state);
     this.queueSnapshot();
   }
@@ -229,11 +240,13 @@ export class SyncrelStore {
   }
 
   undo(): void {
+    if (this.readOnly) return;
     this.undoManager.undo();
     this.queueSnapshot();
   }
 
   redo(): void {
+    if (this.readOnly) return;
     this.undoManager.redo();
     this.queueSnapshot();
   }

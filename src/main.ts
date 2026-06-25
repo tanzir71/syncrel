@@ -1,6 +1,6 @@
 import "./styles.css";
 import { SyncrelStore } from "./data/syncrel-store";
-import { mountApp } from "./ui/app";
+import { accessModeFromUrl, mountApp } from "./ui/app";
 
 const root = document.querySelector<HTMLDivElement>("#app");
 
@@ -10,7 +10,7 @@ if (!root) {
 
 root.innerHTML = `<main class="boot-screen"><div>Syncrel</div><span>initializing workspace</span></main>`;
 
-SyncrelStore.create()
+SyncrelStore.create(undefined, { readOnly: accessModeFromUrl() === "view" })
   .then((store) => mountApp(root, store))
   .catch((error: unknown) => {
     const message = error instanceof Error ? error.message : "Unknown startup error";

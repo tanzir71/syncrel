@@ -22,6 +22,7 @@ const MAP_GRID_BASE_SIZE = 22;
 const FRAMEWORK_TOPBAR_LIMIT = 3;
 
 export type CanvasTool = "select" | "hand" | "node" | "connector" | "note";
+export type ShareAccess = "edit" | "view";
 
 const DEFAULT_CANVAS_TOOL: CanvasTool = "select";
 
@@ -31,6 +32,7 @@ const DEFAULT_CANVAS_TOOL: CanvasTool = "select";
 export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
   root.innerHTML = renderShell();
   root.dataset.activeTool = DEFAULT_CANVAS_TOOL;
+  root.dataset.accessMode = accessModeFromUrl();
   let roomRecords: WorkspaceRoomRecord[] = [];
   let latestState: SyncrelState | null = null;
   let activeUserCount = store.activeUserCount();
@@ -55,7 +57,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
 
   const render = (state: SyncrelState) => {
     latestState = state;
-    paint(regions.commandBar, "commandBar", renderCommandBar(state, roomRecords, activeUserCount), signature);
+    paint(regions.commandBar, "commandBar", renderCommandBar(state, roomRecords, activeUserCount, getAccessMode(root)), signature);
     paint(regions.bottomToolbar, "bottomToolbar", renderBottomToolbar(state, getActiveTool(root)), signature);
     paint(
       regions.frameworkWelcome,
@@ -141,6 +143,33 @@ export const renderShell = (): string => `
       <div class="command-list" data-command-list></div>
     </div>
   </div>
+  <div class="share-modal" data-share-modal hidden>
+    <section class="share-dialog" role="dialog" aria-modal="true" aria-label="Share workspace">
+      <div class="share-dialog__head">
+        <div>
+          <strong>Share workspace</strong>
+          <span>Edit or view access for this room</span>
+        </div>
+        <button type="button" class="tool-panel__close" data-close-share-modal title="Close Share" aria-label="Close Share">
+          ${iconSvg("close")}
+        </button>
+      </div>
+      <div class="share-links">
+        <label class="share-link-row">
+          <span>Edit link</span>
+          <input data-share-edit-link readonly aria-label="Edit link" />
+          <button type="button" data-copy-share-link="edit">Copy</button>
+        </label>
+        <label class="share-link-row">
+          <span>View-only link</span>
+          <input data-share-view-link readonly aria-label="View-only link" />
+          <button type="button" data-copy-share-link="view">Copy</button>
+        </label>
+      </div>
+      <p class="share-dialog__note">View-only links open the room without editing controls in this client.</p>
+    </section>
+  </div>
+  <div class="share-toast" data-share-toast role="status" aria-live="polite" hidden></div>
   <div class="tutorial-layer" data-tutorial-layer hidden>
     <div class="tutorial-spotlight" data-tutorial-spotlight></div>
     <section class="tutorial-card" data-tutorial-card role="dialog" aria-modal="false" aria-label="Syncrel tutorial"></section>
@@ -232,6 +261,7 @@ export const renderCommandBar = (
   state: SyncrelState,
   rooms: WorkspaceRoomRecord[] = [],
   activeUserCount = 1,
+  accessMode: ShareAccess = "edit",
 ): string => {
   const selected = state.workspace.selectedEntityId
     ? state.entities.find((entity) => entity.id === state.workspace.selectedEntityId) ?? null
@@ -247,8 +277,9 @@ export const renderCommandBar = (
   const activeUsers = Math.max(1, Math.round(activeUserCount));
   const activeUserText = `${activeUsers} active`;
   const activeUserTitle = `${activeUsers} active ${activeUsers === 1 ? "user" : "users"} in this workspace`;
+  const isViewOnly = accessMode === "view";
   return `
-    <div class="workspace-title">
+    <div class="workspace-title" data-access-mode="${accessMode}">
       <strong>Sync Rel</strong>
       <label class="room-switcher">
         <span class="sr-only">Room</span>
@@ -260,8 +291,12 @@ export const renderCommandBar = (
           `).join("")}
         </select>
       </label>
-      <button type="button" class="workspace-icon-command" data-new-workspace title="New room" aria-label="New room">${iconSvg("new")}</button>
-      <button type="button" class="workspace-icon-command workspace-icon-command--danger" data-delete-workspace title="Delete room" aria-label="Delete room">${iconSvg("trash")}</button>
+      ${isViewOnly
+        ? `<span class="access-mode-badge" data-view-only-badge>View only</span>`
+        : `
+          <button type="button" class="workspace-icon-command" data-new-workspace title="New room" aria-label="New room">${iconSvg("new")}</button>
+          <button type="button" class="workspace-icon-command workspace-icon-command--danger" data-delete-workspace title="Delete room" aria-label="Delete room">${iconSvg("trash")}</button>
+        `}
     </div>
     <nav class="framework-topbar" data-framework-bar aria-label="Framework views">
       <button
@@ -332,7 +367,7 @@ export const renderCommandBar = (
           ${iconSvg("chat")}
           ${(state.chat?.length ?? 0) > 0 ? `<span class="command-badge">${Math.min(state.chat?.length ?? 0, 99)}</span>` : ""}
         </button>
-        <button type="button" data-share-workspace title="Copy workspace link" aria-label="Copy workspace link">${iconSvg("share")}</button>
+        <button type="button" class="share-command" data-share-workspace title="Share workspace" aria-label="Share workspace">${iconSvg("share")}<span>Share</span></button>
         <button type="button" data-start-tutorial title="Start tutorial" aria-label="Start tutorial">${iconSvg("tutorial")}</button>
         <button type="button" data-open-command title="Command palette" aria-label="Command palette">${iconSvg("command")}</button>
       </div>
@@ -609,6 +644,22 @@ const wireEvents = (
       return;
     }
 
+    if (target.closest("[data-share-modal]") === target) {
+      closeShareModal(root);
+      return;
+    }
+
+    if (target.closest("[data-close-share-modal]")) {
+      closeShareModal(root);
+      return;
+    }
+
+    const copyShare = target.closest<HTMLElement>("[data-copy-share-link]");
+    if (copyShare) {
+      copyShareLink(root, store, copyShare.dataset.copyShareLink === "view" ? "view" : "edit");
+      return;
+    }
+
     const command = target.closest<HTMLElement>("[data-command-action]");
     if (command) {
       executeCommand(root, store, command.dataset.commandAction ?? "");
@@ -772,7 +823,7 @@ const wireEvents = (
     }
 
     if (target.closest("[data-share-workspace]")) {
-      copyWorkspaceLink(store);
+      openShareModal(root, store);
       return;
     }
 
@@ -1209,6 +1260,7 @@ const wireEvents = (
     const key = event.key.toLowerCase();
     const mod = event.metaKey || event.ctrlKey;
     if (event.key === "Escape" && !isTextEditingActive()) {
+      if (closeShareModal(root)) return;
       if (closeChatPanel(root)) return;
       if (closeToolPanels(root)) return;
       const state = store.getState();
@@ -1265,7 +1317,82 @@ export const workspaceUrlForRoom = (room: string, href = window.location.href): 
   return url.toString();
 };
 
+export const workspaceShareLink = (
+  room: string,
+  access: ShareAccess,
+  href = window.location.href,
+): string => {
+  const url = new URL(href);
+  url.searchParams.set("room", room);
+  url.searchParams.set("access", access);
+  return url.toString();
+};
+
+export const accessModeFromUrl = (href = window.location.href): ShareAccess => {
+  const url = new URL(href);
+  return url.searchParams.get("access") === "view" ? "view" : "edit";
+};
+
+const getAccessMode = (root: HTMLElement): ShareAccess => (
+  root.dataset.accessMode === "view" ? "view" : "edit"
+);
+
 const isValidWorkspaceRoom = (room: string): boolean => /^[a-zA-Z0-9_-]{1,64}$/.test(room);
+
+const openShareModal = (root: HTMLElement, store: SyncrelStore): void => {
+  populateShareLinks(root, store);
+  const modal = root.querySelector<HTMLElement>("[data-share-modal]");
+  if (!modal) return;
+  modal.hidden = false;
+  window.setTimeout(() => root.querySelector<HTMLInputElement>("[data-share-edit-link]")?.select(), 0);
+};
+
+const closeShareModal = (root: HTMLElement): boolean => {
+  const modal = root.querySelector<HTMLElement>("[data-share-modal]");
+  const wasOpen = Boolean(modal && !modal.hidden);
+  if (modal) modal.hidden = true;
+  return wasOpen;
+};
+
+const populateShareLinks = (root: HTMLElement, store: SyncrelStore): void => {
+  const room = store.getState().workspace.room;
+  const editLink = workspaceShareLink(room, "edit");
+  const viewLink = workspaceShareLink(room, "view");
+  const editInput = root.querySelector<HTMLInputElement>("[data-share-edit-link]");
+  const viewInput = root.querySelector<HTMLInputElement>("[data-share-view-link]");
+  if (editInput) editInput.value = editLink;
+  if (viewInput) viewInput.value = viewLink;
+};
+
+const copyShareLink = (root: HTMLElement, store: SyncrelStore, access: ShareAccess): void => {
+  populateShareLinks(root, store);
+  const selector = access === "view" ? "[data-share-view-link]" : "[data-share-edit-link]";
+  const input = root.querySelector<HTMLInputElement>(selector);
+  const link = input?.value || workspaceShareLink(store.getState().workspace.room, access);
+  input?.select();
+  const write = navigator.clipboard?.writeText(link);
+  if (write) {
+    void write.then(
+      () => showShareToast(root, `${access === "view" ? "View-only" : "Edit"} link copied`),
+      () => showShareToast(root, "Copy failed"),
+    );
+  } else {
+    showShareToast(root, `${access === "view" ? "View-only" : "Edit"} link ready`);
+  }
+};
+
+let shareToastTimer: number | null = null;
+
+const showShareToast = (root: HTMLElement, message: string): void => {
+  const toast = root.querySelector<HTMLElement>("[data-share-toast]");
+  if (!toast) return;
+  toast.textContent = message;
+  toast.hidden = false;
+  if (shareToastTimer) window.clearTimeout(shareToastTimer);
+  shareToastTimer = window.setTimeout(() => {
+    toast.hidden = true;
+  }, 1800);
+};
 
 const toggleChatPanel = (root: HTMLElement): void => {
   if (root.dataset.chatOpen === "true") {
@@ -1946,14 +2073,6 @@ const closeTutorial = (root: HTMLElement): void => {
 const writeLinearExport = (root: HTMLElement, store: SyncrelStore): void => {
   openToolPanel(root, "settings");
   writeUtility(root, store.exportLinear(checkedEntityIds(root, store.getState())));
-};
-
-const copyWorkspaceLink = (store: SyncrelStore): void => {
-  const url = new URL(window.location.href);
-  url.searchParams.set("room", store.getState().workspace.room);
-  const link = url.toString();
-  const write = navigator.clipboard?.writeText(link);
-  if (write) void write.catch(() => undefined);
 };
 
 const nextEntityPosition = (state: SyncrelState): { x: number; y: number } => {
