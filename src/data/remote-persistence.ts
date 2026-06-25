@@ -16,18 +16,24 @@ export const loadRemoteRoomSnapshot = async (
 ): Promise<SyncrelState | null> => {
   const share = options.share?.trim();
   if (!share) return null;
+  const access = options.access ?? "view";
+  const fetcher = fetcherFromOptions(options);
 
   try {
-    const response = await fetcherFromOptions(options)(remoteRoomUrl(room, options.access ?? "view", share), {
+    const response = await fetcher(remoteRoomUrl(room, access, share), {
       method: "GET",
       headers: { Accept: "application/json" },
     });
-    if (!response.ok) return null;
-    const payload = await response.json() as { snapshot?: SyncrelState };
-    return payload.snapshot ?? null;
+    if (response.ok && isJsonResponse(response)) {
+      const payload = await response.json() as { snapshot?: SyncrelState };
+      return payload.snapshot ?? null;
+    }
+    if (!shouldTryPhpFallback(response)) return null;
   } catch {
-    return null;
+    // Static shared hosting cannot serve /api routes; try the colocated PHP endpoint below.
   }
+
+  return loadPhpRoomSnapshot(room, access, share, fetcher);
 };
 
 export const saveRemoteRoomSnapshot = async (
@@ -36,9 +42,10 @@ export const saveRemoteRoomSnapshot = async (
 ): Promise<void> => {
   const share = options.share?.trim() || state.workspace.share?.editKey;
   if (!share) return;
+  const fetcher = fetcherFromOptions(options);
 
   try {
-    const response = await fetcherFromOptions(options)(`/api/rooms/${encodeURIComponent(state.workspace.room)}`, {
+    const response = await fetcher(`/api/rooms/${encodeURIComponent(state.workspace.room)}`, {
       method: "PUT",
       headers: jsonHeaders(),
       body: JSON.stringify({
@@ -47,10 +54,16 @@ export const saveRemoteRoomSnapshot = async (
         state,
       }),
     });
-    await drainResponse(response);
+    if (writeSucceeded(response)) return;
+    if (!shouldTryPhpFallback(response)) {
+      await drainResponse(response);
+      return;
+    }
   } catch {
     // Remote persistence is a durable sharing enhancement; local/Yjs state stays authoritative in-browser.
   }
+
+  await savePhpRoomSnapshot(state, share, fetcher);
 };
 
 export const saveRemotePollVote = async (
@@ -60,21 +73,29 @@ export const saveRemotePollVote = async (
 ): Promise<void> => {
   const share = options.share?.trim();
   if (!share) return;
+  const access = options.access ?? "view";
+  const fetcher = fetcherFromOptions(options);
 
   try {
-    const response = await fetcherFromOptions(options)(`/api/rooms/${encodeURIComponent(room)}/votes`, {
+    const response = await fetcher(`/api/rooms/${encodeURIComponent(room)}/votes`, {
       method: "POST",
       headers: jsonHeaders(),
       body: JSON.stringify({
-        access: options.access ?? "view",
+        access,
         share,
         vote,
       }),
     });
-    await drainResponse(response);
+    if (writeSucceeded(response)) return;
+    if (!shouldTryPhpFallback(response)) {
+      await drainResponse(response);
+      return;
+    }
   } catch {
     // Poll votes still apply locally; the API write is best-effort when serverless storage is unavailable.
   }
+
+  await savePhpPollVote(room, vote, access, share, fetcher);
 };
 
 export const remoteAccessFromUrl = (href?: string): RemoteAccessOptions => {
@@ -90,6 +111,10 @@ const remoteRoomUrl = (room: string, access: ShareAccess, share: string): string
   `/api/rooms/${encodeURIComponent(room)}?${new URLSearchParams({ access, share }).toString()}`
 );
 
+const phpRoomUrl = (room: string, params: Record<string, string>): string => (
+  `/save.php?${new URLSearchParams({ room, ...params }).toString()}`
+);
+
 const jsonHeaders = (): HeadersInit => ({
   Accept: "application/json",
   "Content-Type": "application/json",
@@ -103,6 +128,84 @@ const currentHref = (): string => {
   if (typeof window !== "undefined" && window.location?.href) return window.location.href;
   return "http://localhost/";
 };
+
+const loadPhpRoomSnapshot = async (
+  room: string,
+  access: ShareAccess,
+  share: string,
+  fetcher: Fetcher,
+): Promise<SyncrelState | null> => {
+  try {
+    const response = await fetcher(phpRoomUrl(room, { access, share }), {
+      method: "GET",
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok || !isJsonResponse(response)) return null;
+    const payload = await response.json() as { snapshot?: SyncrelState };
+    return payload.snapshot ?? null;
+  } catch {
+    return null;
+  }
+};
+
+const savePhpRoomSnapshot = async (
+  state: SyncrelState,
+  share: string,
+  fetcher: Fetcher,
+): Promise<void> => {
+  try {
+    const response = await fetcher(phpRoomUrl(state.workspace.room, { mode: "snapshot" }), {
+      method: "POST",
+      headers: jsonHeaders(),
+      body: JSON.stringify({
+        access: "edit",
+        share,
+        state,
+      }),
+    });
+    await drainResponse(response);
+  } catch {
+    // Local/Yjs state remains usable when shared-hosting persistence is unavailable.
+  }
+};
+
+const savePhpPollVote = async (
+  room: string,
+  vote: RemoteRoomVoteInput,
+  access: ShareAccess,
+  share: string,
+  fetcher: Fetcher,
+): Promise<void> => {
+  try {
+    const response = await fetcher(phpRoomUrl(room, { mode: "vote" }), {
+      method: "POST",
+      headers: jsonHeaders(),
+      body: JSON.stringify({
+        access,
+        share,
+        vote,
+      }),
+    });
+    await drainResponse(response);
+  } catch {
+    // Poll votes still apply locally even if the PHP write is unavailable.
+  }
+};
+
+const isJsonResponse = (response: Response): boolean => (
+  response.headers.get("Content-Type")?.toLowerCase().includes("application/json") ?? false
+);
+
+const writeSucceeded = (response: Response): boolean => (
+  response.ok && (response.status === 204 || isJsonResponse(response))
+);
+
+const shouldTryPhpFallback = (response: Response): boolean => (
+  response.status === 404 ||
+  response.status === 405 ||
+  response.status >= 500 ||
+  (response.ok && response.status !== 204 && !isJsonResponse(response))
+);
 
 const drainResponse = async (response: Response): Promise<void> => {
   if (!response.ok) {

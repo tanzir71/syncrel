@@ -10,6 +10,8 @@ import {
 import type { SyncrelState } from "../src/domain/types";
 
 const storeSource = (): string => readFileSync(new URL("../src/data/syncrel-store.ts", import.meta.url), "utf8");
+const phpSource = (): string => readFileSync(new URL("../public/save.php", import.meta.url), "utf8");
+const roomDenySource = (): string => readFileSync(new URL("../public/rooms/.htaccess", import.meta.url), "utf8");
 
 const state = (): SyncrelState => ({
   version: 1,
@@ -61,6 +63,34 @@ describe("remote persistence client", () => {
     });
   });
 
+  it("falls back to PHP save.php for snapshot loads when API routes serve static HTML", async () => {
+    const snapshot = state();
+    const fetcher = vi.fn(async (_input: string, _init?: RequestInit) => {
+      if (fetcher.mock.calls.length === 1) {
+        return new Response("<!doctype html><div id=\"root\"></div>", {
+          status: 200,
+          headers: { "Content-Type": "text/html" },
+        });
+      }
+      return new Response(JSON.stringify({ snapshot }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+
+    await expect(loadRemoteRoomSnapshot("room-1", {
+      access: "view",
+      share: "view_secret",
+      fetcher,
+    })).resolves.toEqual(snapshot);
+
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    const phpLoadCall = fetcher.mock.calls[1];
+    expect(phpLoadCall).toBeDefined();
+    if (!phpLoadCall) throw new Error("Expected PHP load fallback call");
+    expect(phpLoadCall[0]).toBe("/save.php?room=room-1&access=view&share=view_secret");
+  });
+
   it("skips remote snapshot loading when no share capability is present", async () => {
     const fetcher = vi.fn();
 
@@ -81,6 +111,44 @@ describe("remote persistence client", () => {
     if (!init) throw new Error("Expected snapshot save request init");
     expect(init).toMatchObject({
       method: "PUT",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+    });
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      access: "edit",
+      share: "edit_secret",
+      state: state(),
+    });
+  });
+
+  it("falls back to PHP save.php for snapshot saves when API routes serve static HTML", async () => {
+    const fetcher = vi.fn(async (_input: string, _init?: RequestInit) => {
+      if (fetcher.mock.calls.length === 1) {
+        return new Response("<!doctype html><div id=\"root\"></div>", {
+          status: 200,
+          headers: { "Content-Type": "text/html" },
+        });
+      }
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+
+    await saveRemoteRoomSnapshot(state(), { fetcher });
+
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    const phpSaveCall = fetcher.mock.calls[1];
+    expect(phpSaveCall).toBeDefined();
+    if (!phpSaveCall) throw new Error("Expected PHP snapshot save fallback call");
+    const [url, init] = phpSaveCall;
+    expect(url).toBe("/save.php?room=room-1&mode=snapshot");
+    expect(init).toBeDefined();
+    if (!init) throw new Error("Expected PHP snapshot save request init");
+    expect(init).toMatchObject({
+      method: "POST",
       headers: {
         Accept: "application/json",
         "Content-Type": "application/json",
@@ -126,6 +194,47 @@ describe("remote persistence client", () => {
     });
   });
 
+  it("falls back to PHP save.php for poll votes when API routes serve static HTML", async () => {
+    const vote = {
+      entityId: "feature-1",
+      pollId: "poll-1",
+      optionId: "option-2",
+      viewerId: "viewer-1",
+    };
+    const fetcher = vi.fn(async (_input: string, _init?: RequestInit) => {
+      if (fetcher.mock.calls.length === 1) {
+        return new Response("<!doctype html><div id=\"root\"></div>", {
+          status: 200,
+          headers: { "Content-Type": "text/html" },
+        });
+      }
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+
+    await saveRemotePollVote("room-1", vote, {
+      access: "view",
+      share: "view_secret",
+      fetcher,
+    });
+
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenLastCalledWith("/save.php?room=room-1&mode=vote", {
+      body: JSON.stringify({
+        access: "view",
+        share: "view_secret",
+        vote,
+      }),
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      method: "POST",
+    });
+  });
+
   it("wires remote room loading, debounced snapshot saves, and poll vote writes into the store", () => {
     const source = storeSource();
 
@@ -136,5 +245,16 @@ describe("remote persistence client", () => {
     expect(source).toContain("loadRemoteRoomSnapshot(room, remoteAccess)");
     expect(source).toContain("if (!this.readOnly) this.queueRemoteSnapshot();");
     expect(source).toContain("saveRemotePollVote(state.workspace.room");
+  });
+
+  it("ships a Namecheap PHP endpoint that hashes access tokens and hides stored room files", () => {
+    const source = phpSource();
+    const roomDeny = roomDenySource();
+
+    expect(source).toContain("hash('sha256'");
+    expect(source).toContain("unset($state['workspace']['share'])");
+    expect(source).toContain("flock($fp, LOCK_EX)");
+    expect(source).toContain("$mode === 'vote'");
+    expect(roomDeny).toContain("Require all denied");
   });
 });
