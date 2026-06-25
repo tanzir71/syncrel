@@ -222,6 +222,8 @@ describe("UI render contracts", () => {
     expect(css).toContain("flex: 1 1 auto;");
     expect(css).toContain("grid-template-columns: repeat(var(--visible-framework-count, 3), minmax(72px, 1fr));");
     expect(css).toContain("width: min(100%, 382px);");
+    expect(css).toContain(".framework-topbar > button:last-child {\n  border-right: 0;\n}");
+    expect(css).not.toContain(".framework-topbar button:last-child {\n  border-right: 0;\n}");
     expect(css).toContain(".framework-tabs {");
     expect(css).toContain("display: inline-flex;");
     expect(css).toContain("background: #ffffff;");

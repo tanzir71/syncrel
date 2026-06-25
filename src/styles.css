@@ -336,6 +336,10 @@ textarea::-webkit-scrollbar-thumb {
   white-space: nowrap;
 }
 
+.framework-topbar > button:last-child {
+  border-right: 0;
+}
+
 .framework-topbar__tabs {
   display: grid;
   flex: 1 1 auto;
