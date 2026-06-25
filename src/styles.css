@@ -314,6 +314,7 @@ textarea::-webkit-scrollbar-thumb {
   font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
   font-size: 11px;
   font-weight: 700;
+  padding-right: 24px;
   text-transform: lowercase;
 }
 
@@ -343,6 +344,11 @@ textarea::-webkit-scrollbar-thumb {
 .workspace-icon-command--danger {
   border-color: var(--red);
   color: var(--red);
+}
+
+.workspace-icon-command--danger svg {
+  width: 16.5px;
+  height: 16.5px;
 }
 
 .workspace-icon-command--danger:hover {
