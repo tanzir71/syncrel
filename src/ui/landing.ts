@@ -185,7 +185,7 @@ export const renderLandingPage = (): string => `
     <section class="landing-section" id="compare">
       <div class="landing-section__head">
         <span>SYS 03</span>
-        <h2>SEO-friendly comparisons, but honest about the job.</h2>
+        <h2>Clear comparisons for product teams choosing a workspace.</h2>
         <p>Syncrel is not another generic whiteboard. It is a focused product strategy workspace for turning visual thinking into structured execution.</p>
       </div>
       <div class="landing-comparison">
@@ -224,7 +224,10 @@ export const renderLandingPage = (): string => `
 
     <footer class="landing-footer">
       <span>Syncrel</span>
-      <p>Canvas-first workspace for product teams who build.</p>
+      <p>
+        built by <a href="https://tanziro.com/" target="_blank" rel="noreferrer">tanziro.com</a>
+        &middot; <a href="https://buymeacoffee.com/tanzir" target="_blank" rel="noreferrer">buy me a coffee</a>
+      </p>
     </footer>
   </main>
 `;

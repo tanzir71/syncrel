@@ -79,7 +79,7 @@ describe("UI render contracts", () => {
     expect(html).toContain("Starter notes");
   });
 
-  it("renders SEO comparison sections around Syncrel's differentiated workflow", () => {
+  it("renders comparison sections around Syncrel's differentiated workflow without mentioning content plumbing", () => {
     const html = renderLandingPage();
 
     expect(html).toContain('id="compare"');
@@ -91,6 +91,17 @@ describe("UI render contracts", () => {
     expect(html).toContain("not another generic whiteboard");
     expect(html).toContain("not a survey product");
     expect(html).toContain("technical product thinking");
+    expect(html).not.toMatch(/\bseo\b/i);
+  });
+
+  it("renders creator support links in the landing footer", () => {
+    const html = renderLandingPage();
+
+    expect(html).toContain("built by");
+    expect(html).toContain('<a href="https://tanziro.com/"');
+    expect(html).toContain(">tanziro.com</a>");
+    expect(html).toContain('<a href="https://buymeacoffee.com/tanzir"');
+    expect(html).toContain(">buy me a coffee</a>");
   });
 
   it("routes the root URL to landing and room URLs to the workspace app", () => {
@@ -108,16 +119,25 @@ describe("UI render contracts", () => {
   it("styles and describes the landing page as a crawlable product entry point", () => {
     const css = styles();
     const landingBodyRule = cssRule(css, 'body[data-route="landing"]');
+    const headerRule = cssRule(css, ".landing-header");
     const heroRule = cssRule(css, ".landing-hero");
+    const heroHeadingRule = cssRule(css, ".landing-hero h1");
+    const heroLedeRule = cssRule(css, ".landing-hero__lede");
     const index = indexSource();
 
     expect(landingBodyRule).toContain("overflow: auto;");
     expect(css).toContain(".landing-shell");
+    expect(headerRule).toContain("padding: 0 clamp(28px, 6vw, 84px);");
     expect(heroRule).toContain("grid-template-columns:");
+    expect(heroRule).toContain("padding: clamp(42px, 6vw, 76px) clamp(28px, 6vw, 84px) 52px;");
+    expect(heroHeadingRule).toContain("font-size: clamp(48px, 6vw, 86px);");
+    expect(heroLedeRule).toContain("font-size: clamp(20px, 2.4vw, 30px);");
+    expect(css).toContain("padding: clamp(46px, 6vw, 82px) clamp(28px, 6vw, 84px);");
     expect(css).toContain(".landing-product-preview");
     expect(css).toContain(".landing-comparison");
     expect(css).toContain(".landing-shell .landing-button--primary");
     expect(css).toContain(".landing-shell .landing-header__cta");
+    expect(css).toContain(".landing-footer a");
     expect(css).toContain("@media (max-width: 760px)");
     expect(index).toContain("<title>Syncrel - Canvas ideation linked to structured product frameworks</title>");
     expect(index).toContain('name="description"');
