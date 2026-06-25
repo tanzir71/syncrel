@@ -145,6 +145,7 @@ describe("UI render contracts", () => {
     const css = styles();
     const landingBodyRule = cssRule(css, 'body[data-route="landing"]');
     const landingShellRule = cssRule(css, ".landing-shell");
+    const landingSectionRule = cssRule(css, ".landing-section,\n.landing-start,\n.landing-footer");
     const headerRule = cssRule(css, ".landing-header");
     const heroRule = cssRule(css, ".landing-hero");
     const heroHeadingRule = cssRule(css, ".landing-hero h1");
@@ -153,7 +154,11 @@ describe("UI render contracts", () => {
 
     expect(landingBodyRule).toContain("overflow: auto;");
     expect(landingShellRule).toContain("radial-gradient(circle");
+    expect(landingShellRule).toContain("rgba(9, 10, 13, 0.16) 1.2px");
+    expect(landingShellRule).toContain("transparent 1.9px");
     expect(landingShellRule).toContain("background-size: 34px 34px;");
+    expect(landingSectionRule).toContain("radial-gradient(circle at 1px 1px, rgba(9, 10, 13, 0.1) 1px, transparent 1.7px)");
+    expect(landingSectionRule).toContain("background-size: 34px 34px;");
     expect(landingShellRule).not.toContain("linear-gradient");
     expect(headerRule).toContain("padding: 0 clamp(52px, 9vw, 176px);");
     expect(heroRule).toContain("grid-template-columns:");
