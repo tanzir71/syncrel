@@ -8,7 +8,7 @@ _Prepared June 2026. Scope: competitive positioning, performance, real‑time sy
 
 Syncrel occupies a genuinely differentiated niche: a **local‑first, single relational graph** that unifies a spatial map, an editable grid, a spec document, and customer feedback — deployable as static files with no server. The closest commercial analogue is **Fibery** (entity graph + whiteboards + PRDs); the dominant incumbent is **Productboard** (feedback → roadmap). Neither is local‑first, and one strong feedback‑centric competitor — **Cycle** — was acquired by Atlassian and is being sunset, displacing customers and opening a window.
 
-The blocker today is not features, it is **feel**. Both Syncrel and the tutorapp prototype lag because of architecture, not hardware. The single biggest cause in Syncrel was rebuilding the entire DOM on every keystroke and drag. This plan documents the competitive picture, the concrete lag sources, a prioritized performance program, a Google‑Docs‑style sync architecture, and a Now/Next/Later feature roadmap.
+The blocker today is not features, it is **feel**. Both Syncrel and the tutorapp prototype lag because of architecture, not hardware. The single biggest cause in Syncrel was rebuilding the entire DOM on every keystroke and drag. This plan documents the competitive picture, the concrete lag sources, a prioritized performance program, a Google‑Docs‑style sync architecture, and a Now/Next/Later feature roadmap. It also proposes a multi-surface, file-oriented workspace (boards, sheets, docs) so ideation stays fluid (§7).
 
 **Shipped in this pass** (committed, type‑checked, tested, built):
 
@@ -42,6 +42,7 @@ Differentiators that none of the incumbents combine:
 - **Local‑first & own‑your‑data.** Instant local reads/writes, offline capability, static/cheap hosting, no vendor lock‑in. This is both a performance story (zero‑latency interactions) and a trust story.
 - **One relational graph across four lenses.** Map, grid, spec, and feedback all render from the same entities/relations — no copies, no re‑syncing between modules. Fibery is the only close analogue and it is far heavier.
 - **Sharp, dense, operational UI.** Eraser‑like technical aesthetic rather than a generic SaaS whiteboard — now actually dense after this pass.
+- **Fluid, multi-surface canvas (planned).** Boards, sheets, and docs alongside the structured lenses, with one-action promotion into the graph — see §7.
 - **No‑login survey packets + Linear handoff.** Compressed, serverless voting links and engineering‑ready JSON fit a static deployment with no OAuth.
 - **Regional wedge.** The Revenue framework's Saudi‑enterprise framing is a concrete beachhead most global tools ignore.
 
@@ -102,7 +103,38 @@ Observe deeply and update only the affected DOM node (ties directly into P1). Th
 
 ---
 
-## 7. Feature roadmap (Now / Next / Later)
+## 7. Multi-surface workspace (fluid, file-oriented work)
+
+Today Syncrel is one fixed layout — map + grid + spec + feedback — over a single entity graph. To make work feel **fluid rather than rigid** (the FigJam / Sheets / Docs feeling of opening different files), a workspace should hold **many surfaces of different types**, created and arranged freely, while still sharing the same underlying relational graph.
+
+**Two classes of surface.**
+
+- **Structured lenses** (today's strength): Map, Grid, and Spec — typed views bound to entities and relations. The handoff constraint that the map stays entity/relation-specific (not a generic whiteboard) is *preserved* by keeping these distinct from freeform boards.
+- **Freeform surfaces** (the new fluidity):
+  - **Board** — a FigJam-style canvas for sticky notes, frames, arrows, and quick sketches, where nothing has to be a tracked entity yet.
+  - **Sheet** — a lightweight spreadsheet for ad-hoc tables, models, and lists that aren't (yet) part of the schema.
+  - **Doc** — a free rich-text page for notes, briefs, and meeting records, separate from any one entity's spec.
+
+**The key move: fluid promotion.** Ideation starts loose on a Board, Sheet, or Doc; any element can then be **promoted** into the structured graph — a sticky note becomes a tracked Feature, a sheet row becomes an entity with fields, a doc heading becomes a Spec. This is the bridge between fluid and rigid: users never have to start structured, and structure is always one action away. (Fibery's "insert views into whiteboards" and Productboard's embeds are partial versions; promotion in *both* directions is the differentiator.)
+
+**Workspace model.**
+
+- Add a `surfaces` collection: `{ id, type: 'map' | 'grid' | 'spec' | 'board' | 'sheet' | 'doc', name, icon, parentId?, content }`. Structured surfaces reference the shared graph; freeform surfaces own their content and can link to entities.
+- **Navigation:** a left **file tree / surface switcher** in the rail, plus **tabs** for open surfaces and a `Cmd-K` palette to jump to or create one. Folders give Notion-style organization.
+- **Many of a kind:** several Boards, several Sheets, multiple map views (e.g. one map per initiative) — not a single fixed canvas.
+- **Cross-surface flow:** drag an entity from the Grid onto a Board to drop a live card; embed a saved Grid view inside a Board; backlink a Doc to an entity. Content stays connected as it moves between surfaces.
+
+**Performance & sync (ties to §6).** Model each surface as a **Yjs subdocument** (`Y.Doc` per surface), loaded lazily and synced independently, so a 500-element board never slows the grid and only the open surface streams updates. The file tree lives in the root doc; surface bodies load on open. This keeps large multi-file workspaces snappy and makes per-surface presence/cursors natural.
+
+**Phasing.**
+
+- **Foundation:** `surfaces` collection + switcher/tabs; make today's Map/Grid/Spec the first surface instances.
+- **Freeform:** Board (sticky notes/frames) and Doc (rich text via `Y.Text` / Tiptap), then Sheet.
+- **Fluidity:** promotion (note to entity, row to entity), cross-surface drag, embedded views, backlinks.
+
+---
+
+## 8. Feature roadmap (Now / Next / Later)
 
 **Now (1–3 weeks).**
 - **Relation inspector** — select an edge to relabel/retype/delete (drawing exists; editing/removal does not).
@@ -113,6 +145,7 @@ Observe deeply and update only the affected DOM node (ties directly into P1). Th
 - **Empty/onboarding states** that teach the map↔grid↔spec binding.
 
 **Next (1–2 months).**
+- **Multi-surface workspace** — Board, Sheet, and Doc files for fluid ideation, with promotion into the graph (see §7).
 - **AI insight extraction** from feedback (theme/impact tagging) — Productboard parity.
 - **Feedback intake integrations** (Slack, Intercom, email) — step into the Cycle gap.
 - **Saved views & filters** on the grid (by framework, status, score).
@@ -127,7 +160,7 @@ Observe deeply and update only the affected DOM node (ties directly into P1). Th
 
 ---
 
-## 8. What shipped & how to use it
+## 9. What shipped & how to use it
 
 - **Density/UI, canvas drag + draw‑to‑connect, incremental rendering, sync prototype** — all committed to git (baseline → improvements → perf/sync) and verified: `npm run build` (tsc + vite) and `npm test` (11/11) pass.
 - **Flags:** `?wss=wss://host` enables central‑relay sync; `?p2p=1|0` forces/disables WebRTC; `?room=<id>` selects a workspace.
@@ -135,7 +168,7 @@ Observe deeply and update only the affected DOM node (ties directly into P1). Th
 
 ---
 
-## 9. Engineering next steps
+## 10. Engineering next steps
 
 1. Land P1 (keyed reconcile + structural sharing) — removes the remaining whole‑region/whole‑state work.
 2. Migrate to the granular CRDT model (§6 Phase 2); wire deep observers to keyed DOM updates.
