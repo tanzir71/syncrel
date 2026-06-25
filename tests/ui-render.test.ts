@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+// @ts-expect-error This browser app does not ship Node types; Vitest still runs this contract in Node.
+import { readFileSync } from "node:fs";
 import { renderBottomToolbar, renderCommandBar, renderShell } from "../src/ui/app";
 import { renderFrameworkLibrary } from "../src/ui/framework-library";
 import { renderSettingsPanel, renderSurveyPanel } from "../src/ui/dialogs";
@@ -6,6 +8,8 @@ import { renderSpatialMap } from "../src/ui/spatial-map";
 import { renderStructuralGrid } from "../src/ui/structural-grid";
 import { renderSpecEditor } from "../src/ui/spec-editor";
 import type { SyncrelState } from "../src/domain/types";
+
+const styles = (): string => readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
 
 const state = (): SyncrelState => ({
   version: 1,
@@ -101,6 +105,25 @@ describe("UI render contracts", () => {
     expect(html).toContain('data-inline-title="feature-1"');
     expect(html).toContain('data-quick-create="right"');
     expect(html).toContain('data-quick-create="bottom"');
+  });
+
+  it("styles canvas close and quick-create controls as centered hover affordances", () => {
+    const css = styles();
+
+    expect(css).toContain(".map-card__delete::before");
+    expect(css).toContain(".map-card__delete::after");
+    expect(css).toContain(".entity-inspector__close::before");
+    expect(css).toContain(".entity-inspector__close::after");
+    expect(css).toContain("transform: translate(-50%, -50%) rotate(var(--button-x-angle));");
+    expect(css).toContain(".map-card__quick {");
+    expect(css).toContain("opacity: 0;");
+    expect(css).toContain("pointer-events: none;");
+    expect(css).toContain(".map-card:hover .map-card__quick");
+    expect(css).not.toContain(".map-card:focus-within .map-card__quick");
+    expect(css).toContain(".map-card__quick:focus-visible");
+    expect(css).toContain(".map-card:hover .map-card__handle");
+    expect(css).not.toContain(".map-card.is-selected .map-card__handle");
+    expect(css).toContain("pointer-events: auto;");
   });
 
   it("keeps axis labels in a fixed map overlay and marks the surface as draggable", () => {

@@ -1140,23 +1140,24 @@ textarea::-webkit-scrollbar-thumb {
   right: -7px;
   bottom: -7px;
   display: grid;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   place-items: center;
-  border: 1px solid var(--ink);
-  background: #ffffff;
-  color: var(--ink);
-  font-size: 12px;
+  border: 1px solid #aeb6c4;
+  background: rgba(255, 255, 255, 0.94);
+  color: #303744;
+  font-size: 11px;
   line-height: 1;
   cursor: crosshair;
   opacity: 0;
+  pointer-events: none;
   transition: opacity 0.08s ease;
   touch-action: none;
 }
 
-.map-card:hover .map-card__handle,
-.map-card.is-selected .map-card__handle {
+.map-card:hover .map-card__handle {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .map-card__handle:hover {
@@ -1177,10 +1178,36 @@ textarea::-webkit-scrollbar-thumb {
   border: 1px solid var(--line);
   background: #ffffff;
   color: var(--ink);
-  font-size: 13px;
-  line-height: 1;
+  font-size: 0;
+  line-height: 0;
   opacity: 0;
+  overflow: hidden;
   padding: 0;
+}
+
+.map-card__delete::before,
+.map-card__delete::after,
+.entity-inspector__close::before,
+.entity-inspector__close::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 9px;
+  height: 1.5px;
+  background: currentColor;
+  transform: translate(-50%, -50%) rotate(var(--button-x-angle));
+  transform-origin: center;
+}
+
+.map-card__delete::before,
+.entity-inspector__close::before {
+  --button-x-angle: 45deg;
+}
+
+.map-card__delete::after,
+.entity-inspector__close::after {
+  --button-x-angle: -45deg;
 }
 
 .map-card.is-selected .map-card__delete,
@@ -1198,17 +1225,30 @@ textarea::-webkit-scrollbar-thumb {
   position: absolute;
   z-index: 4;
   display: grid;
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   min-height: 0;
   place-items: center;
-  border: 1px solid var(--blue);
-  background: #ffffff;
-  color: var(--blue);
-  font-size: 14px;
+  border: 1px solid #aeb6c4;
+  background: rgba(255, 255, 255, 0.94);
+  color: #303744;
+  font-size: 12px;
   font-weight: 760;
   line-height: 1;
+  opacity: 0;
   padding: 0;
+  pointer-events: none;
+  transition:
+    opacity 120ms ease,
+    border-color 120ms ease,
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.map-card:hover .map-card__quick,
+.map-card__quick:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .map-card__quick:hover {
@@ -1217,14 +1257,14 @@ textarea::-webkit-scrollbar-thumb {
 }
 
 .map-card__quick--right {
-  right: -12px;
+  right: -8px;
   top: 50%;
   transform: translateY(-50%);
 }
 
 .map-card__quick--bottom {
   left: 50%;
-  bottom: -12px;
+  bottom: -8px;
   transform: translateX(-50%);
 }
 
@@ -1279,6 +1319,7 @@ textarea::-webkit-scrollbar-thumb {
 }
 
 .entity-inspector__close {
+  position: relative;
   display: grid;
   width: 22px;
   height: 22px;
@@ -1287,8 +1328,9 @@ textarea::-webkit-scrollbar-thumb {
   border-color: var(--line);
   background: #ffffff;
   color: var(--ink);
-  font-size: 15px;
-  line-height: 1;
+  font-size: 0;
+  line-height: 0;
+  overflow: hidden;
   padding: 0;
 }
 
