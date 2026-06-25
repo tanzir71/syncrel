@@ -237,6 +237,30 @@ describe("UI render contracts", () => {
     expect(html).not.toContain('data-tool-toggle="feedback"');
   });
 
+  it("renders hover quick-create affordances on unselected note cards", () => {
+    const noteState = state();
+    noteState.entities = [
+      ...noteState.entities,
+      {
+        id: "note-1",
+        type: "note",
+        name: "Procurement blocker note",
+        status: "active",
+        fields: {},
+        doc: "# Procurement blocker note\n\nA stakeholder note that needs follow-up.",
+        position: { x: -240, y: 80 },
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    ];
+
+    const html = renderSpatialMap(noteState);
+
+    expect(html).toContain('class="map-card map-card--note "');
+    expect(html).toContain('data-quick-source="note-1" data-quick-create="right"');
+    expect(html).toContain('data-quick-source="note-1" data-quick-create="bottom"');
+  });
+
   it("keeps quick-create hover-only while the connector handle stays persistent", () => {
     const css = styles();
     const quickRule = cssRule(css, ".map-card__quick");
