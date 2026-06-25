@@ -107,11 +107,11 @@ export const renderShell = (): string => `
         <div class="region region--framework-welcome" data-region="frameworkWelcome"></div>
         <div class="tool-panel-stack" data-tool-panel-stack>
           ${renderToolPanelShell("grid", "Fields")}
-          ${renderToolPanelShell("spec", "Spec Doc")}
           ${renderToolPanelShell("survey", "Survey")}
           ${renderToolPanelShell("feedback", "Feedback")}
           ${renderToolPanelShell("settings", "Settings & Data")}
         </div>
+        ${renderSpecPanelShell()}
       </div>
       <footer class="bottom-toolbar" data-region="bottomToolbar"></footer>
     </section>
@@ -161,6 +161,27 @@ const renderToolPanelShell = (name: string, title: string): string => `
       </button>
     </div>
     <div class="region region--tool" data-region="${escapeHtml(name)}"></div>
+  </section>
+`;
+
+const renderSpecPanelShell = (): string => `
+  <section class="tool-panel tool-panel--spec" data-tool-panel="spec" data-spec-dock hidden>
+    <div class="tool-panel__chrome spec-dock__chrome">
+      <div>
+        <strong>Spec Doc</strong>
+        <span>Canvas-linked writing surface</span>
+      </div>
+      <button
+        type="button"
+        class="tool-panel__close"
+        data-close-panel="spec"
+        title="Close Spec Doc"
+        aria-label="Close Spec Doc"
+      >
+        ${iconSvg("close")}
+      </button>
+    </div>
+    <div class="region region--tool" data-region="spec"></div>
   </section>
 `;
 
@@ -494,9 +515,25 @@ const wireEvents = (root: HTMLElement, store: SyncrelStore): void => {
       return;
     }
 
+    const openSpecButton = target.closest<HTMLElement>("[data-open-spec]");
+    if (openSpecButton) {
+      const id = openSpecButton.dataset.openSpec || store.getState().workspace.selectedEntityId;
+      if (id && id !== store.getState().workspace.selectedEntityId) store.select(id);
+      openToolPanel(root, "spec");
+      focusSpecEditor(root, id ?? undefined);
+      return;
+    }
+
     const toolToggle = target.closest<HTMLElement>("[data-tool-toggle]");
     if (toolToggle) {
       toggleToolPanel(root, toolToggle.dataset.toolToggle ?? "");
+      if (toolToggle.dataset.toolToggle === "spec") focusSpecEditor(root);
+      return;
+    }
+
+    const specInsert = target.closest<HTMLElement>("[data-spec-insert]");
+    if (specInsert) {
+      insertSpecSnippet(root, store, specInsert.dataset.specInsert ?? "");
       return;
     }
 
@@ -1116,6 +1153,47 @@ const focusEntityName = (root: HTMLElement, id: string): void => {
     input?.focus();
     input?.select();
   }, 0);
+};
+
+const focusSpecEditor = (root: HTMLElement, id?: string): void => {
+  window.setTimeout(() => {
+    const selector = id
+      ? `[data-spec-doc="${cssEscape(id)}"]`
+      : "[data-tool-panel=\"spec\"] [data-spec-doc]";
+    const textarea = root.querySelector<HTMLTextAreaElement>(selector);
+    textarea?.focus();
+  }, 0);
+};
+
+const insertSpecSnippet = (root: HTMLElement, store: SyncrelStore, kind: string): void => {
+  const textarea = root.querySelector<HTMLTextAreaElement>("[data-tool-panel=\"spec\"] [data-spec-doc]");
+  if (!textarea) return;
+  const id = textarea.dataset.specDoc;
+  if (!id) return;
+  const snippet = specSnippet(kind);
+  const start = textarea.selectionStart ?? textarea.value.length;
+  const end = textarea.selectionEnd ?? textarea.value.length;
+  const prefix = start > 0 && !textarea.value.slice(0, start).endsWith("\n") ? "\n\n" : "";
+  const suffix = end < textarea.value.length && !textarea.value.slice(end).startsWith("\n") ? "\n\n" : "";
+  const next = `${textarea.value.slice(0, start)}${prefix}${snippet}${suffix}${textarea.value.slice(end)}`;
+  textarea.value = next;
+  const cursor = start + prefix.length + snippet.length;
+  textarea.setSelectionRange(cursor, cursor);
+  textarea.focus();
+  store.patchEntity(id, { doc: next });
+};
+
+const specSnippet = (kind: string): string => {
+  if (kind === "decision") {
+    return "## Decision\n- Decision:\n- Why now:\n- Tradeoffs:\n";
+  }
+  if (kind === "question") {
+    return "## Open Question\n- Question:\n- Owner:\n- Needed by:\n";
+  }
+  if (kind === "bullet") {
+    return "- ";
+  }
+  return "## Section\n";
 };
 
 const cssEscape = (value: string): string => (

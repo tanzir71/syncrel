@@ -19,44 +19,70 @@ export const renderSpecEditor = (state: SyncrelState): string => {
   }
 
   const doc = entity.doc.trim() ? entity.doc : defaultSpec(entity);
+  const wordCount = wordsIn(doc);
   return `
-    <section class="panel panel--spec">
-      <div class="panel-head">
+    <section class="panel panel--spec panel--spec-immersive">
+      <div class="spec-command-strip">
         <div>
-          <h2>Spec Document</h2>
-          <span>${escapeHtml(entity.id)}</span>
+          <span>Spec Document</span>
+          <strong>${escapeHtml(entity.name)}</strong>
         </div>
-        <div class="status-chip">${escapeHtml(entity.status)}</div>
+        <div class="spec-command-strip__tools">
+          <button type="button" data-spec-insert="heading">H2</button>
+          <button type="button" data-spec-insert="bullet">List</button>
+          <button type="button" data-spec-insert="decision">Decision</button>
+          <button type="button" data-spec-insert="question">Question</button>
+          <div class="spec-mode-toggle" aria-label="Spec view mode">
+            <button type="button" class="is-active" data-spec-mode="write">Write</button>
+            <button type="button" data-spec-mode="preview">Preview</button>
+          </div>
+        </div>
       </div>
       <div class="spec-workspace">
         <aside class="spec-outline" aria-label="Document outline">
           <strong>Outline</strong>
           <div>${renderOutline(doc)}</div>
         </aside>
-        <div class="spec-page">
-          <div class="spec-page__toolbar">
-            <label>
-              <span>Title</span>
-              <input data-spec-title="${escapeHtml(entity.id)}" value="${escapeHtml(entity.name)}" />
-            </label>
-            <div class="spec-mode-toggle" aria-label="Spec view mode">
-              <button type="button" class="is-active" data-spec-mode="write">Write</button>
-              <button type="button" data-spec-mode="preview">Preview</button>
+        <section class="spec-editor-pane" aria-label="Spec writing surface">
+          <div class="spec-page">
+            <div class="spec-page__toolbar">
+              <label>
+                <span>Title</span>
+                <input data-spec-title="${escapeHtml(entity.id)}" value="${escapeHtml(entity.name)}" />
+              </label>
+              <div class="spec-writing-meta">
+                <span>${wordCount} words</span>
+                <span class="status-chip">${escapeHtml(entity.status)}</span>
+              </div>
+            </div>
+            <div class="spec-writing-surface">
+              <textarea
+                data-spec-doc="${escapeHtml(entity.id)}"
+                spellcheck="true"
+                autocomplete="off"
+                autocapitalize="sentences"
+                placeholder="Write the spec. Start with context, decision, constraints, and open questions."
+              >${escapeHtml(doc)}</textarea>
             </div>
           </div>
-          <textarea data-spec-doc="${escapeHtml(entity.id)}" spellcheck="true">${escapeHtml(doc)}</textarea>
-        </div>
-        <aside class="spec-preview" aria-label="Markdown preview">
-          <div class="spec-preview__head">
-            <strong>Preview</strong>
-            <span>Markdown</span>
+        </section>
+        <aside class="spec-reading-pane" aria-label="Markdown preview">
+          <div class="spec-preview">
+            <div class="spec-preview__head">
+              <strong>Reading preview</strong>
+              <span>Markdown</span>
+            </div>
+            <div class="spec-preview__body">${renderMarkdownPreview(doc)}</div>
           </div>
-          <div class="spec-preview__body">${renderMarkdownPreview(doc)}</div>
         </aside>
       </div>
     </section>
   `;
 };
+
+const wordsIn = (doc: string): number => (
+  doc.trim() ? doc.trim().split(/\s+/).length : 0
+);
 
 const defaultSpec = (entity: SyncrelEntity): string => `# ${entity.name}
 

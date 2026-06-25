@@ -132,6 +132,7 @@ const renderCard = (entity: SyncrelEntity, selected: boolean): string => {
       </div>
       <div class="map-card__bar"><span style="width:${Math.max(8, scale * 100)}%"></span></div>
       ${selected ? `<button type="button" class="map-card__delete" data-delete-entity="${escapeHtml(entity.id)}" title="Delete entity" aria-label="Delete ${escapeHtml(entity.name)}">x</button>` : ""}
+      ${selected ? `<button type="button" class="map-card__spec" data-open-spec="${escapeHtml(entity.id)}" title="${escapeHtml(specActionLabel(entity))}" aria-label="${escapeHtml(specActionLabel(entity))}">Spec</button>` : ""}
       ${selected ? `
         <button type="button" class="map-card__quick map-card__quick--right" data-quick-source="${escapeHtml(entity.id)}" data-quick-create="right" title="Create linked node to the right" aria-label="Create linked node to the right">+</button>
         <button type="button" class="map-card__quick map-card__quick--bottom" data-quick-source="${escapeHtml(entity.id)}" data-quick-create="bottom" title="Create linked node below" aria-label="Create linked node below">+</button>
@@ -178,6 +179,14 @@ const renderEntityInspector = (state: SyncrelState, entity: SyncrelEntity): stri
         )).join("")}
       </select>
     </label>
+    <div class="entity-inspector__doc-card">
+      <div>
+        <span>Spec</span>
+        <strong>${escapeHtml(specTitle(entity))}</strong>
+      </div>
+      <p>${escapeHtml(docSummary(entity.doc))}</p>
+      <button type="button" data-open-spec="${escapeHtml(entity.id)}">${escapeHtml(specActionLabel(entity))}</button>
+    </div>
     <div class="entity-inspector__fields">
       ${state.schema.fields.length === 0
         ? `<p>No framework fields yet. Open Fields or Frameworks to add structure.</p>`
@@ -185,10 +194,30 @@ const renderEntityInspector = (state: SyncrelState, entity: SyncrelEntity): stri
     </div>
     <div class="entity-inspector__actions">
       <button type="button" data-quick-source="${escapeHtml(entity.id)}" data-quick-create="right">Duplicate linked</button>
-      <button type="button" data-tool-toggle="spec">Open spec</button>
+      ${entity.type === "feedback"
+        ? `<button type="button" data-tool-toggle="feedback">Open feedback</button>`
+        : `<button type="button" data-tool-toggle="grid">Edit fields</button>`}
     </div>
   </form>
 `;
+
+const specActionLabel = (entity: SyncrelEntity): string => (
+  entity.type === "feedback" ? "Open note spec" : "Write spec"
+);
+
+const specTitle = (entity: SyncrelEntity): string => (
+  entity.type === "feedback" ? "Note spec" : "Product spec"
+);
+
+const docSummary = (doc: string): string => {
+  const text = doc
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/[-*]\s+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!text) return "Start a focused spec from this canvas card.";
+  return text.length > 96 ? `${text.slice(0, 93)}...` : text;
+};
 
 const renderInspectorField = (entity: SyncrelEntity, field: SchemaField): string => {
   const value = entity.fields[field.key] ?? field.defaultValue ?? "";

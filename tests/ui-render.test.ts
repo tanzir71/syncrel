@@ -160,8 +160,37 @@ describe("UI render contracts", () => {
     expect(html).toContain('data-close-inspector');
     expect(html).toContain('data-inspector-name="feature-1"');
     expect(html).toContain('data-inline-title="feature-1"');
+    expect(html).toContain('class="map-card__spec"');
+    expect(html).toContain('data-open-spec="feature-1"');
+    expect(html).toContain('class="entity-inspector__doc-card"');
+    expect(html).toContain("Write spec");
     expect(html).toContain('data-quick-create="right"');
     expect(html).toContain('data-quick-create="bottom"');
+  });
+
+  it("keeps spec access visible for selected note cards", () => {
+    const noteState = state();
+    noteState.workspace.selectedEntityId = "note-1";
+    noteState.entities = [
+      {
+        id: "note-1",
+        type: "feedback",
+        name: "Procurement blocker note",
+        status: "active",
+        fields: {},
+        doc: "# Procurement blocker note\n\nA stakeholder note that needs follow-up.",
+        position: { x: -240, y: 80 },
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    ];
+
+    const html = renderSpatialMap(noteState);
+
+    expect(html).toContain('class="map-card map-card--feedback is-selected"');
+    expect(html).toContain('data-open-spec="note-1"');
+    expect(html).toContain("Open note spec");
+    expect(html).toContain('data-tool-toggle="feedback"');
   });
 
   it("styles canvas close and quick-create controls as centered hover affordances", () => {
@@ -246,18 +275,31 @@ describe("UI render contracts", () => {
     expect(html).toContain('data-close-panel="frameworks"');
     expect(html).toContain('data-close-panel="grid"');
     expect(html).toContain('data-close-panel="spec"');
+    expect(html).toContain('class="tool-panel tool-panel--spec"');
+    expect(html).toContain('data-spec-dock');
     expect(html).toContain('class="tool-panel__chrome"');
   });
 
   it("renders the spec as an Eraser-style technical doc editor", () => {
     const html = renderSpecEditor(state());
+    const css = styles();
 
     expect(html).toContain('class="spec-workspace"');
+    expect(html).toContain('class="spec-command-strip"');
+    expect(html).toContain('class="spec-editor-pane"');
+    expect(html).toContain('class="spec-writing-surface"');
+    expect(html).toContain('class="spec-reading-pane"');
+    expect(html).toContain('data-spec-insert="heading"');
+    expect(html).toContain('data-spec-insert="decision"');
+    expect(html).toContain('placeholder="Write the spec');
     expect(html).toContain('data-spec-mode="write"');
     expect(html).toContain('data-spec-mode="preview"');
     expect(html).toContain('class="spec-outline"');
     expect(html).toContain('class="spec-page"');
     expect(html).toContain('class="spec-preview"');
+    expect(css).toContain(".tool-panel--spec {");
+    expect(css).toContain("inset: calc(var(--topbar-h) + 12px) 16px 72px;");
+    expect(css).toContain(".spec-writing-surface textarea");
   });
 
   it("renders survey and settings as separate bottom toolbar panels", () => {
