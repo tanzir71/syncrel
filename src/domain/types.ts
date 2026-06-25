@@ -4,13 +4,36 @@ export type EntityStatus = "active" | "planned" | "done" | "archived";
 
 export type FrameworkId =
   | "rice"
+  | "ice"
+  | "value-effort"
+  | "weighted-scoring"
+  | "wsjf"
+  | "cost-of-delay"
+  | "moscow"
+  | "opportunity-scoring"
+  | "eisenhower"
+  | "impact-effort"
+  | "buy-a-feature"
+  | "stack-ranking"
+  | "pie-pxl"
   | "story-map"
   | "revenue"
   | "opportunity-solution-tree"
   | "kano"
   | "jobs-to-be-done"
   | "impact-mapping"
-  | "experiment";
+  | "experiment"
+  | "north-star"
+  | "okrs"
+  | "gist"
+  | "heart"
+  | "aarrr"
+  | "now-next-later"
+  | "three-horizons"
+  | "lean-canvas"
+  | "value-proposition-canvas"
+  | "swot"
+  | "five-forces";
 
 export type FieldType =
   | "text"

@@ -44,10 +44,14 @@ const state = (): SyncrelState => ({
 describe("UI render contracts", () => {
   it("renders the canvas as the persistent workspace and moves tools into bottom panels", () => {
     const html = renderShell();
+    const frameworkIndex = html.indexOf('data-tool-panel="frameworks"');
+    const stackIndex = html.indexOf('data-tool-panel-stack');
 
     expect(html).toContain('data-region="map"');
     expect(html).toContain('data-region="bottomToolbar"');
     expect(html).toContain('data-tool-panel="frameworks"');
+    expect(html).toContain('class="framework-popover"');
+    expect(frameworkIndex).toBeLessThan(stackIndex);
     expect(html).toContain('data-tool-panel="grid"');
     expect(html).toContain('data-tool-panel="spec"');
     expect(html).toContain('data-tool-panel="survey"');
@@ -165,6 +169,13 @@ describe("UI render contracts", () => {
     expect(html).toContain('role="tablist"');
     expect(html).toContain('data-framework="rice"');
     expect(html).toContain('data-framework="story-map"');
+    expect(html).toContain('data-add-framework="ice"');
+    expect(html).toContain('data-add-framework="wsjf"');
+    expect(html).toContain('data-add-framework="moscow"');
+    expect(html).toContain('data-add-framework="okrs"');
+    expect(html).toContain('data-add-framework="north-star"');
+    expect(html).toContain('data-add-framework="now-next-later"');
+    expect(html).toContain('data-add-framework="five-forces"');
     expect(html).toContain('data-add-framework="kano"');
     expect(html).toContain('data-add-framework="jobs-to-be-done"');
     expect(html).toContain('data-add-framework="opportunity-solution-tree"');

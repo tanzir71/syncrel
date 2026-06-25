@@ -41,9 +41,40 @@ describe("FrameworkManager", () => {
     const next = manager.enableTemplate(state(), "kano");
 
     expect(frameworkCatalog.map((framework) => framework.id)).toEqual(
-      expect.arrayContaining(["rice", "story-map", "revenue", "kano", "jobs-to-be-done", "opportunity-solution-tree"]),
+      expect.arrayContaining([
+        "rice",
+        "ice",
+        "value-effort",
+        "weighted-scoring",
+        "wsjf",
+        "cost-of-delay",
+        "moscow",
+        "kano",
+        "opportunity-scoring",
+        "eisenhower",
+        "impact-effort",
+        "buy-a-feature",
+        "stack-ranking",
+        "pie-pxl",
+        "impact-mapping",
+        "story-map",
+        "opportunity-solution-tree",
+        "jobs-to-be-done",
+        "north-star",
+        "okrs",
+        "gist",
+        "heart",
+        "aarrr",
+        "revenue",
+        "now-next-later",
+        "three-horizons",
+        "lean-canvas",
+        "value-proposition-canvas",
+        "swot",
+        "five-forces",
+      ]),
     );
-    expect(frameworkCatalog.length).toBeGreaterThan(5);
+    expect(frameworkCatalog.length).toBeGreaterThanOrEqual(30);
     expect(enabledFrameworks(next).map((framework) => framework.id)).toContain("kano");
     expect(next.workspace.activeFramework).toBe("kano");
     expect(next.schema.fields.map((field) => field.key)).toEqual(

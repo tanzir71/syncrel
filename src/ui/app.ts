@@ -92,10 +92,10 @@ export const renderShell = (): string => `
   <main class="app-shell">
     <section class="main-stage">
       <header class="command-bar" data-region="commandBar"></header>
+      ${renderFrameworkPopoverShell()}
       <div class="workbench">
         <div class="region region--map" data-region="map"></div>
         <div class="tool-panel-stack" data-tool-panel-stack>
-          ${renderToolPanelShell("frameworks", "Framework Library")}
           ${renderToolPanelShell("grid", "Fields")}
           ${renderToolPanelShell("spec", "Spec Doc")}
           ${renderToolPanelShell("survey", "Survey")}
@@ -116,6 +116,24 @@ export const renderShell = (): string => `
     <div class="tutorial-spotlight" data-tutorial-spotlight></div>
     <section class="tutorial-card" data-tutorial-card role="dialog" aria-modal="false" aria-label="Syncrel tutorial"></section>
   </div>
+`;
+
+const renderFrameworkPopoverShell = (): string => `
+  <section class="framework-popover" data-tool-panel="frameworks" hidden>
+    <div class="tool-panel__chrome">
+      <strong>Framework Library</strong>
+      <button
+        type="button"
+        class="tool-panel__close"
+        data-close-panel="frameworks"
+        title="Close Framework Library"
+        aria-label="Close Framework Library"
+      >
+        ${iconSvg("close")}
+      </button>
+    </div>
+    <div class="region region--tool" data-region="frameworks"></div>
+  </section>
 `;
 
 const renderToolPanelShell = (name: string, title: string): string => `

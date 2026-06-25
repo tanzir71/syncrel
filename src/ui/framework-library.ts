@@ -12,6 +12,13 @@ export const renderFrameworkLibrary = (state: SyncrelState): string => {
   const activeId = state.workspace.activeFramework ?? enabled[0]?.id ?? "rice";
   const active = frameworkTemplate(activeId);
   const available = frameworkCatalog.filter((framework) => !enabledIds.has(framework.id));
+  const categories = ["Prioritization", "Discovery", "Strategy"] as const;
+  const availableGroups = categories
+    .map((category) => ({
+      category,
+      frameworks: available.filter((framework) => framework.category === category),
+    }))
+    .filter((group) => group.frameworks.length > 0);
 
   return `
     <section class="panel panel--frameworks">
@@ -44,14 +51,21 @@ export const renderFrameworkLibrary = (state: SyncrelState): string => {
           </div>
         </div>
         <div class="framework-presets" aria-label="Predefined framework list">
-          ${available.map((framework) => `
-            <article>
-              <div>
-                <strong>${escapeHtml(framework.label)}</strong>
-                <span>${escapeHtml(framework.description)}</span>
+          ${availableGroups.map((group) => `
+            <section class="framework-preset-group" aria-label="${escapeHtml(group.category)} frameworks">
+              <h3>${escapeHtml(group.category)}</h3>
+              <div class="framework-preset-group__grid">
+                ${group.frameworks.map((framework) => `
+                  <article>
+                    <div>
+                      <strong>${escapeHtml(framework.label)}</strong>
+                      <span>${escapeHtml(framework.description)}</span>
+                    </div>
+                    <button type="button" data-add-framework="${framework.id}">Add</button>
+                  </article>
+                `).join("")}
               </div>
-              <button type="button" data-add-framework="${framework.id}">Add</button>
-            </article>
+            </section>
           `).join("") || `<div class="empty-state">All predefined frameworks are in your tabs.</div>`}
         </div>
       </div>

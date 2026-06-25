@@ -13,6 +13,7 @@ export interface FrameworkTemplate {
   id: FrameworkId;
   label: string;
   shortLabel: string;
+  category: "Prioritization" | "Discovery" | "Strategy";
   description: string;
   fields: SchemaField[];
 }
@@ -24,6 +25,83 @@ const riceFields: SchemaField[] = [
   { key: "effort", label: "Effort", type: "number", description: "Person-weeks or equivalent sizing unit." },
   { key: "valueScore", label: "Value", type: "computed", readonly: true },
   { key: "riceScore", label: "RICE Score", type: "computed", readonly: true },
+];
+
+const iceFields: SchemaField[] = [
+  { key: "impact", label: "Impact", type: "number", description: "Expected business or customer impact." },
+  { key: "confidence", label: "Confidence", type: "percent", description: "Confidence percentage from 0 to 100." },
+  { key: "ease", label: "Ease", type: "number", description: "How easy the work is to ship." },
+  { key: "iceScore", label: "ICE Score", type: "computed", readonly: true },
+];
+
+const valueEffortFields: SchemaField[] = [
+  { key: "priorityValue", label: "Value", type: "number" },
+  { key: "effort", label: "Effort", type: "number" },
+  { key: "valueEffortQuadrant", label: "Quadrant", type: "select", options: ["Quick win", "Major bet", "Fill-in", "Avoid"] },
+];
+
+const weightedScoringFields: SchemaField[] = [
+  { key: "strategicFit", label: "Strategic Fit", type: "number" },
+  { key: "customerValue", label: "Customer Value", type: "number" },
+  { key: "deliveryConfidence", label: "Delivery Confidence", type: "percent" },
+  { key: "weightedScore", label: "Weighted Score", type: "computed", readonly: true },
+];
+
+const wsjfFields: SchemaField[] = [
+  { key: "userBusinessValue", label: "User-Business Value", type: "number" },
+  { key: "timeCriticality", label: "Time Criticality", type: "number" },
+  { key: "riskReduction", label: "Risk Reduction / Opportunity", type: "number" },
+  { key: "jobSize", label: "Job Size", type: "number" },
+  { key: "wsjfScore", label: "WSJF Score", type: "computed", readonly: true },
+];
+
+const costOfDelayFields: SchemaField[] = [
+  { key: "costOfDelay", label: "Cost of Delay", type: "currency" },
+  { key: "duration", label: "Duration", type: "number" },
+  { key: "cd3Score", label: "CD3 Score", type: "computed", readonly: true },
+];
+
+const moscowFields: SchemaField[] = [
+  { key: "moscowPriority", label: "MoSCoW Priority", type: "select", options: ["Must", "Should", "Could", "Won't"] },
+  { key: "priorityReason", label: "Priority Reason", type: "text" },
+];
+
+const opportunityScoringFields: SchemaField[] = [
+  { key: "opportunityImportance", label: "Importance", type: "number" },
+  { key: "currentSatisfaction", label: "Current Satisfaction", type: "number" },
+  { key: "opportunityGap", label: "Opportunity Gap", type: "computed", readonly: true },
+];
+
+const eisenhowerFields: SchemaField[] = [
+  { key: "urgency", label: "Urgency", type: "select", options: ["Urgent", "Not urgent"] },
+  { key: "importance", label: "Importance", type: "select", options: ["Important", "Not important"] },
+  { key: "eisenhowerQuadrant", label: "Quadrant", type: "select", options: ["Do", "Schedule", "Delegate", "Delete"] },
+];
+
+const impactEffortFields: SchemaField[] = [
+  { key: "impactScore", label: "Impact", type: "number" },
+  { key: "effort", label: "Effort", type: "number" },
+  { key: "impactEffortQuadrant", label: "Quadrant", type: "select", options: ["Quick win", "Big bet", "Fill-in", "Time sink"] },
+];
+
+const buyAFeatureFields: SchemaField[] = [
+  { key: "featureCost", label: "Feature Cost", type: "currency" },
+  { key: "budgetVotes", label: "Budget Votes", type: "number" },
+  { key: "budgetRemaining", label: "Budget Remaining", type: "currency" },
+  { key: "voteRationale", label: "Vote Rationale", type: "text" },
+];
+
+const stackRankingFields: SchemaField[] = [
+  { key: "rank", label: "Rank", type: "number" },
+  { key: "rankRationale", label: "Rank Rationale", type: "text" },
+];
+
+const piePxlFields: SchemaField[] = [
+  { key: "piePotential", label: "Potential", type: "number" },
+  { key: "pieImportance", label: "Importance", type: "number" },
+  { key: "pieEase", label: "Ease", type: "number" },
+  { key: "evidenceLevel", label: "Evidence Level", type: "select", options: ["Low", "Medium", "High"] },
+  { key: "pieScore", label: "PIE / PXL Score", type: "computed", readonly: true },
 ];
 
 const storyMapFields: SchemaField[] = [
@@ -70,11 +148,84 @@ const impactMapFields: SchemaField[] = [
   { key: "deliverableConfidence", label: "Deliverable Confidence", type: "percent" },
 ];
 
+const northStarFields: SchemaField[] = [
+  { key: "northStarMetric", label: "North Star Metric", type: "text" },
+  { key: "inputMetric", label: "Input Metric", type: "text" },
+  { key: "metricImpact", label: "Metric Impact", type: "number" },
+  { key: "metricConfidence", label: "Metric Confidence", type: "percent" },
+];
+
+const okrFields: SchemaField[] = [
+  { key: "objective", label: "Objective", type: "text" },
+  { key: "keyResult", label: "Key Result", type: "text" },
+  { key: "krProgress", label: "KR Progress", type: "percent" },
+  { key: "betConfidence", label: "Bet Confidence", type: "percent" },
+];
+
+const gistFields: SchemaField[] = [
+  { key: "gistGoal", label: "Goal", type: "text" },
+  { key: "idea", label: "Idea", type: "text" },
+  { key: "stepProject", label: "Step Project", type: "text" },
+  { key: "task", label: "Task", type: "text" },
+];
+
+const heartFields: SchemaField[] = [
+  { key: "happiness", label: "Happiness", type: "number" },
+  { key: "engagement", label: "Engagement", type: "number" },
+  { key: "adoption", label: "Adoption", type: "number" },
+  { key: "retention", label: "Retention", type: "number" },
+  { key: "taskSuccess", label: "Task Success", type: "number" },
+];
+
+const aarrrFields: SchemaField[] = [
+  { key: "funnelStage", label: "AARRR Stage", type: "select", options: ["Acquisition", "Activation", "Retention", "Referral", "Revenue"] },
+  { key: "funnelMetric", label: "Funnel Metric", type: "text" },
+  { key: "conversionImpact", label: "Conversion Impact", type: "number" },
+];
+
 const experimentFields: SchemaField[] = [
   { key: "hypothesis", label: "Hypothesis", type: "text" },
   { key: "experimentType", label: "Experiment Type", type: "select", options: ["Prototype", "Concierge", "A/B", "Interview"] },
   { key: "successMetric", label: "Success Metric", type: "text" },
   { key: "learningStatus", label: "Learning Status", type: "select", options: ["Queued", "Running", "Learned", "Stopped"] },
+];
+
+const nowNextLaterFields: SchemaField[] = [
+  { key: "roadmapHorizon", label: "Roadmap Horizon", type: "select", options: ["Now", "Next", "Later"] },
+  { key: "horizonRationale", label: "Horizon Rationale", type: "text" },
+];
+
+const threeHorizonsFields: SchemaField[] = [
+  { key: "portfolioHorizon", label: "Portfolio Horizon", type: "select", options: ["H1: Core", "H2: Emerging", "H3: Transformational"] },
+  { key: "portfolioBet", label: "Portfolio Bet", type: "text" },
+];
+
+const leanCanvasFields: SchemaField[] = [
+  { key: "problem", label: "Problem", type: "text" },
+  { key: "customerSegment", label: "Customer Segment", type: "text" },
+  { key: "valueProposition", label: "Value Proposition", type: "text" },
+  { key: "channel", label: "Channel", type: "text" },
+  { key: "revenueStream", label: "Revenue Stream", type: "text" },
+];
+
+const valuePropositionCanvasFields: SchemaField[] = [
+  { key: "customerJobs", label: "Customer Jobs", type: "text" },
+  { key: "pains", label: "Pains", type: "text" },
+  { key: "gains", label: "Gains", type: "text" },
+  { key: "productsServices", label: "Products & Services", type: "text" },
+  { key: "painRelievers", label: "Pain Relievers", type: "text" },
+  { key: "gainCreators", label: "Gain Creators", type: "text" },
+];
+
+const swotFields: SchemaField[] = [
+  { key: "swotQuadrant", label: "SWOT Quadrant", type: "select", options: ["Strength", "Weakness", "Opportunity", "Threat"] },
+  { key: "swotSignal", label: "Signal", type: "text" },
+];
+
+const fiveForcesFields: SchemaField[] = [
+  { key: "force", label: "Force", type: "select", options: ["Rivalry", "New Entrants", "Suppliers", "Buyers", "Substitutes"] },
+  { key: "forceStrength", label: "Force Strength", type: "select", options: ["Low", "Medium", "High"] },
+  { key: "strategicResponse", label: "Strategic Response", type: "text" },
 ];
 
 const impactRelations: RelationType[] = [
@@ -90,57 +241,249 @@ export const frameworkCatalog: FrameworkTemplate[] = [
     id: "rice",
     label: "RICE scoring",
     shortLabel: "RICE",
+    category: "Prioritization",
     description: "Reach, impact, confidence, effort, and computed priority score.",
     fields: riceFields,
   },
   {
-    id: "story-map",
-    label: "User Story Map",
-    shortLabel: "Story Map",
-    description: "Persona, backbone step, release slice, and journey rank.",
-    fields: storyMapFields,
+    id: "ice",
+    label: "ICE scoring",
+    shortLabel: "ICE",
+    category: "Prioritization",
+    description: "Impact, confidence, ease, and a lightweight priority score.",
+    fields: iceFields,
   },
   {
-    id: "revenue",
-    label: "Revenue assignment",
-    shortLabel: "Revenue",
-    description: "Contract value, urgency, enterprise flags, and weighted pipeline.",
-    fields: revenueFields,
+    id: "value-effort",
+    label: "Value vs. Effort",
+    shortLabel: "Value/Effort",
+    category: "Prioritization",
+    description: "Value, effort, and quadrant mapping for tradeoff decisions.",
+    fields: valueEffortFields,
   },
   {
-    id: "opportunity-solution-tree",
-    label: "Opportunity Solution Tree",
-    shortLabel: "OST",
-    description: "Outcomes, opportunities, solution bets, assumptions, and evidence.",
-    fields: opportunitySolutionFields,
+    id: "weighted-scoring",
+    label: "Weighted Scoring",
+    shortLabel: "Weighted",
+    category: "Prioritization",
+    description: "Strategic fit, customer value, confidence, and weighted score.",
+    fields: weightedScoringFields,
+  },
+  {
+    id: "wsjf",
+    label: "Weighted Shortest Job First",
+    shortLabel: "WSJF",
+    category: "Prioritization",
+    description: "Cost of delay components divided by job size.",
+    fields: wsjfFields,
+  },
+  {
+    id: "cost-of-delay",
+    label: "Cost of Delay / CD3",
+    shortLabel: "CD3",
+    category: "Prioritization",
+    description: "Cost of delay, duration, and CD3 sequencing score.",
+    fields: costOfDelayFields,
+  },
+  {
+    id: "moscow",
+    label: "MoSCoW prioritization",
+    shortLabel: "MoSCoW",
+    category: "Prioritization",
+    description: "Must, should, could, and won't priority buckets.",
+    fields: moscowFields,
   },
   {
     id: "kano",
     label: "Kano model",
     shortLabel: "Kano",
+    category: "Prioritization",
     description: "Must-have, performance, delighter, and satisfaction signals.",
     fields: kanoFields,
   },
   {
-    id: "jobs-to-be-done",
-    label: "Jobs to be Done",
-    shortLabel: "JTBD",
-    description: "Job statement, situation, motivation, and expected outcome.",
-    fields: jobsFields,
+    id: "opportunity-scoring",
+    label: "Opportunity Scoring",
+    shortLabel: "ODI",
+    category: "Prioritization",
+    description: "Importance, current satisfaction, and unmet opportunity gap.",
+    fields: opportunityScoringFields,
+  },
+  {
+    id: "eisenhower",
+    label: "Eisenhower Matrix",
+    shortLabel: "Eisenhower",
+    category: "Prioritization",
+    description: "Urgency and importance quadrants for action planning.",
+    fields: eisenhowerFields,
+  },
+  {
+    id: "impact-effort",
+    label: "Impact vs. Effort",
+    shortLabel: "Impact/Effort",
+    category: "Prioritization",
+    description: "Impact, effort, and quadrant classification.",
+    fields: impactEffortFields,
+  },
+  {
+    id: "buy-a-feature",
+    label: "Buy-a-Feature / Priority Poker",
+    shortLabel: "Buy Feature",
+    category: "Prioritization",
+    description: "Budget votes, feature cost, remaining budget, and rationale.",
+    fields: buyAFeatureFields,
+  },
+  {
+    id: "stack-ranking",
+    label: "Stack Ranking",
+    shortLabel: "Stack Rank",
+    category: "Prioritization",
+    description: "Forced rank order with explicit rationale.",
+    fields: stackRankingFields,
+  },
+  {
+    id: "pie-pxl",
+    label: "PIE / PXL scoring",
+    shortLabel: "PIE/PXL",
+    category: "Prioritization",
+    description: "Potential, importance, ease, evidence, and score.",
+    fields: piePxlFields,
   },
   {
     id: "impact-mapping",
     label: "Impact mapping",
     shortLabel: "Impact",
+    category: "Discovery",
     description: "Actors, behavior changes, impact metrics, and delivery confidence.",
     fields: impactMapFields,
+  },
+  {
+    id: "story-map",
+    label: "User Story Map",
+    shortLabel: "Story Map",
+    category: "Discovery",
+    description: "Persona, backbone step, release slice, and journey rank.",
+    fields: storyMapFields,
+  },
+  {
+    id: "opportunity-solution-tree",
+    label: "Opportunity Solution Tree",
+    shortLabel: "OST",
+    category: "Discovery",
+    description: "Outcomes, opportunities, solution bets, assumptions, and evidence.",
+    fields: opportunitySolutionFields,
+  },
+  {
+    id: "jobs-to-be-done",
+    label: "Jobs to be Done",
+    shortLabel: "JTBD",
+    category: "Discovery",
+    description: "Job statement, situation, motivation, and expected outcome.",
+    fields: jobsFields,
+  },
+  {
+    id: "north-star",
+    label: "North Star Metric",
+    shortLabel: "North Star",
+    category: "Discovery",
+    description: "North star, input metrics, impact, and confidence.",
+    fields: northStarFields,
+  },
+  {
+    id: "okrs",
+    label: "OKRs",
+    shortLabel: "OKRs",
+    category: "Discovery",
+    description: "Objectives, key results, progress, and confidence.",
+    fields: okrFields,
+  },
+  {
+    id: "gist",
+    label: "GIST planning",
+    shortLabel: "GIST",
+    category: "Discovery",
+    description: "Goals, ideas, step projects, and tasks.",
+    fields: gistFields,
+  },
+  {
+    id: "heart",
+    label: "HEART metrics",
+    shortLabel: "HEART",
+    category: "Discovery",
+    description: "Happiness, engagement, adoption, retention, and task success.",
+    fields: heartFields,
+  },
+  {
+    id: "aarrr",
+    label: "AARRR funnel",
+    shortLabel: "AARRR",
+    category: "Discovery",
+    description: "Funnel stage, metric, and conversion impact.",
+    fields: aarrrFields,
   },
   {
     id: "experiment",
     label: "Experiment design",
     shortLabel: "Experiment",
+    category: "Discovery",
     description: "Hypothesis, experiment type, success metric, and learning status.",
     fields: experimentFields,
+  },
+  {
+    id: "revenue",
+    label: "Revenue assignment",
+    shortLabel: "Revenue",
+    category: "Strategy",
+    description: "Contract value, urgency, enterprise flags, and weighted pipeline.",
+    fields: revenueFields,
+  },
+  {
+    id: "now-next-later",
+    label: "Now / Next / Later",
+    shortLabel: "NNL",
+    category: "Strategy",
+    description: "Roadmap horizon and rationale for sequencing.",
+    fields: nowNextLaterFields,
+  },
+  {
+    id: "three-horizons",
+    label: "Three Horizons",
+    shortLabel: "Horizons",
+    category: "Strategy",
+    description: "Core, emerging, and transformational portfolio bets.",
+    fields: threeHorizonsFields,
+  },
+  {
+    id: "lean-canvas",
+    label: "Lean Canvas / Business Model Canvas",
+    shortLabel: "Canvas",
+    category: "Strategy",
+    description: "Problem, segment, value proposition, channel, and revenue model.",
+    fields: leanCanvasFields,
+  },
+  {
+    id: "value-proposition-canvas",
+    label: "Value Proposition Canvas",
+    shortLabel: "VPC",
+    category: "Strategy",
+    description: "Customer jobs, pains, gains, products, relievers, and creators.",
+    fields: valuePropositionCanvasFields,
+  },
+  {
+    id: "swot",
+    label: "SWOT analysis",
+    shortLabel: "SWOT",
+    category: "Strategy",
+    description: "Strengths, weaknesses, opportunities, threats, and signals.",
+    fields: swotFields,
+  },
+  {
+    id: "five-forces",
+    label: "Porter's Five Forces",
+    shortLabel: "5 Forces",
+    category: "Strategy",
+    description: "Competitive force, strength, and strategic response.",
+    fields: fiveForcesFields,
   },
 ];
 
@@ -341,12 +684,101 @@ export class FrameworkManager {
 }
 
 const defaultFields = (templateId: FrameworkId, index: number): Record<string, unknown> => {
+  if (templateId === "ice") {
+    return {
+      impact: 2,
+      confidence: 70,
+      ease: 3,
+      iceScore: 14,
+    };
+  }
+  if (templateId === "value-effort") {
+    return {
+      priorityValue: 5,
+      effort: 3,
+      valueEffortQuadrant: "Quick win",
+    };
+  }
+  if (templateId === "weighted-scoring") {
+    return {
+      strategicFit: 4,
+      customerValue: 4,
+      deliveryConfidence: 70,
+      weightedScore: 8,
+    };
+  }
+  if (templateId === "wsjf") {
+    return {
+      userBusinessValue: 8,
+      timeCriticality: 5,
+      riskReduction: 3,
+      jobSize: 5,
+      wsjfScore: 3.2,
+    };
+  }
+  if (templateId === "cost-of-delay") {
+    return {
+      costOfDelay: 25000,
+      duration: 4,
+      cd3Score: 6250,
+    };
+  }
+  if (templateId === "moscow") {
+    return {
+      moscowPriority: ["Must", "Should", "Could"][index % 3],
+      priorityReason: "Clarify why this belongs in this bucket.",
+    };
+  }
   if (templateId === "kano") {
     return {
       kanoCategory: ["Must-have", "Performance", "Delighter"][index % 3],
       satisfaction: 3,
       dissatisfaction: 2,
       kanoConfidence: 70,
+    };
+  }
+  if (templateId === "opportunity-scoring") {
+    return {
+      opportunityImportance: 8,
+      currentSatisfaction: 4,
+      opportunityGap: 4,
+    };
+  }
+  if (templateId === "eisenhower") {
+    return {
+      urgency: index % 2 === 0 ? "Urgent" : "Not urgent",
+      importance: "Important",
+      eisenhowerQuadrant: index % 2 === 0 ? "Do" : "Schedule",
+    };
+  }
+  if (templateId === "impact-effort") {
+    return {
+      impactScore: 7,
+      effort: 3,
+      impactEffortQuadrant: "Quick win",
+    };
+  }
+  if (templateId === "buy-a-feature") {
+    return {
+      featureCost: 100,
+      budgetVotes: 0,
+      budgetRemaining: 1000,
+      voteRationale: "Stakeholder buying rationale.",
+    };
+  }
+  if (templateId === "stack-ranking") {
+    return {
+      rank: index + 1,
+      rankRationale: "Why this item sits here.",
+    };
+  }
+  if (templateId === "pie-pxl") {
+    return {
+      piePotential: 7,
+      pieImportance: 7,
+      pieEase: 5,
+      evidenceLevel: "Medium",
+      pieScore: 19,
     };
   }
   if (templateId === "opportunity-solution-tree") {
@@ -374,12 +806,96 @@ const defaultFields = (templateId: FrameworkId, index: number): Record<string, u
       deliverableConfidence: 70,
     };
   }
+  if (templateId === "north-star") {
+    return {
+      northStarMetric: "Weekly valuable actions",
+      inputMetric: "Activation events",
+      metricImpact: 3,
+      metricConfidence: 70,
+    };
+  }
+  if (templateId === "okrs") {
+    return {
+      objective: "Improve customer outcomes",
+      keyResult: "Move the target metric",
+      krProgress: 0,
+      betConfidence: 70,
+    };
+  }
+  if (templateId === "gist") {
+    return {
+      gistGoal: "Grow the product outcome",
+      idea: "Candidate idea",
+      stepProject: "Smallest useful project",
+      task: "Next action",
+    };
+  }
+  if (templateId === "heart") {
+    return {
+      happiness: 3,
+      engagement: 3,
+      adoption: 3,
+      retention: 3,
+      taskSuccess: 3,
+    };
+  }
+  if (templateId === "aarrr") {
+    return {
+      funnelStage: ["Acquisition", "Activation", "Retention", "Referral", "Revenue"][index % 5],
+      funnelMetric: "Conversion rate",
+      conversionImpact: 3,
+    };
+  }
   if (templateId === "experiment") {
     return {
       hypothesis: "We believe this will improve the target metric.",
       experimentType: "Prototype",
       successMetric: "Validated learning",
       learningStatus: "Queued",
+    };
+  }
+  if (templateId === "now-next-later") {
+    return {
+      roadmapHorizon: ["Now", "Next", "Later"][index % 3],
+      horizonRationale: "Sequence based on value, risk, and readiness.",
+    };
+  }
+  if (templateId === "three-horizons") {
+    return {
+      portfolioHorizon: ["H1: Core", "H2: Emerging", "H3: Transformational"][index % 3],
+      portfolioBet: "Portfolio bet to validate.",
+    };
+  }
+  if (templateId === "lean-canvas") {
+    return {
+      problem: "Customer problem",
+      customerSegment: "Primary segment",
+      valueProposition: "Unique value proposition",
+      channel: "Primary channel",
+      revenueStream: "Revenue model",
+    };
+  }
+  if (templateId === "value-proposition-canvas") {
+    return {
+      customerJobs: "Functional, social, or emotional job",
+      pains: "Current friction",
+      gains: "Desired gain",
+      productsServices: "Relevant product or service",
+      painRelievers: "How this reduces pain",
+      gainCreators: "How this creates gain",
+    };
+  }
+  if (templateId === "swot") {
+    return {
+      swotQuadrant: ["Strength", "Weakness", "Opportunity", "Threat"][index % 4],
+      swotSignal: "Evidence or signal.",
+    };
+  }
+  if (templateId === "five-forces") {
+    return {
+      force: ["Rivalry", "New Entrants", "Suppliers", "Buyers", "Substitutes"][index % 5],
+      forceStrength: "Medium",
+      strategicResponse: "Strategic response.",
     };
   }
   return {};
