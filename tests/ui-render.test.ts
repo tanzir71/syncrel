@@ -461,10 +461,9 @@ describe("UI render contracts", () => {
 
     expect(html).toContain('data-entity-inspector="feature-1"');
     expect(html).toContain('data-close-inspector');
-    expect(html).toContain('class="map-card__delete" data-close-inspector');
-    expect(html).toContain('title="Close selected card"');
-    expect(html).toContain('aria-label="Close selected card"');
-    expect(html).not.toContain('data-delete-entity="feature-1"');
+    expect(html).toContain('class="map-card__delete" data-delete-entity="feature-1"');
+    expect(html).toContain('title="Delete Usage billing"');
+    expect(html).toContain('aria-label="Delete Usage billing"');
     expect(html).toContain('data-inspector-name="feature-1"');
     expect(html).toContain('data-inline-title="feature-1"');
     expect(html).toContain('class="map-card__spec"');
