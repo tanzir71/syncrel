@@ -1571,9 +1571,7 @@ const applyMapZoom = (root: HTMLElement, zoom: number): void => {
     surface.style.setProperty("--map-grid-x", `${positiveModulo(offsetX, gridSize)}px`);
     surface.style.setProperty("--map-grid-y", `${positiveModulo(offsetY, gridSize)}px`);
     if (world) {
-      world.style.left = "0px";
-      world.style.top = "0px";
-      world.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${next})`;
+      applyCrispWorldZoom(world, offsetX, offsetY, next);
     }
   }
   if (frame) {
@@ -1581,6 +1579,33 @@ const applyMapZoom = (root: HTMLElement, zoom: number): void => {
     frame.style.height = "";
   }
   updateZoomControls(root, next);
+};
+
+const applyCrispWorldZoom = (world: HTMLElement, offsetX: number, offsetY: number, zoom: number): void => {
+  const snappedX = snapScreenPixel(offsetX);
+  const snappedY = snapScreenPixel(offsetY);
+
+  if (supportsLayoutZoom()) {
+    world.style.left = `${snappedX / zoom}px`;
+    world.style.top = `${snappedY / zoom}px`;
+    world.style.transform = "none";
+    world.style.setProperty("zoom", String(zoom));
+    return;
+  }
+
+  world.style.left = "0px";
+  world.style.top = "0px";
+  world.style.removeProperty("zoom");
+  world.style.transform = `translate(${snappedX}px, ${snappedY}px) scale(${zoom})`;
+};
+
+const supportsLayoutZoom = (): boolean => (
+  typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("zoom", "1")
+);
+
+const snapScreenPixel = (value: number): number => {
+  const ratio = window.devicePixelRatio || 1;
+  return Math.round(value * ratio) / ratio;
 };
 
 const updateZoomControls = (root: HTMLElement, zoom: number): void => {

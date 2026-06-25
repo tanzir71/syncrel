@@ -1285,9 +1285,7 @@ textarea::-webkit-scrollbar-thumb {
   top: 0;
   width: 1px;
   height: 1px;
-  transform: scale(var(--map-zoom));
-  transform-origin: 0 0;
-  will-change: transform;
+  zoom: var(--map-zoom);
 }
 
 .map-overlay {

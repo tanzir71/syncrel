@@ -321,8 +321,20 @@ describe("UI render contracts", () => {
     expect(html).not.toContain('viewBox="0 0 1100 780"');
     expect(css).toContain(".map-surface {\n  position: relative;\n  overflow: hidden;");
     expect(css).toContain(".map-world-frame {\n  position: absolute;\n  inset: 0;");
+    expect(css).toContain("zoom: var(--map-zoom);");
+    expect(css).not.toContain("will-change: transform;");
     expect(css).not.toContain(".map-surface {\n  position: relative;\n  overflow: auto;");
     expect(css).not.toContain("width: 1100px;\n  height: 780px;");
+  });
+
+  it("uses layout zoom for sharper map cards instead of compositor scaling by default", () => {
+    const source = appSource();
+
+    expect(source).toContain("applyCrispWorldZoom");
+    expect(source).toContain('world.style.setProperty("zoom", String(zoom))');
+    expect(source).toContain('world.style.transform = "none"');
+    expect(source).toContain("snapScreenPixel");
+    expect(source).not.toContain("world.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${next})`");
   });
 
   it("renders a schema builder in the Fields panel instead of only row editing", () => {
