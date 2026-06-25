@@ -1,21 +1,32 @@
 import type { SyncrelStore } from "../data/syncrel-store";
-import type { FrameworkId, SyncrelState } from "../domain/types";
+import type { EntityStatus, EntityType, FieldType, FrameworkId, SyncrelState } from "../domain/types";
+import { enabledFrameworks, frameworkCatalog, frameworkTemplate } from "../domain/framework-manager";
 import { renderFeedbackPanel } from "./feedback-panel";
-import { renderSpatialMap, CARD_ANCHOR_X, CARD_ANCHOR_Y } from "./spatial-map";
+import { renderFrameworkLibrary } from "./framework-library";
+import { renderSpatialMap, CARD_ANCHOR_X, CARD_ANCHOR_Y, MAP_PAN_MARGIN, MAP_WORLD_HEIGHT, MAP_WORLD_WIDTH } from "./spatial-map";
 import { renderSpecEditor } from "./spec-editor";
 import { renderStructuralGrid } from "./structural-grid";
-import { renderUtilityDock } from "./dialogs";
+import { renderSettingsPanel, renderSurveyPanel } from "./dialogs";
 import { escapeHtml, selectedEntity } from "./render-utils";
 
 let docTimer: number | null = null;
 const DRAG_THRESHOLD = 3;
 const SVG_NS = "http://www.w3.org/2000/svg";
+const TUTORIAL_KEY = "syncrel:tutorial-seen";
+const MAP_ZOOM_MIN = 0.35;
+const MAP_ZOOM_MAX = 2.5;
+const MAP_ZOOM_STEP = 0.15;
+
+export type CanvasTool = "select" | "hand" | "node" | "connector" | "note";
+
+const DEFAULT_CANVAS_TOOL: CanvasTool = "select";
 
 // The app renders a static shell once, then repaints only the regions whose
 // HTML actually changed. This replaces the previous full innerHTML rebuild on
 // every keystroke/drag — the single largest source of UI lag.
 export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
   root.innerHTML = renderShell();
+  root.dataset.activeTool = DEFAULT_CANVAS_TOOL;
 
   const region = (name: string): HTMLElement => {
     const el = root.querySelector<HTMLElement>(`[data-region="${name}"]`);
@@ -24,25 +35,37 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
   };
   const regions = {
     commandBar: region("commandBar"),
+    bottomToolbar: region("bottomToolbar"),
+    frameworks: region("frameworks"),
     map: region("map"),
     grid: region("grid"),
     spec: region("spec"),
-    utility: region("utility"),
+    survey: region("survey"),
+    settings: region("settings"),
     feedback: region("feedback"),
   };
   const signature: Record<string, string> = {};
 
   const render = (state: SyncrelState) => {
     paint(regions.commandBar, "commandBar", renderCommandBar(state), signature);
+    paint(regions.bottomToolbar, "bottomToolbar", renderBottomToolbar(state, getActiveTool(root)), signature);
+    paint(regions.frameworks, "frameworks", renderFrameworkLibrary(state), signature);
     paint(regions.map, "map", renderSpatialMap(state), signature);
     paint(regions.grid, "grid", renderStructuralGrid(state), signature);
     paint(regions.spec, "spec", renderSpecEditor(state), signature);
-    paint(regions.utility, "utility", renderUtilityDock(state), signature);
+    paint(regions.survey, "survey", renderSurveyPanel(state), signature);
+    paint(regions.settings, "settings", renderSettingsPanel(state), signature);
     paint(regions.feedback, "feedback", renderFeedbackPanel(state), signature);
+    applyMapZoom(root, getMapZoom(root));
+    applyCanvasTool(root, getActiveTool(root));
+    applyToolPanelState(root);
   };
 
   wireEvents(root, store);
   store.subscribe(render);
+  window.setTimeout(() => {
+    if (localStorage.getItem(TUTORIAL_KEY) !== "1") openTutorial(root, 0);
+  }, 120);
 
   window.addEventListener("beforeunload", () => store.destroy(), { once: true });
 };
@@ -65,54 +88,228 @@ const paint = (el: HTMLElement, key: string, html: string, signature: Record<str
   el.innerHTML = html;
 };
 
-const renderShell = (): string => `
+export const renderShell = (): string => `
   <main class="app-shell">
-    <nav class="rail" aria-label="Workspace navigation">
-      <div class="brand-mark">S</div>
-      <button class="rail-button is-active" title="Strategy" aria-label="Strategy">◇</button>
-      <button class="rail-button" title="Survey" aria-label="Survey">↗</button>
-      <button class="rail-button" title="Export" aria-label="Export">⎋</button>
-    </nav>
     <section class="main-stage">
       <header class="command-bar" data-region="commandBar"></header>
       <div class="workbench">
-        <div class="left-stack">
-          <div class="region" data-region="map"></div>
-          <div class="region" data-region="grid"></div>
+        <div class="region region--map" data-region="map"></div>
+        <div class="tool-panel-stack" data-tool-panel-stack>
+          ${renderToolPanelShell("frameworks", "Framework Library")}
+          ${renderToolPanelShell("grid", "Fields")}
+          ${renderToolPanelShell("spec", "Spec Doc")}
+          ${renderToolPanelShell("survey", "Survey")}
+          ${renderToolPanelShell("feedback", "Feedback")}
+          ${renderToolPanelShell("settings", "Settings & Data")}
         </div>
-        <div class="right-stack">
-          <div class="region" data-region="spec"></div>
-          <div class="region" data-region="utility"></div>
-        </div>
-        <div class="region" data-region="feedback"></div>
       </div>
+      <footer class="bottom-toolbar" data-region="bottomToolbar"></footer>
     </section>
   </main>
+  <div class="command-palette" data-command-palette hidden>
+    <div class="command-dialog" role="dialog" aria-modal="true" aria-label="Command palette">
+      <input data-command-search placeholder="Jump, create, or run..." autocomplete="off" />
+      <div class="command-list" data-command-list></div>
+    </div>
+  </div>
+  <div class="tutorial-layer" data-tutorial-layer hidden>
+    <div class="tutorial-spotlight" data-tutorial-spotlight></div>
+    <section class="tutorial-card" data-tutorial-card role="dialog" aria-modal="false" aria-label="Syncrel tutorial"></section>
+  </div>
 `;
 
-const renderCommandBar = (state: SyncrelState): string => {
-  const selected = selectedEntity(state);
+const renderToolPanelShell = (name: string, title: string): string => `
+  <section class="tool-panel" data-tool-panel="${escapeHtml(name)}" hidden>
+    <div class="tool-panel__chrome">
+      <strong>${escapeHtml(title)}</strong>
+      <button
+        type="button"
+        class="tool-panel__close"
+        data-close-panel="${escapeHtml(name)}"
+        title="Close ${escapeHtml(title)}"
+        aria-label="Close ${escapeHtml(title)}"
+      >
+        ${iconSvg("close")}
+      </button>
+    </div>
+    <div class="region region--tool" data-region="${escapeHtml(name)}"></div>
+  </section>
+`;
+
+export const renderCommandBar = (state: SyncrelState): string => {
+  const selected = state.workspace.selectedEntityId
+    ? state.entities.find((entity) => entity.id === state.workspace.selectedEntityId) ?? null
+    : null;
+  const selectedRelation = state.relations.find((relation) => relation.id === state.workspace.selectedRelationId);
+  const activeFramework = state.workspace.activeFramework ? frameworkTemplate(state.workspace.activeFramework) : null;
+  const frameworkTabs = enabledFrameworks(state);
   return `
     <div class="workspace-title">
       <strong>Syncrel</strong>
       <span>${escapeHtml(state.workspace.name)}</span>
       <code>?room=${escapeHtml(state.workspace.room)}</code>
+      <button type="button" class="text-command" data-new-workspace>New workspace</button>
     </div>
-    <div class="framework-switcher">
-      ${frameworkButton("rice", "RICE", state.workspace.activeFramework)}
-      ${frameworkButton("story-map", "Story Map", state.workspace.activeFramework)}
-      ${frameworkButton("revenue", "Revenue", state.workspace.activeFramework)}
-    </div>
+    <nav class="framework-topbar" data-framework-bar role="tablist" aria-label="Framework views">
+      ${frameworkTabs.map((framework) => `
+        <button
+          type="button"
+          class="framework-topbar__tab ${framework.id === state.workspace.activeFramework ? "is-active" : ""}"
+          data-framework="${escapeHtml(framework.id)}"
+          role="tab"
+          aria-selected="${framework.id === state.workspace.activeFramework ? "true" : "false"}"
+          title="${escapeHtml(framework.label)}"
+        >
+          ${escapeHtml(framework.shortLabel)}
+        </button>
+      `).join("")}
+      <button
+        type="button"
+        class="framework-topbar__manage"
+        data-tool-toggle="frameworks"
+        aria-expanded="false"
+        title="Add or manage frameworks"
+        aria-label="Add or manage frameworks"
+      >
+        ${iconSvg("frameworks")}
+      </button>
+    </nav>
     <div class="selection-readout">
-      <span>${escapeHtml(selected?.type ?? "entity")}</span>
-      <strong>${escapeHtml(selected?.name ?? "No selection")}</strong>
+      <span>${escapeHtml(activeFramework?.label ?? selectedRelation?.type ?? selected?.type ?? "base")}</span>
+      <strong>${escapeHtml(selectedRelation?.label ?? selected?.name ?? "No selection")}</strong>
+      <div class="command-actions">
+        <button type="button" data-start-tutorial title="Start tutorial" aria-label="Start tutorial">${iconSvg("tutorial")}</button>
+        <button type="button" data-open-settings title="Settings and data tools" aria-label="Settings and data tools">${iconSvg("settings")}</button>
+        <button type="button" data-share-workspace title="Copy workspace link" aria-label="Copy workspace link">${iconSvg("share")}</button>
+        <button type="button" data-undo title="Undo" aria-label="Undo">${iconSvg("undo")}</button>
+        <button type="button" data-redo title="Redo" aria-label="Redo">${iconSvg("redo")}</button>
+        <button type="button" data-open-command title="Command palette" aria-label="Command palette">${iconSvg("command")}</button>
+      </div>
     </div>
   `;
 };
 
-const frameworkButton = (id: FrameworkId, label: string, active: FrameworkId | null): string => `
-  <button type="button" data-framework="${id}" class="${active === id ? "is-active" : ""}">${label}</button>
+export const renderBottomToolbar = (state: SyncrelState, activeTool: CanvasTool = DEFAULT_CANVAS_TOOL): string => {
+  const selected = state.workspace.selectedEntityId
+    ? state.entities.find((entity) => entity.id === state.workspace.selectedEntityId) ?? null
+    : null;
+  return `
+    <div class="bottom-toolbar__primary" aria-label="Canvas tools">
+      ${renderToolModeButton("select", "Select", "Pick and edit cards", activeTool)}
+      ${renderToolModeButton("hand", "Hand", "Pan the canvas", activeTool)}
+      ${renderToolModeButton("node", "Node", "Click the canvas to place nodes repeatedly", activeTool, true)}
+      ${renderToolModeButton("connector", "Link", "Drag from one card to another", activeTool)}
+      ${renderToolModeButton("note", "Note", "Click the canvas to place notes", activeTool)}
+      ${renderDrawerButton("grid", "Fields", "Open field schema and rows", "field", String(state.schema.fields.length))}
+      ${renderDrawerButton("survey", "Survey", "Open survey form preview", "survey", String(state.entities.length))}
+      ${renderDrawerButton("spec", "Spec", "Open selected card spec document", "spec", selected?.status ? selected.status.slice(0, 1).toUpperCase() : "-")}
+      ${renderDrawerButton("feedback", "Feedback", "Open feedback notes", "feedback", String(state.feedback.length))}
+      ${renderDrawerButton("settings", "More", "Open settings and data tools", "settings", "Data")}
+    </div>
+    <div class="bottom-toolbar__utility">
+      <div class="zoom-controls" aria-label="Canvas zoom controls">
+        <button type="button" class="icon-command" data-zoom-out title="Zoom out" aria-label="Zoom out">${iconSvg("zoomOut")}</button>
+        <button type="button" class="icon-command zoom-value" data-zoom-reset title="Reset zoom" aria-label="Reset zoom"><span data-zoom-value>100%</span></button>
+        <button type="button" class="icon-command" data-zoom-in title="Zoom in" aria-label="Zoom in">${iconSvg("zoomIn")}</button>
+      </div>
+      <button type="button" class="icon-command" data-new-workspace title="New workspace" aria-label="New workspace">${iconSvg("new")}</button>
+      <button type="button" class="icon-command" data-share-workspace title="Copy workspace link" aria-label="Copy workspace link">${iconSvg("share")}</button>
+      <button type="button" class="icon-command" data-undo title="Undo" aria-label="Undo">${iconSvg("undo")}</button>
+      <button type="button" class="icon-command" data-redo title="Redo" aria-label="Redo">${iconSvg("redo")}</button>
+      <button type="button" class="icon-command" data-start-tutorial title="Start tutorial" aria-label="Start tutorial">${iconSvg("tutorial")}</button>
+      <button type="button" class="icon-command" data-open-command title="Command palette" aria-label="Command palette">${iconSvg("command")}</button>
+    </div>
+  `;
+};
+
+const renderToolModeButton = (
+  tool: CanvasTool,
+  label: string,
+  title: string,
+  activeTool: CanvasTool,
+  createsEntity = false,
+): string => `
+  <button
+    type="button"
+    class="bottom-tool bottom-tool--mode ${activeTool === tool ? "is-active" : ""}"
+    data-tool-mode="${tool}"
+    data-tool-icon="${tool}"
+    ${createsEntity ? "data-add-entity" : ""}
+    aria-pressed="${activeTool === tool ? "true" : "false"}"
+    title="${escapeHtml(title)}"
+    aria-label="${escapeHtml(title)}"
+  >
+    ${iconSvg(tool)}
+    <span class="sr-only">${escapeHtml(label)}</span>
+  </button>
 `;
+
+const renderDrawerButton = (
+  name: string,
+  label: string,
+  title: string,
+  icon: ToolbarIcon,
+  badge: string,
+): string => `
+  <button
+    type="button"
+    class="bottom-tool bottom-tool--drawer"
+    data-tool-toggle="${escapeHtml(name)}"
+    data-tool-icon="${escapeHtml(name)}"
+    aria-expanded="false"
+    title="${escapeHtml(title)}"
+    aria-label="${escapeHtml(title)}"
+  >
+    ${iconSvg(icon)}
+    <span class="sr-only">${escapeHtml(label)}</span>
+    <span class="tool-badge">${escapeHtml(badge)}</span>
+  </button>
+`;
+
+type ToolbarIcon =
+  | CanvasTool
+  | "field"
+  | "survey"
+  | "spec"
+  | "feedback"
+  | "settings"
+  | "new"
+  | "share"
+  | "undo"
+  | "redo"
+  | "command"
+  | "tutorial"
+  | "zoomIn"
+  | "zoomOut"
+  | "frameworks"
+  | "close";
+
+const iconSvg = (icon: ToolbarIcon): string => {
+  const common = `width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"`;
+  const paths: Record<ToolbarIcon, string> = {
+    select: `<path d="M5 3l12 9-5 1.5 3.5 6-2.8 1.5-3.4-6L5 19V3z" />`,
+    hand: `<path d="M7 12V6.5a1.5 1.5 0 013 0V12" /><path d="M10 11V5.5a1.5 1.5 0 013 0V12" /><path d="M13 12V7.5a1.5 1.5 0 013 0V14" /><path d="M16 13.5l.7-.7a1.7 1.7 0 012.4 2.4l-3.2 3.2A6 6 0 0111.7 20H11a6 6 0 01-6-6v-2a1.5 1.5 0 013 0v1" />`,
+    node: `<rect x="5" y="5" width="14" height="14" rx="2" /><path d="M9 12h6" /><path d="M12 9v6" />`,
+    connector: `<circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="12" r="2.5" /><path d="M8.5 12h7" />`,
+    note: `<path d="M6 4h9l3 3v13H6V4z" /><path d="M15 4v4h4" /><path d="M9 12h6" /><path d="M9 16h4" />`,
+    field: `<rect x="4" y="5" width="16" height="14" rx="1" /><path d="M4 10h16" /><path d="M9 5v14" /><path d="M15 5v14" />`,
+    survey: `<path d="M7 4h10v16H7z" /><path d="M9.5 9l1.2 1.2L13 8" /><path d="M15 10h1" /><path d="M9.5 15l1.2 1.2L13 14" /><path d="M15 16h1" />`,
+    spec: `<path d="M6 4h8l4 4v12H6V4z" /><path d="M14 4v5h4" /><path d="M9 13h6" /><path d="M9 17h5" />`,
+    feedback: `<path d="M5 6h14v9H9l-4 4V6z" /><path d="M9 10h6" /><path d="M9 13h4" />`,
+    settings: `<path d="M5 7h14" /><path d="M5 12h14" /><path d="M5 17h14" /><circle cx="9" cy="7" r="1.6" fill="currentColor" stroke="none" /><circle cx="15" cy="12" r="1.6" fill="currentColor" stroke="none" /><circle cx="11" cy="17" r="1.6" fill="currentColor" stroke="none" />`,
+    new: `<path d="M12 5v14" /><path d="M5 12h14" />`,
+    share: `<path d="M9 15l6-6" /><path d="M10 8h6v6" /><path d="M5 6v13h13" />`,
+    undo: `<path d="M9 8H4v5" /><path d="M4 8l5 5" /><path d="M20 17a7 7 0 00-11-5" />`,
+    redo: `<path d="M15 8h5v5" /><path d="M20 8l-5 5" /><path d="M4 17a7 7 0 0111-5" />`,
+    command: `<circle cx="11" cy="11" r="5.5" /><path d="M16 16l3.5 3.5" />`,
+    tutorial: `<path d="M9.5 8a3 3 0 115 2.3c-1.3.8-2 1.5-2 3.2" /><path d="M12.5 18h.01" />`,
+    zoomIn: `<circle cx="10.5" cy="10.5" r="5.5" /><path d="M10.5 8v5" /><path d="M8 10.5h5" /><path d="M15 15l4 4" />`,
+    zoomOut: `<circle cx="10.5" cy="10.5" r="5.5" /><path d="M8 10.5h5" /><path d="M15 15l4 4" />`,
+    frameworks: `<path d="M5 6h14" /><path d="M5 12h14" /><path d="M5 18h14" /><path d="M12 4v16" />`,
+    close: `<path d="M6 6l12 12" /><path d="M18 6L6 18" />`,
+  };
+  return `<svg ${common}>${paths[icon]}</svg>`;
+};
 
 // ---------------------------------------------------------------------------
 // Event delegation: listeners are attached once to the root and survive region
@@ -122,7 +319,139 @@ const frameworkButton = (id: FrameworkId, label: string, active: FrameworkId | n
 const wireEvents = (root: HTMLElement, store: SyncrelStore): void => {
   root.addEventListener("click", (event) => {
     const target = event.target;
-    if (!(target instanceof HTMLElement)) return;
+    if (!(target instanceof Element)) return;
+
+    if (target.closest("[data-command-palette]") === target) {
+      closeCommandPalette(root);
+      return;
+    }
+
+    const command = target.closest<HTMLElement>("[data-command-action]");
+    if (command) {
+      executeCommand(root, store, command.dataset.commandAction ?? "");
+      return;
+    }
+
+    const toolMode = target.closest<HTMLElement>("[data-tool-mode]");
+    if (toolMode) {
+      setActiveTool(root, asCanvasTool(toolMode.dataset.toolMode));
+      return;
+    }
+
+    const closePanel = target.closest<HTMLElement>("[data-close-panel]");
+    if (closePanel) {
+      setToolPanel(root, closePanel.dataset.closePanel ?? "", false);
+      return;
+    }
+
+    if (target.closest("[data-close-inspector]")) {
+      store.select(null);
+      return;
+    }
+
+    const toolToggle = target.closest<HTMLElement>("[data-tool-toggle]");
+    if (toolToggle) {
+      toggleToolPanel(root, toolToggle.dataset.toolToggle ?? "");
+      return;
+    }
+
+    if (target.closest("[data-new-workspace]")) {
+      createWorkspace();
+      return;
+    }
+
+    if (target.closest("[data-zoom-in]")) {
+      zoomBy(root, MAP_ZOOM_STEP);
+      return;
+    }
+
+    if (target.closest("[data-zoom-out]")) {
+      zoomBy(root, -MAP_ZOOM_STEP);
+      return;
+    }
+
+    if (target.closest("[data-zoom-reset]")) {
+      setMapZoom(root, 1);
+      return;
+    }
+
+    if (target.closest("[data-start-tutorial]")) {
+      openTutorial(root, 0);
+      return;
+    }
+
+    if (target.closest("[data-open-settings]")) {
+      openToolPanel(root, "settings");
+      return;
+    }
+
+    const tutorialAction = target.closest<HTMLElement>("[data-tutorial-action]");
+    if (tutorialAction) {
+      handleTutorialAction(root, tutorialAction.dataset.tutorialAction ?? "");
+      return;
+    }
+
+    if (target.closest("[data-open-command]")) {
+      openCommandPalette(root, store);
+      return;
+    }
+
+    if (target.closest("[data-share-workspace]")) {
+      copyWorkspaceLink(root, store);
+      return;
+    }
+
+    if (target.closest("[data-undo]")) {
+      store.undo();
+      return;
+    }
+
+    if (target.closest("[data-redo]")) {
+      store.redo();
+      return;
+    }
+
+    const deleteRelation = target.closest<HTMLElement>("[data-delete-relation]");
+    if (deleteRelation) {
+      store.removeRelation(deleteRelation.dataset.deleteRelation ?? "");
+      return;
+    }
+
+    const relationHit = target.closest<SVGElement>("[data-relation-id]");
+    if (relationHit) {
+      store.selectRelation(relationHit.dataset.relationId ?? null);
+      return;
+    }
+
+    const deleteEntity = target.closest<HTMLElement>("[data-delete-entity]");
+    if (deleteEntity) {
+      store.removeEntity(deleteEntity.dataset.deleteEntity ?? "");
+      return;
+    }
+
+    const quickCreate = target.closest<HTMLElement>("[data-quick-create]");
+    if (quickCreate) {
+      createLinkedEntity(root, store, quickCreate.dataset.quickSource ?? "", quickCreate.dataset.quickCreate ?? "right");
+      return;
+    }
+
+    if (target.closest("[data-add-entity]")) {
+      store.addEntity({ position: nextEntityPosition(store.getState()) });
+      focusSelectedEntity(root, store);
+      return;
+    }
+
+    const addFramework = target.closest<HTMLElement>("[data-add-framework]");
+    if (addFramework) {
+      store.enableFramework(addFramework.dataset.addFramework as FrameworkId);
+      return;
+    }
+
+    const removeFramework = target.closest<HTMLElement>("[data-remove-framework]");
+    if (removeFramework) {
+      store.removeFramework(removeFramework.dataset.removeFramework as FrameworkId);
+      return;
+    }
 
     const framework = target.closest<HTMLElement>("[data-framework]");
     if (framework) {
@@ -131,15 +460,27 @@ const wireEvents = (root: HTMLElement, store: SyncrelStore): void => {
     }
 
     if (target.closest("[data-generate-survey]")) {
-      const state = store.getState();
-      const ids = checkedEntityIds(root, state);
-      const audience = root.querySelector<HTMLInputElement>("[data-survey-audience]")?.value ?? "External council";
-      writeUtility(root, `${window.location.origin}${window.location.pathname}vote.html?q=${store.createSurvey(ids, audience)}`);
+      writeSurveyLink(root, store);
       return;
     }
 
     if (target.closest("[data-export-linear]")) {
-      writeUtility(root, store.exportLinear(checkedEntityIds(root, store.getState())));
+      writeLinearExport(root, store);
+      return;
+    }
+
+    if (target.closest("[data-export-csv]")) {
+      openToolPanel(root, "settings");
+      writeUtility(root, store.exportCsv(checkedEntityIds(root, store.getState())));
+      return;
+    }
+
+    if (target.closest("[data-import-csv]")) {
+      const raw = root.querySelector<HTMLTextAreaElement>("[data-csv-import]")?.value
+        ?? root.querySelector<HTMLTextAreaElement>("[data-utility-output]")?.value
+        ?? "";
+      if (!raw.trim()) return;
+      store.importCsv(raw);
       return;
     }
 
@@ -158,12 +499,56 @@ const wireEvents = (root: HTMLElement, store: SyncrelStore): void => {
     if (row && !target.closest("input, select, textarea, button, label")) {
       const id = row.dataset.rowId ?? null;
       if (id && id !== store.getState().workspace.selectedEntityId) store.select(id);
+      return;
+    }
+
+    const surface = target.closest<HTMLElement>("[data-map-surface]");
+    const activeTool = getActiveTool(root);
+    if (
+      surface &&
+      event instanceof MouseEvent &&
+      (activeTool === "node" || activeTool === "note") &&
+      !target.closest("[data-card-id], [data-relation-id], input, textarea, select, button, form")
+    ) {
+      if (surface.dataset.justPanned === "1") return;
+      const point = mapPoint(surface, event);
+      createEntityAt(root, store, {
+        x: point.x - CARD_ANCHOR_X,
+        y: point.y - CARD_ANCHOR_Y,
+      }, activeTool);
+      return;
+    }
+
+    if (
+      surface &&
+      event instanceof MouseEvent &&
+      !target.closest("[data-card-id], [data-relation-id], input, textarea, select, button, form")
+    ) {
+      closeToolPanels(root);
+      if (surface.dataset.justPanned !== "1") store.select(null);
     }
   });
+
+  root.addEventListener("scroll", (event) => {
+    const target = event.target;
+    if (target instanceof HTMLElement && target.matches("[data-map-surface]")) {
+      rememberMapScroll(root, target);
+    }
+  }, true);
 
   root.addEventListener("change", (event) => {
     const target = event.target;
     if (!(target instanceof HTMLElement)) return;
+
+    if (target instanceof HTMLInputElement && target.dataset.relationLabel !== undefined) {
+      store.patchRelation(target.dataset.relationLabel, { label: target.value });
+      return;
+    }
+
+    if (target instanceof HTMLSelectElement && target.dataset.relationType !== undefined) {
+      store.patchRelation(target.dataset.relationType, { type: target.value });
+      return;
+    }
 
     if (target instanceof HTMLTextAreaElement && target.dataset.specDoc !== undefined) {
       if (docTimer) {
@@ -181,6 +566,39 @@ const wireEvents = (root: HTMLElement, store: SyncrelStore): void => {
 
     if (target instanceof HTMLInputElement && target.dataset.specTitle !== undefined) {
       store.patchEntity(target.dataset.specTitle, { name: target.value });
+      return;
+    }
+
+    if (target instanceof HTMLInputElement && target.dataset.inlineTitle !== undefined) {
+      store.patchEntity(target.dataset.inlineTitle, { name: target.value });
+      return;
+    }
+
+    if (target instanceof HTMLInputElement && target.dataset.inspectorName !== undefined) {
+      store.patchEntity(target.dataset.inspectorName, { name: target.value });
+      return;
+    }
+
+    if (target instanceof HTMLSelectElement && target.dataset.inspectorType !== undefined) {
+      store.patchEntity(target.dataset.inspectorType, { type: target.value as EntityType });
+      return;
+    }
+
+    if (target instanceof HTMLSelectElement && target.dataset.inspectorStatus !== undefined) {
+      store.patchEntity(target.dataset.inspectorStatus, { status: target.value as EntityStatus });
+      return;
+    }
+
+    if (
+      (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) &&
+      target.dataset.inspectorFieldKey !== undefined
+    ) {
+      const entityId = target.dataset.inspectorFieldEntity ?? "";
+      const key = target.dataset.inspectorFieldKey ?? "";
+      const value = target instanceof HTMLInputElement && target.type === "checkbox"
+        ? target.checked
+        : coerceValue(target.value);
+      store.patchEntity(entityId, { fields: { [key]: value } });
       return;
     }
 
@@ -209,6 +627,21 @@ const wireEvents = (root: HTMLElement, store: SyncrelStore): void => {
 
   root.addEventListener("input", (event) => {
     const target = event.target;
+    if (target instanceof HTMLInputElement && target.dataset.commandSearch !== undefined) {
+      renderCommandItems(root, store, target.value);
+      return;
+    }
+
+    if (target instanceof HTMLInputElement && target.dataset.inlineTitle !== undefined) {
+      store.patchEntity(target.dataset.inlineTitle, { name: target.value });
+      return;
+    }
+
+    if (target instanceof HTMLInputElement && target.dataset.inspectorName !== undefined) {
+      store.patchEntity(target.dataset.inspectorName, { name: target.value });
+      return;
+    }
+
     if (target instanceof HTMLTextAreaElement && target.dataset.specDoc !== undefined) {
       const id = target.dataset.specDoc;
       const value = target.value;
@@ -217,9 +650,43 @@ const wireEvents = (root: HTMLElement, store: SyncrelStore): void => {
     }
   });
 
+  root.addEventListener("wheel", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const surface = target.closest<HTMLElement>("[data-map-surface]");
+    if (!surface || target.closest("input, textarea, select, button")) return;
+    event.preventDefault();
+    const current = getMapZoom(root);
+    const next = current * Math.exp(-event.deltaY * 0.0018);
+    setMapZoom(root, next, { clientX: event.clientX, clientY: event.clientY });
+  }, { passive: false });
+
   root.addEventListener("submit", (event) => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement)) return;
+
+    if (form.matches("[data-schema-form]")) {
+      event.preventDefault();
+      const data = new FormData(form);
+      const label = String(data.get("label") ?? "").trim();
+      if (!label) return;
+      const type = asFieldType(String(data.get("type") ?? "text"));
+      const options = String(data.get("options") ?? "")
+        .split(",")
+        .map((option) => option.trim())
+        .filter(Boolean);
+      const defaultRaw = String(data.get("defaultValue") ?? "").trim();
+      store.addSchemaField({
+        label,
+        type,
+        options,
+        defaultValue: defaultRaw || undefined,
+        required: data.has("required"),
+        readonly: data.has("readonly") || type === "computed",
+      });
+      form.reset();
+      return;
+    }
 
     if (form.matches("[data-feedback-form]")) {
       event.preventDefault();
@@ -233,6 +700,11 @@ const wireEvents = (root: HTMLElement, store: SyncrelStore): void => {
         text: String(data.get("text") ?? ""),
         weight: Number(data.get("weight") ?? 3),
       });
+      return;
+    }
+
+    if (form.matches("[data-relation-form]")) {
+      event.preventDefault();
       return;
     }
 
@@ -253,22 +725,587 @@ const wireEvents = (root: HTMLElement, store: SyncrelStore): void => {
     }
   });
 
+  root.addEventListener("dblclick", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const surface = target.closest<HTMLElement>("[data-map-surface]");
+    if (getActiveTool(root) !== "select") return;
+    if (!surface || target.closest("[data-card-id], [data-relation-id], input, textarea, select, button, form")) return;
+    const point = mapPoint(surface, event);
+    store.addEntity({
+      position: {
+        x: point.x - CARD_ANCHOR_X,
+        y: point.y - CARD_ANCHOR_Y,
+      },
+    });
+  });
+
+  root.addEventListener("keydown", (event) => {
+    const palette = root.querySelector<HTMLElement>("[data-command-palette]");
+    if (!palette || palette.hidden) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeCommandPalette(root);
+      return;
+    }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && event.key !== "Enter") return;
+    const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-command-action]"));
+    if (buttons.length === 0) return;
+    const activeIndex = buttons.findIndex((button) => button === document.activeElement);
+    if (event.key === "Enter" && document.activeElement?.matches("[data-command-search]")) {
+      event.preventDefault();
+      buttons[Math.max(0, activeIndex)]?.click();
+      return;
+    }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const direction = event.key === "ArrowDown" ? 1 : -1;
+      const nextIndex = activeIndex < 0 ? 0 : (activeIndex + direction + buttons.length) % buttons.length;
+      buttons[nextIndex]?.focus();
+    }
+  });
+
   root.addEventListener("pointerdown", (event) => {
     const target = event.target;
-    if (!(target instanceof HTMLElement)) return;
+    if (!(target instanceof Element)) return;
+    if (target.closest("[data-delete-entity], input, textarea, select, button")) return;
     const card = target.closest<HTMLElement>("[data-card-id]");
-    if (!card) return;
+    const surface = root.querySelector<HTMLElement>("[data-map-surface]");
+    const activeTool = getActiveTool(root);
+    if (!card) {
+      const panSurface = target.closest<HTMLElement>("[data-map-surface]");
+      if (panSurface && !target.closest("[data-relation-id], form")) {
+        startPan(root, panSurface, event);
+      }
+      return;
+    }
     const id = card.dataset.cardId;
     if (!id) return;
-    const surface = root.querySelector<HTMLElement>("[data-map-surface]");
-    if (target.closest("[data-connect-handle]")) {
+    if (target.closest("[data-connect-handle]") || activeTool === "connector") {
       event.preventDefault();
       event.stopPropagation();
       startConnect(root, store, surface, id, event);
+    } else if (activeTool === "hand") {
+      const panSurface = target.closest<HTMLElement>("[data-map-surface]");
+      if (panSurface) startPan(root, panSurface, event);
     } else {
-      startMove(store, card, id, event);
+      startMove(root, store, card, id, event);
     }
   });
+
+    window.addEventListener("keydown", (event) => {
+    const key = event.key.toLowerCase();
+    const mod = event.metaKey || event.ctrlKey;
+    if (event.key === "Escape" && !isTextEditingActive()) {
+      if (closeToolPanels(root)) return;
+      const state = store.getState();
+      if (state.workspace.selectedEntityId || state.workspace.selectedRelationId) {
+        store.select(null);
+        return;
+      }
+      setActiveTool(root, "select");
+      return;
+    }
+    if (mod && key === "k") {
+      event.preventDefault();
+      openCommandPalette(root, store);
+      return;
+    }
+    if (mod && key === "z" && !isTextEditingActive()) {
+      event.preventDefault();
+      if (event.shiftKey) {
+        store.redo();
+      } else {
+        store.undo();
+      }
+    }
+  });
+};
+
+const createWorkspace = (): void => {
+  const url = new URL(window.location.href);
+  url.searchParams.set("room", `syncrel-${Date.now().toString(36)}`);
+  window.location.href = url.toString();
+};
+
+const toggleToolPanel = (root: HTMLElement, name: string): void => {
+  setToolPanel(root, name);
+};
+
+const openToolPanel = (root: HTMLElement, name: string): void => {
+  setToolPanel(root, name, true);
+};
+
+const setToolPanel = (root: HTMLElement, name: string, forceOpen?: boolean): void => {
+  const panel = root.querySelector<HTMLElement>(`[data-tool-panel="${cssEscape(name)}"]`);
+  const shouldOpen = forceOpen ?? Boolean(panel?.hidden);
+  root.dataset.openToolPanel = panel && shouldOpen ? name : "";
+  applyToolPanelState(root);
+};
+
+const closeToolPanels = (root: HTMLElement): boolean => {
+  const hadOpenPanel = Boolean(root.dataset.openToolPanel);
+  setToolPanel(root, "", false);
+  return hadOpenPanel;
+};
+
+const applyToolPanelState = (root: HTMLElement): void => {
+  const openPanel = root.dataset.openToolPanel ?? "";
+  root.querySelectorAll<HTMLElement>("[data-tool-panel]").forEach((item) => {
+    item.hidden = item.dataset.toolPanel !== openPanel;
+  });
+  root.querySelectorAll<HTMLButtonElement>("[data-tool-toggle]").forEach((button) => {
+    const active = Boolean(openPanel) && button.dataset.toolToggle === openPanel;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-expanded", active ? "true" : "false");
+  });
+};
+
+const canvasToolValues: CanvasTool[] = ["select", "hand", "node", "connector", "note"];
+
+const asCanvasTool = (value: string | undefined): CanvasTool => (
+  canvasToolValues.includes(value as CanvasTool) ? value as CanvasTool : DEFAULT_CANVAS_TOOL
+);
+
+const getActiveTool = (root: HTMLElement): CanvasTool => asCanvasTool(root.dataset.activeTool);
+
+const setActiveTool = (root: HTMLElement, tool: CanvasTool): void => {
+  root.dataset.activeTool = tool;
+  updateToolModeButtons(root, tool);
+  applyCanvasTool(root, tool);
+};
+
+const updateToolModeButtons = (root: HTMLElement, tool: CanvasTool): void => {
+  root.querySelectorAll<HTMLButtonElement>("[data-tool-mode]").forEach((button) => {
+    const active = button.dataset.toolMode === tool;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+};
+
+const applyCanvasTool = (root: HTMLElement, tool: CanvasTool): void => {
+  const surface = root.querySelector<HTMLElement>("[data-map-surface]");
+  if (!surface) return;
+  surface.dataset.activeTool = tool;
+};
+
+const fieldTypeValues: FieldType[] = [
+  "text",
+  "number",
+  "currency",
+  "percent",
+  "select",
+  "multi-select",
+  "boolean",
+  "computed",
+];
+
+const asFieldType = (value: string): FieldType => (
+  fieldTypeValues.includes(value as FieldType) ? value as FieldType : "text"
+);
+
+const createEntityAt = (
+  root: HTMLElement,
+  store: SyncrelStore,
+  position: { x: number; y: number },
+  tool: CanvasTool,
+): void => {
+  if (tool === "note") {
+    store.addEntity({
+      type: "feedback",
+      name: "New note",
+      status: "active",
+      doc: "# New note\n\n",
+      position,
+    });
+  } else {
+    store.addEntity({
+      type: "feature",
+      name: "New feature",
+      position,
+    });
+  }
+  focusSelectedEntity(root, store);
+};
+
+const createLinkedEntity = (
+  root: HTMLElement,
+  store: SyncrelStore,
+  sourceId: string,
+  direction: string,
+): void => {
+  const source = store.getState().entities.find((entity) => entity.id === sourceId);
+  if (!source) return;
+  const offset = direction === "bottom" ? { x: 0, y: 142 } : { x: 238, y: 0 };
+  store.addEntity({
+    type: "feature",
+    name: "Linked feature",
+    position: {
+      x: source.position.x + offset.x,
+      y: source.position.y + offset.y,
+    },
+  });
+  const createdId = store.getState().workspace.selectedEntityId;
+  if (createdId) {
+    store.linkEntities({
+      fromId: sourceId,
+      toId: createdId,
+      type: "drives",
+      label: "drives",
+    });
+  }
+  focusSelectedEntity(root, store);
+};
+
+const focusSelectedEntity = (root: HTMLElement, store: SyncrelStore): void => {
+  const id = store.getState().workspace.selectedEntityId;
+  if (!id) return;
+  focusEntityName(root, id);
+};
+
+const focusEntityName = (root: HTMLElement, id: string): void => {
+  window.setTimeout(() => {
+    const selector = `[data-inline-title="${cssEscape(id)}"], [data-inspector-name="${cssEscape(id)}"]`;
+    const input = root.querySelector<HTMLInputElement>(selector);
+    input?.focus();
+    input?.select();
+  }, 0);
+};
+
+const cssEscape = (value: string): string => (
+  typeof CSS !== "undefined" && typeof CSS.escape === "function"
+    ? CSS.escape(value)
+    : value.replace(/["\\]/g, "\\$&")
+);
+
+const getMapZoom = (root: HTMLElement): number => {
+  const value = Number(root.dataset.mapZoom ?? 1);
+  return Number.isFinite(value) ? clampZoom(value) : 1;
+};
+
+const zoomBy = (root: HTMLElement, delta: number): void => {
+  setMapZoom(root, getMapZoom(root) + delta);
+};
+
+const setMapZoom = (
+  root: HTMLElement,
+  value: number,
+  anchor?: { clientX: number; clientY: number },
+): void => {
+  const surface = root.querySelector<HTMLElement>("[data-map-surface]");
+  const current = getMapZoom(root);
+  const next = clampZoom(value);
+  if (!surface) {
+    root.dataset.mapZoom = String(next);
+    updateZoomControls(root, next);
+    return;
+  }
+
+  const rect = surface.getBoundingClientRect();
+  const anchorClientX = anchor?.clientX ?? rect.left + rect.width / 2;
+  const anchorClientY = anchor?.clientY ?? rect.top + rect.height / 2;
+  const anchorX = anchorClientX - rect.left;
+  const anchorY = anchorClientY - rect.top;
+  const worldX = (surface.scrollLeft + anchorX - mapPanOffset(current)) / current;
+  const worldY = (surface.scrollTop + anchorY - mapPanOffset(current)) / current;
+
+  root.dataset.mapZoom = String(next);
+  applyMapZoom(root, next);
+  surface.scrollLeft = worldX * next + mapPanOffset(next) - anchorX;
+  surface.scrollTop = worldY * next + mapPanOffset(next) - anchorY;
+  rememberMapScroll(root, surface);
+};
+
+const applyMapZoom = (root: HTMLElement, zoom: number): void => {
+  const surface = root.querySelector<HTMLElement>("[data-map-surface]");
+  const frame = root.querySelector<HTMLElement>("[data-map-world-frame]");
+  const world = root.querySelector<HTMLElement>("[data-map-world]");
+  const offset = mapPanOffset(zoom);
+  if (surface) {
+    surface.dataset.zoom = String(zoom);
+    surface.style.setProperty("--map-zoom", String(zoom));
+  }
+  if (frame) {
+    frame.style.width = `${(MAP_WORLD_WIDTH + MAP_PAN_MARGIN * 2) * zoom}px`;
+    frame.style.height = `${(MAP_WORLD_HEIGHT + MAP_PAN_MARGIN * 2) * zoom}px`;
+  }
+  if (world) {
+    world.style.left = `${offset}px`;
+    world.style.top = `${offset}px`;
+    world.style.transform = `scale(${zoom})`;
+  }
+  if (surface) restoreOrInitializeMapScroll(root, surface, zoom);
+  updateZoomControls(root, zoom);
+};
+
+const updateZoomControls = (root: HTMLElement, zoom: number): void => {
+  const readout = root.querySelector<HTMLElement>("[data-zoom-value]");
+  if (readout) readout.textContent = `${Math.round(zoom * 100)}%`;
+  root.querySelectorAll<HTMLButtonElement>("[data-zoom-out]").forEach((button) => {
+    button.disabled = zoom <= MAP_ZOOM_MIN + 0.001;
+  });
+  root.querySelectorAll<HTMLButtonElement>("[data-zoom-in]").forEach((button) => {
+    button.disabled = zoom >= MAP_ZOOM_MAX - 0.001;
+  });
+};
+
+const clampZoom = (value: number): number => (
+  Math.min(MAP_ZOOM_MAX, Math.max(MAP_ZOOM_MIN, Math.round(value * 100) / 100))
+);
+
+const mapPoint = (surface: HTMLElement, event: { clientX: number; clientY: number }): { x: number; y: number } => {
+  const rect = surface.getBoundingClientRect();
+  const zoom = readSurfaceZoom(surface);
+  return {
+    x: (event.clientX - rect.left + surface.scrollLeft - mapPanOffset(zoom)) / zoom,
+    y: (event.clientY - rect.top + surface.scrollTop - mapPanOffset(zoom)) / zoom,
+  };
+};
+
+const mapPanOffset = (zoom: number): number => MAP_PAN_MARGIN * zoom;
+
+const restoreOrInitializeMapScroll = (root: HTMLElement, surface: HTMLElement, zoom: number): void => {
+  if (root.dataset.mapPanInitialized === "1") {
+    const storedLeft = Number(root.dataset.mapScrollLeft);
+    const storedTop = Number(root.dataset.mapScrollTop);
+    if (Number.isFinite(storedLeft)) surface.scrollLeft = storedLeft;
+    if (Number.isFinite(storedTop)) surface.scrollTop = storedTop;
+    return;
+  }
+
+  const scroll = defaultMapScroll(surface, zoom);
+  surface.scrollLeft = scroll.left;
+  surface.scrollTop = scroll.top;
+  root.dataset.mapPanInitialized = "1";
+  rememberMapScroll(root, surface);
+};
+
+const defaultMapScroll = (surface: HTMLElement, zoom: number): { left: number; top: number } => {
+  const offset = mapPanOffset(zoom);
+  return {
+    left: Math.max(0, offset - Math.max(0, surface.clientWidth - MAP_WORLD_WIDTH * zoom) / 2),
+    top: Math.max(0, offset - Math.max(0, surface.clientHeight - MAP_WORLD_HEIGHT * zoom) / 2),
+  };
+};
+
+const rememberMapScroll = (root: HTMLElement, surface: HTMLElement): void => {
+  root.dataset.mapScrollLeft = String(surface.scrollLeft);
+  root.dataset.mapScrollTop = String(surface.scrollTop);
+};
+
+const readSurfaceZoom = (surface: HTMLElement): number => {
+  const value = Number(surface.dataset.zoom ?? 1);
+  return Number.isFinite(value) && value > 0 ? value : 1;
+};
+
+interface TutorialStep {
+  target: string;
+  title: string;
+  body: string;
+}
+
+const tutorialSteps: TutorialStep[] = [
+  {
+    target: "[data-new-workspace]",
+    title: "Start with a workspace",
+    body: "Create a new room when you want a fresh product strategy board. The room link is the workspace.",
+  },
+  {
+    target: "[data-tool-toggle='frameworks']",
+    title: "Choose framework tabs",
+    body: "Open Frameworks to activate the tabs you want and add more methods from the predefined library.",
+  },
+  {
+    target: "[data-add-entity]",
+    title: "Create canvas nodes",
+    body: "Use the toolbar node button to add a new idea, then arrange it directly on the canvas.",
+  },
+  {
+    target: "[data-map-surface]",
+    title: "Ideate on the canvas",
+    body: "Double-click empty canvas space to create a feature. Drag cards to arrange ideas and drag the plus handle to connect them.",
+  },
+  {
+    target: "[data-tool-toggle='grid']",
+    title: "Open structured fields",
+    body: "Fields, specs, survey, feedback, and settings all expand from this toolbar while the canvas stays visible.",
+  },
+  {
+    target: "[data-tool-toggle='survey']",
+    title: "Preview the survey",
+    body: "Survey is a shareable form preview for stakeholder scoring, not a raw JSON task. Generate a link when the preview looks right.",
+  },
+  {
+    target: "[data-tool-toggle='settings']",
+    title: "Reveal data tools only when needed",
+    body: "Imports, exports, and returned vote JSON live in Settings & data so the normal workflow stays focused.",
+  },
+];
+
+const openTutorial = (root: HTMLElement, stepIndex: number): void => {
+  const layer = root.querySelector<HTMLElement>("[data-tutorial-layer]");
+  const card = root.querySelector<HTMLElement>("[data-tutorial-card]");
+  const spotlight = root.querySelector<HTMLElement>("[data-tutorial-spotlight]");
+  if (!layer || !card || !spotlight) return;
+
+  const bounded = Math.max(0, Math.min(stepIndex, tutorialSteps.length - 1));
+  const step = tutorialSteps[bounded];
+  layer.hidden = false;
+  layer.dataset.tutorialStep = String(bounded);
+  const target = root.querySelector<HTMLElement>(step.target);
+  target?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  const rect = target?.getBoundingClientRect();
+
+  if (rect) {
+    spotlight.hidden = false;
+    spotlight.style.left = `${Math.max(4, rect.left - 6)}px`;
+    spotlight.style.top = `${Math.max(4, rect.top - 6)}px`;
+    spotlight.style.width = `${rect.width + 12}px`;
+    spotlight.style.height = `${rect.height + 12}px`;
+    const placeBelow = rect.top < window.innerHeight * 0.58;
+    const cardTop = placeBelow ? rect.bottom + 14 : rect.top - 172;
+    const cardLeft = Math.min(Math.max(12, rect.left), window.innerWidth - 390);
+    card.style.left = `${cardLeft}px`;
+    card.style.top = `${Math.max(12, cardTop)}px`;
+  } else {
+    spotlight.hidden = true;
+    card.style.left = "64px";
+    card.style.top = "64px";
+  }
+
+  card.innerHTML = `
+    <div class="tutorial-card__meta">Step ${bounded + 1} of ${tutorialSteps.length}</div>
+    <h2>${escapeHtml(step.title)}</h2>
+    <p>${escapeHtml(step.body)}</p>
+    <div class="tutorial-card__actions">
+      <button type="button" data-tutorial-action="close">Skip</button>
+      <button type="button" data-tutorial-action="back" ${bounded === 0 ? "disabled" : ""}>Back</button>
+      <button type="button" data-tutorial-action="${bounded === tutorialSteps.length - 1 ? "done" : "next"}">
+        ${bounded === tutorialSteps.length - 1 ? "Finish" : "Next"}
+      </button>
+    </div>
+  `;
+};
+
+const handleTutorialAction = (root: HTMLElement, action: string): void => {
+  const layer = root.querySelector<HTMLElement>("[data-tutorial-layer]");
+  const current = Number(layer?.dataset.tutorialStep ?? 0);
+  if (action === "next") {
+    openTutorial(root, current + 1);
+  } else if (action === "back") {
+    openTutorial(root, current - 1);
+  } else {
+    closeTutorial(root);
+  }
+};
+
+const closeTutorial = (root: HTMLElement): void => {
+  const layer = root.querySelector<HTMLElement>("[data-tutorial-layer]");
+  if (layer) layer.hidden = true;
+  localStorage.setItem(TUTORIAL_KEY, "1");
+};
+
+const writeSurveyLink = (root: HTMLElement, store: SyncrelStore): void => {
+  const state = store.getState();
+  const ids = checkedEntityIds(root, state);
+  const audience = root.querySelector<HTMLInputElement>("[data-survey-audience]")?.value ?? "External council";
+  const link = `${window.location.origin}${window.location.pathname}vote.html?q=${store.createSurvey(ids, audience)}`;
+  openToolPanel(root, "survey");
+  const output = root.querySelector<HTMLTextAreaElement>("[data-survey-output]");
+  if (output) {
+    output.value = link;
+    output.focus();
+    output.select();
+  }
+};
+
+const writeLinearExport = (root: HTMLElement, store: SyncrelStore): void => {
+  openToolPanel(root, "settings");
+  writeUtility(root, store.exportLinear(checkedEntityIds(root, store.getState())));
+};
+
+const copyWorkspaceLink = (root: HTMLElement, store: SyncrelStore): void => {
+  const url = new URL(window.location.href);
+  url.searchParams.set("room", store.getState().workspace.room);
+  const link = url.toString();
+  const write = navigator.clipboard?.writeText(link);
+  if (write) void write.catch(() => undefined);
+  openToolPanel(root, "settings");
+  writeUtility(root, link);
+};
+
+const nextEntityPosition = (state: SyncrelState): { x: number; y: number } => {
+  const index = state.entities.length;
+  const column = index % 3;
+  const row = Math.floor(index / 3) % 4;
+  return {
+    x: 830 + column * 54,
+    y: 80 + row * 118,
+  };
+};
+
+const openCommandPalette = (root: HTMLElement, store: SyncrelStore): void => {
+  const palette = root.querySelector<HTMLElement>("[data-command-palette]");
+  const input = root.querySelector<HTMLInputElement>("[data-command-search]");
+  if (!palette || !input) return;
+  palette.hidden = false;
+  input.value = "";
+  renderCommandItems(root, store, "");
+  window.setTimeout(() => input.focus(), 0);
+};
+
+const closeCommandPalette = (root: HTMLElement): void => {
+  const palette = root.querySelector<HTMLElement>("[data-command-palette]");
+  if (palette) palette.hidden = true;
+};
+
+const renderCommandItems = (root: HTMLElement, store: SyncrelStore, query: string): void => {
+  const list = root.querySelector<HTMLElement>("[data-command-list]");
+  if (!list) return;
+  const normalized = query.trim().toLowerCase();
+  const items = commandItems(store.getState()).filter((item) => (
+    !normalized ||
+    item.label.toLowerCase().includes(normalized) ||
+    item.meta.toLowerCase().includes(normalized)
+  ));
+  list.innerHTML = items.length
+    ? items.slice(0, 12).map((item) => `
+      <button type="button" data-command-action="${escapeHtml(item.action)}">
+        <strong>${escapeHtml(item.label)}</strong>
+        <span>${escapeHtml(item.meta)}</span>
+      </button>
+    `).join("")
+    : `<div class="command-empty">No matches</div>`;
+};
+
+const commandItems = (state: SyncrelState): Array<{ action: string; label: string; meta: string }> => [
+  { action: "create:feature", label: "Create feature", meta: "Canvas entity" },
+  ...frameworkCatalog.map((framework) => ({
+    action: `framework:${framework.id}`,
+    label: `Run ${framework.shortLabel}`,
+    meta: "Framework",
+  })),
+  ...state.entities.map((entity) => ({
+    action: `entity:${entity.id}`,
+    label: entity.name,
+    meta: `${entity.type} · ${entity.status}`,
+  })),
+];
+
+const executeCommand = (root: HTMLElement, store: SyncrelStore, action: string): void => {
+  if (action === "create:feature") {
+    store.addEntity({ position: nextEntityPosition(store.getState()) });
+  } else if (action.startsWith("entity:")) {
+    store.select(action.slice("entity:".length));
+  } else if (action.startsWith("framework:")) {
+    store.applyFramework(action.slice("framework:".length) as FrameworkId);
+  }
+  closeCommandPalette(root);
+};
+
+const isTextEditingActive = (): boolean => {
+  const active = document.activeElement;
+  return active instanceof HTMLElement && active.matches("input, textarea, select, [contenteditable='true']");
 };
 
 const checkedEntityIds = (root: HTMLElement, state: SyncrelState): string[] => {
@@ -297,13 +1334,52 @@ const coerceValue = (value: string): string | number => {
 // Spatial map interactions: drag-to-arrange and drag-to-connect.
 // ---------------------------------------------------------------------------
 
-const startMove = (store: SyncrelStore, card: HTMLElement, id: string, event: PointerEvent): void => {
+const startPan = (root: HTMLElement, surface: HTMLElement, event: PointerEvent): void => {
+  const startX = event.clientX;
+  const startY = event.clientY;
+  const origin = {
+    left: surface.scrollLeft,
+    top: surface.scrollTop,
+  };
+  let moved = false;
+
+  const move = (moveEvent: PointerEvent) => {
+    const dx = moveEvent.clientX - startX;
+    const dy = moveEvent.clientY - startY;
+    if (!moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+    moved = true;
+    surface.dataset.justPanned = "1";
+    surface.classList.add("is-panning");
+    surface.scrollLeft = origin.left - dx;
+    surface.scrollTop = origin.top - dy;
+    rememberMapScroll(root, surface);
+    moveEvent.preventDefault();
+  };
+
+  const finish = () => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", finish);
+    window.removeEventListener("pointercancel", finish);
+    surface.classList.remove("is-panning");
+    rememberMapScroll(root, surface);
+    if (moved) window.setTimeout(() => {
+      if (surface.dataset.justPanned === "1") delete surface.dataset.justPanned;
+    }, 0);
+  };
+
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", finish);
+  window.addEventListener("pointercancel", finish);
+};
+
+const startMove = (root: HTMLElement, store: SyncrelStore, card: HTMLElement, id: string, event: PointerEvent): void => {
   event.preventDefault();
   const startX = event.clientX;
   const startY = event.clientY;
   const entity = store.getState().entities.find((item) => item.id === id);
   if (!entity) return;
   const origin = { ...entity.position };
+  const zoom = getMapZoom(root);
   let moved = false;
 
   try {
@@ -313,8 +1389,8 @@ const startMove = (store: SyncrelStore, card: HTMLElement, id: string, event: Po
   }
 
   const move = (moveEvent: PointerEvent) => {
-    const dx = moveEvent.clientX - startX;
-    const dy = moveEvent.clientY - startY;
+    const dx = (moveEvent.clientX - startX) / zoom;
+    const dy = (moveEvent.clientY - startY) / zoom;
     if (!moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
     moved = true;
     card.classList.add("is-dragging");
@@ -323,9 +1399,9 @@ const startMove = (store: SyncrelStore, card: HTMLElement, id: string, event: Po
   };
 
   const finish = (upEvent: PointerEvent) => {
-    card.removeEventListener("pointermove", move);
-    card.removeEventListener("pointerup", finish);
-    card.removeEventListener("pointercancel", finish);
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", finish);
+    window.removeEventListener("pointercancel", finish);
     card.classList.remove("is-dragging");
     try {
       card.releasePointerCapture(upEvent.pointerId);
@@ -334,17 +1410,17 @@ const startMove = (store: SyncrelStore, card: HTMLElement, id: string, event: Po
     }
     if (moved) {
       store.moveEntity(id, {
-        x: Math.max(8, origin.x + upEvent.clientX - startX),
-        y: Math.max(8, origin.y + upEvent.clientY - startY),
+        x: Math.max(8, origin.x + (upEvent.clientX - startX) / zoom),
+        y: Math.max(8, origin.y + (upEvent.clientY - startY) / zoom),
       });
     } else if (id !== store.getState().workspace.selectedEntityId) {
       store.select(id);
     }
   };
 
-  card.addEventListener("pointermove", move);
-  card.addEventListener("pointerup", finish);
-  card.addEventListener("pointercancel", finish);
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", finish);
+  window.addEventListener("pointercancel", finish);
 };
 
 const startConnect = (
@@ -371,9 +1447,9 @@ const startConnect = (
   let target: HTMLElement | null = null;
 
   const move = (moveEvent: PointerEvent) => {
-    const rect = surface.getBoundingClientRect();
-    line.setAttribute("x2", String(moveEvent.clientX - rect.left + surface.scrollLeft));
-    line.setAttribute("y2", String(moveEvent.clientY - rect.top + surface.scrollTop));
+    const point = mapPoint(surface, moveEvent);
+    line.setAttribute("x2", String(point.x));
+    line.setAttribute("y2", String(point.y));
 
     const under = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY);
     const overCard = under instanceof HTMLElement ? under.closest<HTMLElement>("[data-card-id]") : null;

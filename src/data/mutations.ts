@@ -1,9 +1,32 @@
-import { cloneState, numberField, type SyncrelFeedback, type SyncrelRelation, type SyncrelState } from "../domain/types";
+import {
+  cloneState,
+  numberField,
+  type EntityStatus,
+  type EntityType,
+  type FieldType,
+  type RelationPatch,
+  type SchemaField,
+  type SyncrelFeedback,
+  type SyncrelRelation,
+  type SyncrelState,
+} from "../domain/types";
 
 export interface EntityPatch {
   name?: string;
+  type?: EntityType;
+  status?: EntityStatus;
   doc?: string;
   fields?: Record<string, unknown>;
+}
+
+export interface EntityInput {
+  id?: string;
+  type?: EntityType;
+  name?: string;
+  status?: EntityStatus;
+  fields?: Record<string, unknown>;
+  doc?: string;
+  position?: { x: number; y: number };
 }
 
 export interface RelationInput {
@@ -21,9 +44,78 @@ export interface FeedbackInput {
   weight: number;
 }
 
+export interface SchemaFieldInput {
+  label: string;
+  type: FieldType;
+  key?: string;
+  options?: string[];
+  defaultValue?: unknown;
+  required?: boolean;
+  readonly?: boolean;
+  description?: string;
+}
+
 export const selectEntity = (state: SyncrelState, entityId: string | null, now = Date.now()): SyncrelState => {
   const next = cloneState(state);
   next.workspace.selectedEntityId = entityId;
+  next.workspace.selectedRelationId = null;
+  next.workspace.updatedAt = now;
+  return next;
+};
+
+export const selectRelation = (state: SyncrelState, relationId: string | null, now = Date.now()): SyncrelState => {
+  const next = cloneState(state);
+  const exists = relationId ? next.relations.some((relation) => relation.id === relationId) : false;
+  next.workspace.selectedRelationId = exists ? relationId : null;
+  if (exists) next.workspace.selectedEntityId = null;
+  next.workspace.updatedAt = now;
+  return next;
+};
+
+export const addEntity = (state: SyncrelState, input: EntityInput = {}, now = Date.now()): SyncrelState => {
+  const next = cloneState(state);
+  const name = input.name?.trim() || "New feature";
+  const type = input.type ?? "feature";
+  const id = uniqueEntityId(next, input.id ?? `${type}-${slugify(name)}-${now}`);
+  const entity = {
+    id,
+    type,
+    name,
+    status: input.status ?? "planned",
+    fields: { ...(input.fields ?? {}) },
+    doc: input.doc ?? `# ${name}\n\n## Problem\n\n## Scope\n`,
+    position: {
+      x: Math.max(8, input.position?.x ?? 220),
+      y: Math.max(8, input.position?.y ?? 160),
+    },
+    createdAt: now,
+    updatedAt: now,
+  };
+  next.entities = [...next.entities, entity];
+  next.workspace.selectedEntityId = id;
+  next.workspace.selectedRelationId = null;
+  next.workspace.updatedAt = now;
+  return next;
+};
+
+export const removeEntity = (state: SyncrelState, entityId: string, now = Date.now()): SyncrelState => {
+  const next = cloneState(state);
+  const removedRelationIds = new Set(
+    next.relations
+      .filter((relation) => relation.fromId === entityId || relation.toId === entityId)
+      .map((relation) => relation.id),
+  );
+  next.entities = next.entities.filter((entity) => entity.id !== entityId);
+  next.relations = next.relations.filter((relation) => !removedRelationIds.has(relation.id));
+  next.feedback = next.feedback.filter((item) => item.entityId !== entityId);
+  next.votes = next.votes.filter((vote) => vote.entityId !== entityId);
+  if (next.workspace.selectedEntityId === entityId) {
+    next.workspace.selectedEntityId = next.entities[0]?.id ?? null;
+  }
+  next.workspace.selectedRelationId = next.workspace.selectedRelationId &&
+    !removedRelationIds.has(next.workspace.selectedRelationId)
+    ? next.workspace.selectedRelationId
+    : null;
   next.workspace.updatedAt = now;
   return next;
 };
@@ -40,6 +132,8 @@ export const patchEntity = (
     return {
       ...entity,
       name: patch.name ?? entity.name,
+      type: patch.type ?? entity.type,
+      status: patch.status ?? entity.status,
       doc: patch.doc ?? entity.doc,
       fields: {
         ...entity.fields,
@@ -48,6 +142,42 @@ export const patchEntity = (
       updatedAt: now,
     };
   });
+  next.workspace.updatedAt = now;
+  return next;
+};
+
+export const addSchemaField = (
+  state: SyncrelState,
+  input: SchemaFieldInput,
+  now = Date.now(),
+): SyncrelState => {
+  const next = cloneState(state);
+  const label = input.label.trim();
+  if (!label) return next;
+
+  const key = uniqueFieldKey(next, input.key?.trim() || slugify(label));
+  const options = input.options?.map((option) => option.trim()).filter(Boolean);
+  const defaultValue = normalizeDefaultValue(input.type, input.defaultValue, options);
+  const field: SchemaField = {
+    key,
+    label,
+    type: input.type,
+    ...(options && options.length > 0 ? { options } : {}),
+    ...(defaultValue !== undefined ? { defaultValue } : {}),
+    ...(input.required ? { required: true } : {}),
+    ...(input.readonly || input.type === "computed" ? { readonly: true } : {}),
+    ...(input.description?.trim() ? { description: input.description.trim() } : {}),
+  };
+
+  next.schema.fields = [...next.schema.fields.filter((item) => item.key !== key), field];
+  next.entities = next.entities.map((entity) => ({
+    ...entity,
+    fields: {
+      ...entity.fields,
+      ...(defaultValue !== undefined && entity.fields[key] === undefined ? { [key]: defaultValue } : {}),
+    },
+    updatedAt: defaultValue !== undefined && entity.fields[key] === undefined ? now : entity.updatedAt,
+  }));
   next.workspace.updatedAt = now;
   return next;
 };
@@ -87,6 +217,33 @@ export const linkEntities = (state: SyncrelState, input: RelationInput, now = Da
   return next;
 };
 
+export const patchRelation = (
+  state: SyncrelState,
+  relationId: string,
+  patch: RelationPatch,
+  now = Date.now(),
+): SyncrelState => {
+  const next = cloneState(state);
+  next.relations = next.relations.map((relation) => {
+    if (relation.id !== relationId) return relation;
+    return {
+      ...relation,
+      type: patch.type ?? relation.type,
+      label: patch.label ?? relation.label,
+    };
+  });
+  next.workspace.updatedAt = now;
+  return next;
+};
+
+export const removeRelation = (state: SyncrelState, relationId: string, now = Date.now()): SyncrelState => {
+  const next = cloneState(state);
+  next.relations = next.relations.filter((relation) => relation.id !== relationId);
+  if (next.workspace.selectedRelationId === relationId) next.workspace.selectedRelationId = null;
+  next.workspace.updatedAt = now;
+  return next;
+};
+
 export const addFeedback = (state: SyncrelState, input: FeedbackInput, now = Date.now()): SyncrelState => {
   const next = cloneState(state);
   const feedback: SyncrelFeedback = {
@@ -113,4 +270,63 @@ export const addFeedback = (state: SyncrelState, input: FeedbackInput, now = Dat
   });
   next.workspace.updatedAt = now;
   return next;
+};
+
+const slugify = (value: string): string => {
+  const slug = value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug || "entity";
+};
+
+const uniqueEntityId = (state: SyncrelState, seed: string): string => {
+  const used = new Set(state.entities.map((entity) => entity.id));
+  if (!used.has(seed)) return seed;
+  let index = 2;
+  while (used.has(`${seed}-${index}`)) index += 1;
+  return `${seed}-${index}`;
+};
+
+const uniqueFieldKey = (state: SyncrelState, seed: string): string => {
+  const normalized = slugify(seed).replaceAll("-", "_");
+  const base = normalized || "field";
+  const used = new Set([
+    "name",
+    "status",
+    "type",
+    ...state.schema.fields.map((field) => field.key),
+  ]);
+  if (!used.has(base)) return base;
+  let index = 2;
+  while (used.has(`${base}_${index}`)) index += 1;
+  return `${base}_${index}`;
+};
+
+const normalizeDefaultValue = (
+  type: FieldType,
+  value: unknown,
+  options?: string[],
+): unknown => {
+  if (value === undefined || value === null || value === "") {
+    if (type === "boolean") return false;
+    return undefined;
+  }
+  if (type === "number" || type === "currency" || type === "percent") {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+  if (type === "boolean") {
+    return value === true || value === "true" || value === "on";
+  }
+  if (type === "select") {
+    const selected = String(value);
+    return options?.includes(selected) ? selected : options?.[0] ?? selected;
+  }
+  if (type === "multi-select") {
+    if (Array.isArray(value)) return value.map(String).filter(Boolean);
+    return String(value).split(",").map((item) => item.trim()).filter(Boolean);
+  }
+  return String(value);
 };

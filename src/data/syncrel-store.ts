@@ -4,8 +4,26 @@ import { WebrtcProvider } from "y-webrtc";
 import { FrameworkManager } from "../domain/framework-manager";
 import { exportLinearIssues } from "../domain/linear-exporter";
 import { createSurveyToken, mergeSurveyResponse, type SurveyResponseInput } from "../domain/survey";
-import type { FrameworkId, SyncrelState } from "../domain/types";
-import { addFeedback, linkEntities, moveEntity, patchEntity, selectEntity, type EntityPatch, type FeedbackInput, type RelationInput } from "./mutations";
+import { exportGridCsv, importGridCsv } from "../domain/csv";
+import type { FrameworkId, RelationPatch, SyncrelState } from "../domain/types";
+import {
+  addEntity,
+  addFeedback,
+  linkEntities,
+  moveEntity,
+  patchEntity,
+  patchRelation,
+  removeEntity,
+  removeRelation,
+  selectEntity,
+  selectRelation,
+  addSchemaField,
+  type EntityInput,
+  type EntityPatch,
+  type FeedbackInput,
+  type RelationInput,
+  type SchemaFieldInput,
+} from "./mutations";
 import { createSeedState } from "./seed";
 import { loadLatestSnapshot, saveSnapshot } from "./persistence";
 import { WebsocketSyncProvider } from "./websocket-sync";
@@ -20,6 +38,7 @@ export class SyncrelStore {
   private readonly persistence: IndexeddbPersistence;
   private readonly webrtc: WebrtcProvider | null;
   private readonly websocket: WebsocketSyncProvider | null;
+  private readonly undoManager: Y.UndoManager;
   private readonly listeners = new Set<Listener>();
   private readonly frameworkManager = new FrameworkManager();
   private snapshotTimer: number | null = null;
@@ -35,6 +54,7 @@ export class SyncrelStore {
     this.persistence = persistence;
     this.webrtc = webrtc;
     this.websocket = websocket;
+    this.undoManager = new Y.UndoManager(this.root, { captureTimeout: 0 });
     this.root.observe(() => this.emit());
   }
 
@@ -61,6 +81,7 @@ export class SyncrelStore {
       const seed = createSeedState();
       store.setState(snapshot ?? { ...seed, workspace: { ...seed.workspace, room } });
     }
+    store.undoManager.clear();
 
     return store;
   }
@@ -94,16 +115,48 @@ export class SyncrelStore {
     this.setState(moveEntity(this.getState(), entityId, position));
   }
 
+  addEntity(input: EntityInput = {}): void {
+    this.setState(addEntity(this.getState(), input));
+  }
+
+  removeEntity(entityId: string): void {
+    this.setState(removeEntity(this.getState(), entityId));
+  }
+
   linkEntities(input: RelationInput): void {
     this.setState(linkEntities(this.getState(), input));
+  }
+
+  selectRelation(relationId: string | null): void {
+    this.setState(selectRelation(this.getState(), relationId));
+  }
+
+  patchRelation(relationId: string, patch: RelationPatch): void {
+    this.setState(patchRelation(this.getState(), relationId, patch));
+  }
+
+  removeRelation(relationId: string): void {
+    this.setState(removeRelation(this.getState(), relationId));
   }
 
   addFeedback(input: FeedbackInput): void {
     this.setState(addFeedback(this.getState(), input));
   }
 
+  addSchemaField(input: SchemaFieldInput): void {
+    this.setState(addSchemaField(this.getState(), input));
+  }
+
   applyFramework(templateId: FrameworkId): void {
     this.setState(this.frameworkManager.applyTemplate(this.getState(), templateId));
+  }
+
+  enableFramework(templateId: FrameworkId): void {
+    this.setState(this.frameworkManager.enableTemplate(this.getState(), templateId));
+  }
+
+  removeFramework(templateId: FrameworkId): void {
+    this.setState(this.frameworkManager.removeTemplate(this.getState(), templateId));
   }
 
   createSurvey(entityIds: string[], audience: string): string {
@@ -118,8 +171,27 @@ export class SyncrelStore {
     return JSON.stringify(exportLinearIssues(this.getState(), entityIds), null, 2);
   }
 
+  exportCsv(entityIds: string[]): string {
+    return exportGridCsv(this.getState(), entityIds);
+  }
+
+  importCsv(csv: string): void {
+    this.setState(importGridCsv(this.getState(), csv));
+  }
+
+  undo(): void {
+    this.undoManager.undo();
+    this.queueSnapshot();
+  }
+
+  redo(): void {
+    this.undoManager.redo();
+    this.queueSnapshot();
+  }
+
   destroy(): void {
     if (this.snapshotTimer) window.clearTimeout(this.snapshotTimer);
+    this.undoManager.destroy();
     this.persistence.destroy();
     this.webrtc?.destroy();
     this.websocket?.destroy();

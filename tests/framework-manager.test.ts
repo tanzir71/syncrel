@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FrameworkManager } from "../src/domain/framework-manager";
+import { enabledFrameworks, frameworkCatalog, FrameworkManager } from "../src/domain/framework-manager";
 import type { SyncrelEntity, SyncrelState } from "../src/domain/types";
 
 const feature = (overrides: Partial<SyncrelEntity> = {}): SyncrelEntity => ({
@@ -36,6 +36,21 @@ const state = (entities: SyncrelEntity[] = [feature()]): SyncrelState => ({
 });
 
 describe("FrameworkManager", () => {
+  it("exposes an expanded predefined catalog and keeps a user-curated framework set", () => {
+    const manager = new FrameworkManager();
+    const next = manager.enableTemplate(state(), "kano");
+
+    expect(frameworkCatalog.map((framework) => framework.id)).toEqual(
+      expect.arrayContaining(["rice", "story-map", "revenue", "kano", "jobs-to-be-done", "opportunity-solution-tree"]),
+    );
+    expect(frameworkCatalog.length).toBeGreaterThan(5);
+    expect(enabledFrameworks(next).map((framework) => framework.id)).toContain("kano");
+    expect(next.workspace.activeFramework).toBe("kano");
+    expect(next.schema.fields.map((field) => field.key)).toEqual(
+      expect.arrayContaining(["kanoCategory", "satisfaction", "dissatisfaction"]),
+    );
+  });
+
   it("injects RICE fields and computes scores from reach, impact, confidence, and effort", () => {
     const manager = new FrameworkManager();
     const next = manager.applyTemplate(state([
@@ -71,6 +86,22 @@ describe("FrameworkManager", () => {
     );
     expect(next.entities[0].position.y).toBeLessThan(next.entities[1].position.y);
     expect(next.entities[0].doc).toContain("User Story");
+  });
+
+  it("spreads story-map cards across default journey lanes when no lane fields exist yet", () => {
+    const manager = new FrameworkManager();
+    const next = manager.applyTemplate(state([
+      feature({ id: "f1" }),
+      feature({ id: "f2" }),
+      feature({ id: "f3" }),
+      feature({ id: "f4" }),
+    ]), "story-map");
+
+    const positions = new Set(next.entities.map((entity) => `${entity.position.x}:${entity.position.y}`));
+
+    expect(positions.size).toBe(next.entities.length);
+    expect(next.entities.map((entity) => entity.fields.backboneStep)).toEqual(["Discover", "Evaluate", "Adopt", "Discover"]);
+    expect(next.entities.map((entity) => entity.fields.releaseSlice)).toEqual(["MVP", "MVP", "MVP", "Release 1.1"]);
   });
 
   it("injects revenue fields and calculates weighted pipeline value from linked feedback", () => {

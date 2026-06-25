@@ -2,7 +2,15 @@ export type EntityType = "goal" | "actor" | "impact" | "feature" | "feedback" | 
 
 export type EntityStatus = "active" | "planned" | "done" | "archived";
 
-export type FrameworkId = "rice" | "story-map" | "revenue";
+export type FrameworkId =
+  | "rice"
+  | "story-map"
+  | "revenue"
+  | "opportunity-solution-tree"
+  | "kano"
+  | "jobs-to-be-done"
+  | "impact-mapping"
+  | "experiment";
 
 export type FieldType =
   | "text"
@@ -19,6 +27,8 @@ export interface SchemaField {
   label: string;
   type: FieldType;
   readonly?: boolean;
+  required?: boolean;
+  defaultValue?: unknown;
   options?: string[];
   description?: string;
 }
@@ -53,6 +63,11 @@ export interface SyncrelRelation {
   createdAt: number;
 }
 
+export interface RelationPatch {
+  type?: string;
+  label?: string;
+}
+
 export interface SyncrelFeedback {
   id: string;
   entityId: string;
@@ -80,7 +95,9 @@ export interface SyncrelState {
     name: string;
     room: string;
     activeFramework: FrameworkId | null;
+    enabledFrameworks?: FrameworkId[];
     selectedEntityId: string | null;
+    selectedRelationId?: string | null;
     updatedAt: number;
   };
   entities: SyncrelEntity[];

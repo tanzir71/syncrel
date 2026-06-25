@@ -1,4 +1,4 @@
-import type { SyncrelEntity, SyncrelState } from "../domain/types";
+import type { SchemaField, SyncrelEntity, SyncrelRelation, SyncrelState } from "../domain/types";
 import { currencyFormat, escapeHtml, numberFormat } from "./render-utils";
 
 const colorByType: Record<string, string> = {
@@ -14,9 +14,14 @@ const colorByType: Record<string, string> = {
 export const CARD_WIDTH = 184;
 export const CARD_ANCHOR_X = CARD_WIDTH / 2; // 92
 export const CARD_ANCHOR_Y = 42;
+export const MAP_WORLD_WIDTH = 1100;
+export const MAP_WORLD_HEIGHT = 780;
+export const MAP_PAN_MARGIN = 900;
 
 export const renderSpatialMap = (state: SyncrelState): string => {
   const selectedId = state.workspace.selectedEntityId;
+  const selectedEntity = selectedId ? state.entities.find((entity) => entity.id === selectedId) ?? null : null;
+  const selectedRelation = state.relations.find((relation) => relation.id === state.workspace.selectedRelationId);
   const relations = state.relations.map((relation) => {
     const from = state.entities.find((entity) => entity.id === relation.fromId);
     const to = state.entities.find((entity) => entity.id === relation.toId);
@@ -37,10 +42,12 @@ export const renderSpatialMap = (state: SyncrelState): string => {
     const y1 = fy + (dy / len) * startGap;
     const x2 = tx - (dx / len) * endGap;
     const y2 = ty - (dy / len) * endGap;
+    const selected = relation.id === state.workspace.selectedRelationId;
 
     return `
-      <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="map-link" marker-end="url(#map-arrowhead)" />
-      <text x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 - 4}" text-anchor="middle" class="map-link-label">${escapeHtml(relation.label)}</text>
+      <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="map-link ${selected ? "is-selected" : ""}" marker-end="url(#map-arrowhead)" />
+      <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="map-link-hit" data-relation-id="${escapeHtml(relation.id)}" />
+      <text x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 - 4}" text-anchor="middle" class="map-link-label ${selected ? "is-selected" : ""}">${escapeHtml(relation.label)}</text>
     `;
   }).join("");
 
@@ -56,15 +63,15 @@ export const renderSpatialMap = (state: SyncrelState): string => {
             ${state.entities.map((entity) => `<option value="${escapeHtml(entity.id)}">${escapeHtml(entity.name)}</option>`).join("")}
           </select>
           <select name="type" data-link-type aria-label="Relation type">
-            <option value="drives">drives</option>
-            <option value="blocked-by">blocked by</option>
-            <option value="feedback-origin">feedback origin</option>
+            ${relationTypeOptions(state)}
           </select>
           <button type="submit">Link</button>
         </form>
       </div>
-      <div class="map-surface" data-map-surface>
-        <svg class="map-links" viewBox="0 0 1100 780" preserveAspectRatio="none" aria-hidden="true">
+      <div class="map-surface" data-map-surface data-pan-surface="all-tools" data-pan-origin="centered" data-pan-margin="${MAP_PAN_MARGIN}" data-zoom="1">
+        <div class="map-world-frame" data-map-world-frame>
+          <div class="map-world" data-map-world>
+        <svg class="map-links" viewBox="0 0 ${MAP_WORLD_WIDTH} ${MAP_WORLD_HEIGHT}" preserveAspectRatio="none" aria-hidden="true">
           <defs>
             <marker id="map-arrowhead" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto" markerUnits="userSpaceOnUse">
               <path d="M0,0 L7,3.2 L0,6.4 Z" class="map-arrow" />
@@ -73,10 +80,17 @@ export const renderSpatialMap = (state: SyncrelState): string => {
           ${relations}
         </svg>
         ${state.entities.map((entity) => renderCard(entity, entity.id === selectedId)).join("")}
-        <div class="map-hint"><b>Drag</b> a card to arrange · drag the <b>+</b> handle onto another card to link</div>
+        ${state.entities.length === 0 ? renderMapEmptyState() : ""}
+        <div class="map-hint"><b>Scroll</b> to zoom · <b>Double-click</b> to create · <b>drag cards</b> to arrange · drag empty canvas to pan · drag <b>+</b> to link</div>
+          </div>
+        </div>
+      </div>
+      <div class="map-overlay" data-map-overlay aria-hidden="true">
         <div class="axis axis--x">value / strategic pull</div>
         <div class="axis axis--y">effort / dependency pressure</div>
       </div>
+      ${selectedEntity ? renderEntityInspector(state, selectedEntity) : ""}
+      ${selectedRelation ? renderRelationInspector(state, selectedRelation) : ""}
     </section>
   `;
 };
@@ -97,13 +111,135 @@ const renderCard = (entity: SyncrelEntity, selected: boolean): string => {
       data-card-id="${escapeHtml(entity.id)}"
     >
       <div class="map-card__type">${escapeHtml(entity.type)}</div>
-      <h3>${escapeHtml(entity.name)}</h3>
+      ${selected
+        ? `<input class="map-card__title-input" data-inline-title="${escapeHtml(entity.id)}" aria-label="Rename ${escapeHtml(entity.name)}" value="${escapeHtml(entity.name)}" />`
+        : `<h3>${escapeHtml(entity.name)}</h3>`}
       <div class="map-card__meta">
         ${score === null ? "" : `<span>RICE ${numberFormat.format(score)}</span>`}
         ${revenue === null ? "" : `<span>${currencyFormat.format(revenue)}</span>`}
       </div>
       <div class="map-card__bar"><span style="width:${Math.max(8, scale * 100)}%"></span></div>
+      ${selected ? `<button type="button" class="map-card__delete" data-delete-entity="${escapeHtml(entity.id)}" title="Delete entity" aria-label="Delete ${escapeHtml(entity.name)}">×</button>` : ""}
+      ${selected ? `
+        <button type="button" class="map-card__quick map-card__quick--right" data-quick-source="${escapeHtml(entity.id)}" data-quick-create="right" title="Create linked node to the right" aria-label="Create linked node to the right">+</button>
+        <button type="button" class="map-card__quick map-card__quick--bottom" data-quick-source="${escapeHtml(entity.id)}" data-quick-create="bottom" title="Create linked node below" aria-label="Create linked node below">+</button>
+      ` : ""}
       <span class="map-card__handle" data-connect-handle title="Drag onto another card to link" aria-hidden="true">+</span>
     </article>
   `;
+};
+
+const renderMapEmptyState = (): string => `
+  <div class="map-empty">
+    <strong>No entities yet</strong>
+    <span>Double-click the canvas or press + to create a feature that appears in the map, grid, and spec.</span>
+    <button type="button" data-add-entity title="Create feature" aria-label="Create feature">+</button>
+  </div>
+`;
+
+const renderEntityInspector = (state: SyncrelState, entity: SyncrelEntity): string => `
+  <form class="entity-inspector" data-entity-inspector="${escapeHtml(entity.id)}">
+    <div class="entity-inspector__head">
+      <div>
+        <span>Selected card</span>
+        <strong>${escapeHtml(entity.name)}</strong>
+      </div>
+      <button type="button" class="entity-inspector__close" data-close-inspector title="Close selected card" aria-label="Close selected card">&times;</button>
+    </div>
+    <label>
+      <span>Name</span>
+      <input data-inspector-name="${escapeHtml(entity.id)}" value="${escapeHtml(entity.name)}" />
+    </label>
+    <label>
+      <span>Type</span>
+      <select data-inspector-type="${escapeHtml(entity.id)}">
+        ${["goal", "actor", "impact", "feature", "deliverable", "feedback"].map((type) => (
+          `<option value="${escapeHtml(type)}" ${type === entity.type ? "selected" : ""}>${escapeHtml(type)}</option>`
+        )).join("")}
+      </select>
+    </label>
+    <label>
+      <span>Status</span>
+      <select data-inspector-status="${escapeHtml(entity.id)}">
+        ${["active", "planned", "done", "archived"].map((status) => (
+          `<option value="${escapeHtml(status)}" ${status === entity.status ? "selected" : ""}>${escapeHtml(status)}</option>`
+        )).join("")}
+      </select>
+    </label>
+    <div class="entity-inspector__fields">
+      ${state.schema.fields.length === 0
+        ? `<p>No framework fields yet. Open Fields or Frameworks to add structure.</p>`
+        : state.schema.fields.slice(0, 8).map((field) => renderInspectorField(entity, field)).join("")}
+    </div>
+    <div class="entity-inspector__actions">
+      <button type="button" data-quick-source="${escapeHtml(entity.id)}" data-quick-create="right">Duplicate linked</button>
+      <button type="button" data-tool-toggle="spec">Open spec</button>
+    </div>
+  </form>
+`;
+
+const renderInspectorField = (entity: SyncrelEntity, field: SchemaField): string => {
+  const value = entity.fields[field.key] ?? field.defaultValue ?? "";
+  const missing = field.required && (value === "" || value === undefined || value === null);
+  if (field.readonly || field.type === "computed") {
+    return `
+      <label class="${missing ? "is-missing" : ""}">
+        <span>${escapeHtml(field.label)}</span>
+        <output>${escapeHtml(value)}</output>
+      </label>
+    `;
+  }
+  if (field.type === "boolean") {
+    return `
+      <label class="entity-inspector__check ${missing ? "is-missing" : ""}">
+        <input type="checkbox" data-inspector-field-key="${escapeHtml(field.key)}" data-inspector-field-entity="${escapeHtml(entity.id)}" ${value === true ? "checked" : ""} />
+        <span>${escapeHtml(field.label)}</span>
+      </label>
+    `;
+  }
+  if (field.options?.length) {
+    return `
+      <label class="${missing ? "is-missing" : ""}">
+        <span>${escapeHtml(field.label)}</span>
+        <select data-inspector-field-key="${escapeHtml(field.key)}" data-inspector-field-entity="${escapeHtml(entity.id)}">
+          ${field.options.map((option) => `<option value="${escapeHtml(option)}" ${option === value ? "selected" : ""}>${escapeHtml(option)}</option>`).join("")}
+        </select>
+      </label>
+    `;
+  }
+  return `
+    <label class="${missing ? "is-missing" : ""}">
+      <span>${escapeHtml(field.label)}</span>
+      <input data-inspector-field-key="${escapeHtml(field.key)}" data-inspector-field-entity="${escapeHtml(entity.id)}" value="${escapeHtml(value)}" />
+    </label>
+  `;
+};
+
+const renderRelationInspector = (state: SyncrelState, relation: SyncrelRelation): string => {
+  const from = state.entities.find((entity) => entity.id === relation.fromId);
+  const to = state.entities.find((entity) => entity.id === relation.toId);
+  return `
+    <form class="relation-inspector" data-relation-form data-relation-id="${escapeHtml(relation.id)}">
+      <span>${escapeHtml(from?.name ?? relation.fromId)} → ${escapeHtml(to?.name ?? relation.toId)}</span>
+      <select data-relation-type="${escapeHtml(relation.id)}" aria-label="Relation type">
+        ${relationTypeOptions(state, relation.type)}
+      </select>
+      <input data-relation-label="${escapeHtml(relation.id)}" aria-label="Relation label" value="${escapeHtml(relation.label)}" />
+      <button type="button" data-delete-relation="${escapeHtml(relation.id)}" title="Delete relation" aria-label="Delete relation">×</button>
+    </form>
+  `;
+};
+
+const relationTypeOptions = (state: SyncrelState, selected = "drives"): string => {
+  const types = state.schema.relationTypes.length > 0
+    ? state.schema.relationTypes.map((relationType) => ({ key: relationType.key, label: relationType.label }))
+    : [
+      { key: "drives", label: "drives" },
+      { key: "blocked-by", label: "blocked by" },
+      { key: "feedback-origin", label: "feedback origin" },
+    ];
+  if (!types.some((type) => type.key === selected)) types.push({ key: selected, label: selected });
+  return types.map((type) => (
+    `<option value="${escapeHtml(type.key)}" ${type.key === selected ? "selected" : ""}>${escapeHtml(type.label)}</option>`
+  )).join("");
 };

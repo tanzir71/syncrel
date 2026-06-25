@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   addFeedback,
+  addEntity,
+  addSchemaField,
   linkEntities,
   moveEntity,
   patchEntity,
+  patchRelation,
+  removeEntity,
+  removeRelation,
+  selectRelation,
   selectEntity,
 } from "../src/data/mutations";
 import type { SyncrelState } from "../src/domain/types";
@@ -118,5 +124,129 @@ describe("state mutations", () => {
       weight: 4,
     });
     expect(next.entities.find((entity) => entity.id === "feature-1")?.fields.impactScore).toBe(4);
+  });
+
+  it("adds a planned feature at a canvas position and selects it", () => {
+    const next = addEntity(baseState(), {
+      id: "feature-new-billing",
+      name: "New billing surface",
+      position: { x: 260, y: 180 },
+    }, 60);
+
+    const created = next.entities.find((entity) => entity.id === "feature-new-billing");
+    expect(created).toMatchObject({
+      type: "feature",
+      name: "New billing surface",
+      status: "planned",
+      position: { x: 260, y: 180 },
+    });
+    expect(created?.doc).toContain("# New billing surface");
+    expect(next.workspace.selectedEntityId).toBe("feature-new-billing");
+    expect(next.workspace.selectedRelationId).toBeNull();
+  });
+
+  it("removes an entity and clears connected graph records", () => {
+    const linked = linkEntities(baseState(), {
+      fromId: "goal-1",
+      toId: "feature-1",
+      type: "drives",
+      label: "drives",
+    }, 40);
+    linked.workspace.selectedEntityId = "feature-1";
+    linked.feedback = [
+      {
+        id: "fb-1",
+        entityId: "feature-1",
+        client: "Aramco",
+        source: "QBR",
+        text: "Critical",
+        status: "linked",
+        weight: 5,
+        createdAt: 1,
+      },
+    ];
+    linked.votes = [
+      {
+        id: "vote-1",
+        entityId: "feature-1",
+        respondent: "PMO",
+        score: 5,
+        note: "Critical",
+        receivedAt: 1,
+      },
+    ];
+
+    const next = removeEntity(linked, "feature-1", 70);
+
+    expect(next.entities.map((entity) => entity.id)).toEqual(["goal-1"]);
+    expect(next.relations).toEqual([]);
+    expect(next.feedback).toEqual([]);
+    expect(next.votes).toEqual([]);
+    expect(next.workspace.selectedEntityId).toBe("goal-1");
+    expect(next.workspace.selectedRelationId).toBeNull();
+  });
+
+  it("selects, patches, and removes a relation for the inspector", () => {
+    const linked = linkEntities(baseState(), {
+      fromId: "goal-1",
+      toId: "feature-1",
+      type: "drives",
+      label: "drives",
+    }, 40);
+    const relationId = "rel-goal-1-feature-1-drives";
+
+    const selected = selectRelation(linked, relationId, 80);
+    expect(selected.workspace.selectedRelationId).toBe(relationId);
+    expect(selected.workspace.selectedEntityId).toBeNull();
+
+    const patched = patchRelation(selected, relationId, {
+      type: "blocked-by",
+      label: "needs handoff",
+    }, 90);
+    expect(patched.relations[0]).toMatchObject({
+      id: relationId,
+      type: "blocked-by",
+      label: "needs handoff",
+    });
+
+    const removed = removeRelation(patched, relationId, 100);
+    expect(removed.relations).toEqual([]);
+    expect(removed.workspace.selectedRelationId).toBeNull();
+  });
+
+  it("adds a schema field and initializes existing entities with its default value", () => {
+    const next = addSchemaField(baseState(), {
+      label: "Confidence",
+      type: "number",
+      defaultValue: 3,
+      required: true,
+    }, 110);
+
+    expect(next.schema.fields).toContainEqual({
+      key: "confidence",
+      label: "Confidence",
+      type: "number",
+      defaultValue: 3,
+      required: true,
+    });
+    expect(next.entities.map((entity) => entity.fields.confidence)).toEqual([3, 3]);
+    expect(next.workspace.updatedAt).toBe(110);
+  });
+
+  it("adds select schema field options from a comma-separated list", () => {
+    const next = addSchemaField(baseState(), {
+      label: "Market",
+      type: "select",
+      options: ["Saudi", "UAE", "Qatar"],
+      defaultValue: "Saudi",
+    }, 120);
+
+    expect(next.schema.fields[0]).toMatchObject({
+      key: "market",
+      type: "select",
+      options: ["Saudi", "UAE", "Qatar"],
+      defaultValue: "Saudi",
+    });
+    expect(next.entities.every((entity) => entity.fields.market === "Saudi")).toBe(true);
   });
 });

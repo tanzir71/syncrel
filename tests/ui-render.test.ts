@@ -1,0 +1,172 @@
+import { describe, expect, it } from "vitest";
+import { renderBottomToolbar, renderCommandBar, renderShell } from "../src/ui/app";
+import { renderFrameworkLibrary } from "../src/ui/framework-library";
+import { renderSettingsPanel, renderSurveyPanel } from "../src/ui/dialogs";
+import { renderSpatialMap } from "../src/ui/spatial-map";
+import { renderStructuralGrid } from "../src/ui/structural-grid";
+import { renderSpecEditor } from "../src/ui/spec-editor";
+import type { SyncrelState } from "../src/domain/types";
+
+const state = (): SyncrelState => ({
+  version: 1,
+  workspace: {
+    id: "workspace-1",
+    name: "Acme",
+    room: "room-1",
+    activeFramework: "rice",
+    enabledFrameworks: ["rice", "story-map"],
+    selectedEntityId: "feature-1",
+    selectedRelationId: null,
+    updatedAt: 1,
+  },
+  entities: [
+    {
+      id: "feature-1",
+      type: "feature",
+      name: "Usage billing",
+      status: "planned",
+      fields: { reach: 1200 },
+      doc: "# Usage billing",
+      position: { x: 120, y: 160 },
+      createdAt: 1,
+      updatedAt: 1,
+    },
+  ],
+  relations: [],
+  feedback: [],
+  votes: [],
+  schema: {
+    fields: [],
+    relationTypes: [],
+  },
+});
+
+describe("UI render contracts", () => {
+  it("renders the canvas as the persistent workspace and moves tools into bottom panels", () => {
+    const html = renderShell();
+
+    expect(html).toContain('data-region="map"');
+    expect(html).toContain('data-region="bottomToolbar"');
+    expect(html).toContain('data-tool-panel="frameworks"');
+    expect(html).toContain('data-tool-panel="grid"');
+    expect(html).toContain('data-tool-panel="spec"');
+    expect(html).toContain('data-tool-panel="survey"');
+    expect(html).toContain('data-tool-panel="feedback"');
+    expect(html).toContain('data-tool-panel="settings"');
+    expect(html).toContain('data-tutorial-layer');
+  });
+
+  it("renders primary onboarding actions in the command bar and bottom toolbar", () => {
+    const top = renderCommandBar(state());
+    const bottom = renderBottomToolbar(state(), "node");
+
+    expect(top).toContain("New workspace");
+    expect(top).toContain('data-new-workspace');
+    expect(top).toContain("RICE scoring");
+    expect(top).toContain('data-framework-bar');
+    expect(top).toContain('data-framework="rice"');
+    expect(top).toContain('data-framework="story-map"');
+    expect(top).toContain('data-tool-toggle="frameworks"');
+    expect(bottom).toContain('data-tool-mode="select"');
+    expect(bottom).toContain('data-tool-mode="hand"');
+    expect(bottom).toContain('data-tool-mode="node"');
+    expect(bottom).toContain('data-tool-mode="connector"');
+    expect(bottom).toContain('data-tool-mode="note"');
+    expect(bottom).toContain('data-tool-icon="select"');
+    expect(bottom).toContain('data-tool-icon="node"');
+    expect(bottom).toContain('class="sr-only"');
+    expect(bottom).toContain('aria-pressed="true"');
+    expect(bottom).toContain('data-add-entity');
+    expect(bottom).toContain('data-tool-toggle="grid"');
+    expect(bottom).toContain('data-tool-toggle="spec"');
+    expect(bottom).toContain('data-tool-toggle="survey"');
+    expect(bottom).toContain('data-tool-toggle="feedback"');
+    expect(bottom).toContain('data-tool-toggle="settings"');
+    expect(bottom).toContain('data-start-tutorial');
+    expect(bottom).toContain('data-zoom-out');
+    expect(bottom).toContain('data-zoom-reset');
+    expect(bottom).toContain('data-zoom-in');
+  });
+
+  it("renders selected card editing and quick-create affordances on the canvas", () => {
+    const html = renderSpatialMap(state());
+
+    expect(html).toContain('data-entity-inspector="feature-1"');
+    expect(html).toContain('data-close-inspector');
+    expect(html).toContain('data-inspector-name="feature-1"');
+    expect(html).toContain('data-inline-title="feature-1"');
+    expect(html).toContain('data-quick-create="right"');
+    expect(html).toContain('data-quick-create="bottom"');
+  });
+
+  it("keeps axis labels in a fixed map overlay and marks the surface as draggable", () => {
+    const html = renderSpatialMap(state());
+    const worldIndex = html.indexOf('data-map-world');
+    const overlayIndex = html.indexOf('data-map-overlay');
+
+    expect(html).toContain('data-pan-surface="all-tools"');
+    expect(html).toContain('data-pan-origin="centered"');
+    expect(html).toContain('data-pan-margin');
+    expect(html).toContain('data-map-overlay');
+    expect(html).toContain('class="axis axis--x"');
+    expect(html).toContain('class="axis axis--y"');
+    expect(overlayIndex).toBeGreaterThan(worldIndex);
+  });
+
+  it("renders a schema builder in the Fields panel instead of only row editing", () => {
+    const html = renderStructuralGrid(state());
+
+    expect(html).toContain("Schema builder");
+    expect(html).toContain('data-schema-form');
+    expect(html).toContain('data-schema-label');
+    expect(html).toContain('data-schema-type');
+    expect(html).toContain('data-schema-options');
+    expect(html).toContain('data-schema-default');
+    expect(html).toContain('data-schema-required');
+    expect(html).toContain('data-add-field');
+  });
+
+  it("renders bottom panels with close buttons and a narrower modal-like shell", () => {
+    const html = renderShell();
+
+    expect(html).toContain('data-close-panel="frameworks"');
+    expect(html).toContain('data-close-panel="grid"');
+    expect(html).toContain('data-close-panel="spec"');
+    expect(html).toContain('class="tool-panel__chrome"');
+  });
+
+  it("renders the spec as an Eraser-style technical doc editor", () => {
+    const html = renderSpecEditor(state());
+
+    expect(html).toContain('class="spec-workspace"');
+    expect(html).toContain('data-spec-mode="write"');
+    expect(html).toContain('data-spec-mode="preview"');
+    expect(html).toContain('class="spec-outline"');
+    expect(html).toContain('class="spec-page"');
+    expect(html).toContain('class="spec-preview"');
+  });
+
+  it("renders survey and settings as separate bottom toolbar panels", () => {
+    const survey = renderSurveyPanel(state());
+    const settings = renderSettingsPanel(state());
+
+    expect(survey).toContain("Survey form preview");
+    expect(survey).toContain('class="survey-preview"');
+    expect(survey).toContain('data-survey-output');
+    expect(settings).toContain("Settings & data");
+    expect(settings).toContain('class="utility-group utility-group--output"');
+    expect(settings).toContain('class="utility-group utility-group--votes"');
+    expect(settings).toContain('class="utility-group utility-group--csv"');
+  });
+
+  it("renders a tabbed framework library with active and predefined frameworks", () => {
+    const html = renderFrameworkLibrary(state());
+
+    expect(html).toContain('role="tablist"');
+    expect(html).toContain('data-framework="rice"');
+    expect(html).toContain('data-framework="story-map"');
+    expect(html).toContain('data-add-framework="kano"');
+    expect(html).toContain('data-add-framework="jobs-to-be-done"');
+    expect(html).toContain('data-add-framework="opportunity-solution-tree"');
+  });
+});

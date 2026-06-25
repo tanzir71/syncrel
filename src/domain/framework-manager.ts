@@ -9,6 +9,14 @@ import {
   type SyncrelState,
 } from "./types";
 
+export interface FrameworkTemplate {
+  id: FrameworkId;
+  label: string;
+  shortLabel: string;
+  description: string;
+  fields: SchemaField[];
+}
+
 const riceFields: SchemaField[] = [
   { key: "reach", label: "Reach", type: "number", description: "Estimated users or accounts reached." },
   { key: "impact", label: "Impact", type: "number", description: "0.25, 0.5, 1, 2, or 3 impact multiplier." },
@@ -33,6 +41,42 @@ const revenueFields: SchemaField[] = [
   { key: "weightedPipelineValue", label: "Weighted Pipeline Value", type: "computed", readonly: true },
 ];
 
+const opportunitySolutionFields: SchemaField[] = [
+  { key: "desiredOutcome", label: "Desired Outcome", type: "text" },
+  { key: "opportunity", label: "Opportunity", type: "text" },
+  { key: "solutionBet", label: "Solution Bet", type: "text" },
+  { key: "assumptionRisk", label: "Assumption Risk", type: "select", options: ["High", "Medium", "Low"] },
+  { key: "evidenceStrength", label: "Evidence Strength", type: "select", options: ["Weak", "Moderate", "Strong"] },
+];
+
+const kanoFields: SchemaField[] = [
+  { key: "kanoCategory", label: "Kano Category", type: "select", options: ["Must-have", "Performance", "Delighter", "Indifferent"] },
+  { key: "satisfaction", label: "Satisfaction", type: "number" },
+  { key: "dissatisfaction", label: "Dissatisfaction", type: "number" },
+  { key: "kanoConfidence", label: "Kano Confidence", type: "percent" },
+];
+
+const jobsFields: SchemaField[] = [
+  { key: "jobStatement", label: "Job Statement", type: "text" },
+  { key: "situation", label: "Situation", type: "text" },
+  { key: "motivation", label: "Motivation", type: "text" },
+  { key: "expectedOutcome", label: "Expected Outcome", type: "text" },
+];
+
+const impactMapFields: SchemaField[] = [
+  { key: "actor", label: "Actor", type: "text" },
+  { key: "behaviorChange", label: "Behavior Change", type: "text" },
+  { key: "impactMetric", label: "Impact Metric", type: "text" },
+  { key: "deliverableConfidence", label: "Deliverable Confidence", type: "percent" },
+];
+
+const experimentFields: SchemaField[] = [
+  { key: "hypothesis", label: "Hypothesis", type: "text" },
+  { key: "experimentType", label: "Experiment Type", type: "select", options: ["Prototype", "Concierge", "A/B", "Interview"] },
+  { key: "successMetric", label: "Success Metric", type: "text" },
+  { key: "learningStatus", label: "Learning Status", type: "select", options: ["Queued", "Running", "Learned", "Stopped"] },
+];
+
 const impactRelations: RelationType[] = [
   { key: "drives", label: "drives", inverseLabel: "driven by" },
   { key: "impacts", label: "impacts", inverseLabel: "impacted by" },
@@ -41,11 +85,109 @@ const impactRelations: RelationType[] = [
   { key: "blocked-by", label: "blocked by", inverseLabel: "blocks" },
 ];
 
+export const frameworkCatalog: FrameworkTemplate[] = [
+  {
+    id: "rice",
+    label: "RICE scoring",
+    shortLabel: "RICE",
+    description: "Reach, impact, confidence, effort, and computed priority score.",
+    fields: riceFields,
+  },
+  {
+    id: "story-map",
+    label: "User Story Map",
+    shortLabel: "Story Map",
+    description: "Persona, backbone step, release slice, and journey rank.",
+    fields: storyMapFields,
+  },
+  {
+    id: "revenue",
+    label: "Revenue assignment",
+    shortLabel: "Revenue",
+    description: "Contract value, urgency, enterprise flags, and weighted pipeline.",
+    fields: revenueFields,
+  },
+  {
+    id: "opportunity-solution-tree",
+    label: "Opportunity Solution Tree",
+    shortLabel: "OST",
+    description: "Outcomes, opportunities, solution bets, assumptions, and evidence.",
+    fields: opportunitySolutionFields,
+  },
+  {
+    id: "kano",
+    label: "Kano model",
+    shortLabel: "Kano",
+    description: "Must-have, performance, delighter, and satisfaction signals.",
+    fields: kanoFields,
+  },
+  {
+    id: "jobs-to-be-done",
+    label: "Jobs to be Done",
+    shortLabel: "JTBD",
+    description: "Job statement, situation, motivation, and expected outcome.",
+    fields: jobsFields,
+  },
+  {
+    id: "impact-mapping",
+    label: "Impact mapping",
+    shortLabel: "Impact",
+    description: "Actors, behavior changes, impact metrics, and delivery confidence.",
+    fields: impactMapFields,
+  },
+  {
+    id: "experiment",
+    label: "Experiment design",
+    shortLabel: "Experiment",
+    description: "Hypothesis, experiment type, success metric, and learning status.",
+    fields: experimentFields,
+  },
+];
+
+const frameworkById = new Map(frameworkCatalog.map((framework) => [framework.id, framework]));
+
+export const frameworkTemplate = (id: FrameworkId): FrameworkTemplate => (
+  frameworkById.get(id) ?? frameworkCatalog[0]
+);
+
+export const enabledFrameworks = (state: SyncrelState): FrameworkTemplate[] => {
+  const ids: FrameworkId[] = state.workspace.enabledFrameworks?.length
+    ? state.workspace.enabledFrameworks
+    : state.workspace.activeFramework
+      ? [state.workspace.activeFramework]
+      : ["rice"];
+  return uniqueFrameworkIds(ids).map((id) => frameworkTemplate(id));
+};
+
 export class FrameworkManager {
   applyTemplate(state: SyncrelState, templateId: FrameworkId): SyncrelState {
     if (templateId === "rice") return this.applyRice(state);
     if (templateId === "story-map") return this.applyStoryMap(state);
-    return this.applyRevenue(state);
+    if (templateId === "revenue") return this.applyRevenue(state);
+    return this.applySchemaOnly(state, templateId);
+  }
+
+  enableTemplate(state: SyncrelState, templateId: FrameworkId): SyncrelState {
+    return this.applyTemplate(state, templateId);
+  }
+
+  removeTemplate(state: SyncrelState, templateId: FrameworkId): SyncrelState {
+    const next = cloneState(state);
+    const remaining = uniqueFrameworkIds(
+      (next.workspace.enabledFrameworks ?? []).filter((id) => id !== templateId),
+    );
+    const activeFramework = next.workspace.activeFramework === templateId
+      ? remaining[0] ?? null
+      : next.workspace.activeFramework;
+    return {
+      ...next,
+      workspace: {
+        ...next.workspace,
+        activeFramework,
+        enabledFrameworks: remaining,
+        updatedAt: Date.now(),
+      },
+    };
   }
 
   private applyRice(state: SyncrelState): SyncrelState {
@@ -94,14 +236,18 @@ export class FrameworkManager {
 
   private applyStoryMap(state: SyncrelState): SyncrelState {
     const next = this.withSchema(state, storyMapFields, impactRelations);
-    const steps = unique(next.entities.map((entity) => stringField(entity.fields, "backboneStep", "Discover")));
+    const configuredSteps = unique(next.entities.map((entity) => stringField(entity.fields, "backboneStep", "")));
+    const steps = configuredSteps.length > 1 ? configuredSteps : ["Discover", "Evaluate", "Adopt"];
     const releases = ["MVP", "Release 1.1", "Future"];
 
     next.entities = next.entities.map((entity, index) => {
-      const step = stringField(entity.fields, "backboneStep", steps[index % steps.length] ?? "Discover");
-      const release = stringField(entity.fields, "releaseSlice", releases[index % releases.length] ?? "MVP");
+      const defaultStep = steps[index % steps.length] ?? "Discover";
+      const defaultRelease = releases[Math.floor(index / steps.length) % releases.length] ?? "MVP";
+      const step = stringField(entity.fields, "backboneStep", defaultStep);
+      const release = stringField(entity.fields, "releaseSlice", defaultRelease);
       const stepIndex = Math.max(0, steps.indexOf(step));
       const releaseIndex = Math.max(0, releases.indexOf(release));
+      const stackIndex = Math.floor(index / (steps.length * releases.length));
       return {
         ...entity,
         fields: {
@@ -115,8 +261,8 @@ export class FrameworkManager {
           ? entity.doc
           : `# ${entity.name}\n\n## User Story\nAs a product team, we want ${entity.name.toLowerCase()} so customer value is visible across strategy, planning, and delivery.\n\n## Acceptance Notes\n- Linked to a journey step\n- Assigned to a release slice\n- Has a clear owner before handoff\n`,
         position: {
-          x: 160 + stepIndex * 260,
-          y: 180 + releaseIndex * 190,
+          x: 160 + stepIndex * 260 + stackIndex * 34,
+          y: 180 + releaseIndex * 190 + stackIndex * 28,
         },
       };
     });
@@ -158,6 +304,19 @@ export class FrameworkManager {
     return this.stamp(next, "revenue");
   }
 
+  private applySchemaOnly(state: SyncrelState, templateId: FrameworkId): SyncrelState {
+    const template = frameworkTemplate(templateId);
+    const next = this.withSchema(state, template.fields, impactRelations);
+    next.entities = next.entities.map((entity, index) => ({
+      ...entity,
+      fields: {
+        ...defaultFields(templateId, index),
+        ...entity.fields,
+      },
+    }));
+    return this.stamp(next, templateId);
+  }
+
   private withSchema(state: SyncrelState, fields: SchemaField[], relationTypes: RelationType[]): SyncrelState {
     const next = cloneState(state);
     next.schema.fields = mergeFields(next.schema.fields, fields);
@@ -171,11 +330,60 @@ export class FrameworkManager {
       workspace: {
         ...state.workspace,
         activeFramework: templateId,
+        enabledFrameworks: uniqueFrameworkIds([
+          ...(state.workspace.enabledFrameworks ?? []),
+          templateId,
+        ]),
         updatedAt: Date.now(),
       },
     };
   }
 }
+
+const defaultFields = (templateId: FrameworkId, index: number): Record<string, unknown> => {
+  if (templateId === "kano") {
+    return {
+      kanoCategory: ["Must-have", "Performance", "Delighter"][index % 3],
+      satisfaction: 3,
+      dissatisfaction: 2,
+      kanoConfidence: 70,
+    };
+  }
+  if (templateId === "opportunity-solution-tree") {
+    return {
+      desiredOutcome: "Increase customer value",
+      opportunity: "Unmet customer need",
+      solutionBet: "Candidate solution",
+      assumptionRisk: "Medium",
+      evidenceStrength: "Moderate",
+    };
+  }
+  if (templateId === "jobs-to-be-done") {
+    return {
+      jobStatement: "When..., I want..., so I can...",
+      situation: "Customer workflow",
+      motivation: "Progress sought",
+      expectedOutcome: "Measurable improvement",
+    };
+  }
+  if (templateId === "impact-mapping") {
+    return {
+      actor: "Customer",
+      behaviorChange: "Adopt the workflow",
+      impactMetric: "Activation",
+      deliverableConfidence: 70,
+    };
+  }
+  if (templateId === "experiment") {
+    return {
+      hypothesis: "We believe this will improve the target metric.",
+      experimentType: "Prototype",
+      successMetric: "Validated learning",
+      learningStatus: "Queued",
+    };
+  }
+  return {};
+};
 
 const mergeFields = (existing: SchemaField[], incoming: SchemaField[]): SchemaField[] => {
   const map = new Map(existing.map((field) => [field.key, field]));
@@ -192,4 +400,9 @@ const mergeRelations = (existing: RelationType[], incoming: RelationType[]): Rel
 const unique = (values: string[]): string[] => {
   const seen = values.filter(Boolean);
   return seen.length ? Array.from(new Set(seen)) : ["Discover", "Evaluate", "Adopt"];
+};
+
+const uniqueFrameworkIds = (ids: FrameworkId[]): FrameworkId[] => {
+  const valid = ids.filter((id) => frameworkById.has(id));
+  return Array.from(new Set(valid));
 };
