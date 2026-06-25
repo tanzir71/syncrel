@@ -151,12 +151,12 @@ describe("UI render contracts", () => {
     expect(landingShellRule).toContain("radial-gradient(circle");
     expect(landingShellRule).toContain("background-size: 34px 34px;");
     expect(landingShellRule).not.toContain("linear-gradient");
-    expect(headerRule).toContain("padding: 0 clamp(40px, 8vw, 132px);");
+    expect(headerRule).toContain("padding: 0 clamp(52px, 9vw, 176px);");
     expect(heroRule).toContain("grid-template-columns:");
-    expect(heroRule).toContain("padding: clamp(42px, 6vw, 76px) clamp(40px, 8vw, 132px) 52px;");
+    expect(heroRule).toContain("padding: clamp(42px, 6vw, 76px) clamp(52px, 9vw, 176px) 52px;");
     expect(heroHeadingRule).toContain("font-size: clamp(48px, 6vw, 86px);");
     expect(heroLedeRule).toContain("font-size: clamp(20px, 2.4vw, 30px);");
-    expect(css).toContain("padding: clamp(46px, 6vw, 82px) clamp(40px, 8vw, 132px);");
+    expect(css).toContain("padding: clamp(46px, 6vw, 82px) clamp(52px, 9vw, 176px);");
     expect(css).toContain(".landing-product-preview");
     expect(css).toContain(".landing-workflow");
     expect(css).toContain(".landing-workflow__steps");

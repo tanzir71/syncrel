@@ -241,7 +241,7 @@ body[data-route="landing"] #app {
   align-items: center;
   gap: 22px;
   min-height: 64px;
-  padding: 0 clamp(40px, 8vw, 132px);
+  padding: 0 clamp(52px, 9vw, 176px);
   border-bottom: 1px solid #000000;
   background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(12px);
@@ -305,7 +305,7 @@ body[data-route="landing"] #app {
   grid-template-columns: minmax(260px, 0.72fr) minmax(560px, 1.28fr);
   gap: clamp(24px, 4vw, 52px);
   align-items: center;
-  padding: clamp(42px, 6vw, 76px) clamp(40px, 8vw, 132px) 52px;
+  padding: clamp(42px, 6vw, 76px) clamp(52px, 9vw, 176px) 52px;
   border-bottom: 1px solid #000000;
 }
 
@@ -621,7 +621,7 @@ body[data-route="landing"] #app {
 .landing-section,
 .landing-start,
 .landing-footer {
-  padding: clamp(46px, 6vw, 82px) clamp(40px, 8vw, 132px);
+  padding: clamp(46px, 6vw, 82px) clamp(52px, 9vw, 176px);
   border-bottom: 1px solid #000000;
   background: rgba(255, 255, 255, 0.86);
 }
