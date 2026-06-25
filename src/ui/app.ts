@@ -33,6 +33,7 @@ import { renderSpecEditor } from "./spec-editor";
 import { renderStructuralGrid, type GridSort } from "./structural-grid";
 import { renderSettingsPanel } from "./dialogs";
 import { escapeHtml, selectedEntity } from "./render-utils";
+import { renderBrandMark } from "./brand";
 
 let docTimer: number | null = null;
 const DRAG_THRESHOLD = 3;
@@ -333,6 +334,7 @@ export const renderCommandBar = (
   const isViewOnly = accessMode === "view";
   return `
     <div class="workspace-title" data-access-mode="${accessMode}">
+      ${renderBrandMark("workspace-brand__mark")}
       <strong>Sync Rel</strong>
       <label class="room-switcher">
         <span class="sr-only">Room</span>

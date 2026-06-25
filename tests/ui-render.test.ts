@@ -26,6 +26,10 @@ const styles = (): string => readFileSync(new URL("../src/styles.css", import.me
 const appSource = (): string => readFileSync(new URL("../src/ui/app.ts", import.meta.url), "utf8");
 const indexSource = (): string => readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const faviconSource = (): string => readFileSync(new URL("../public/favicon.svg", import.meta.url), "utf8");
+const faviconBrandParts = (): string[] => Array.from(
+  faviconSource().matchAll(/<(?:rect|path)[^>]+>/g),
+  (match) => match[0],
+);
 const mainSource = (): string => readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
 const storeSource = (): string => readFileSync(new URL("../src/data/syncrel-store.ts", import.meta.url), "utf8");
 const cssRule = (css: string, selector: string): string => {
@@ -75,7 +79,9 @@ describe("UI render contracts", () => {
 
     expect(html).toContain('class="landing-shell"');
     expect(html).toContain('class="landing-brand__mark"');
-    expect(html).toContain(faviconSource().match(/<path[^>]+>/)?.[0] ?? "");
+    expect(faviconSource()).toContain('data-brand-shape="triangle"');
+    expect(faviconBrandParts()).toHaveLength(2);
+    expect(faviconBrandParts().every((part) => html.includes(part))).toBe(true);
     expect(html).toContain('<h1 id="landing-title">Syncrel</h1>');
     expect(html).toContain("Canvas ideation linked to frameworks, fields, specs, and polls.");
     expect(html).toContain('data-landing-app-link');
@@ -188,6 +194,7 @@ describe("UI render contracts", () => {
     expect(index).toContain("canvas-first product strategy workspace");
     expect(index).toContain('property="og:title"');
     expect(index).toContain('name="twitter:card"');
+    expect(index).toContain('<link rel="icon" href="/favicon.svg?v=syncrel-triangle" />');
   });
 
   it("renders the canvas as the persistent workspace and moves tools into bottom panels", () => {
@@ -219,6 +226,8 @@ describe("UI render contracts", () => {
     const bottom = renderBottomToolbar(state(), "node");
 
     expect(top).toContain("Sync Rel");
+    expect(top).toContain('class="workspace-brand__mark"');
+    expect(faviconBrandParts().every((part) => top.includes(part))).toBe(true);
     expect(top).toContain('class="room-switcher"');
     expect(top).toContain('data-room-switch');
     expect(top).toContain('data-rename-workspace');

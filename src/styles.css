@@ -264,6 +264,13 @@ body[data-route="landing"] #app {
   height: 30px;
 }
 
+.workspace-brand__mark {
+  display: block;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+}
+
 .landing-nav {
   display: flex;
   align-items: center;
