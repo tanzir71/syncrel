@@ -98,7 +98,7 @@ export const renderStructuralGrid = (state: SyncrelState, sort: GridSort | null 
                       return `<td class="readonly-cell">${escapeHtml(readField(entity, field.key))}</td>`;
                     }
                     if (field.type === "boolean") {
-                      return `<td><input type="checkbox" data-field-key="${escapeHtml(field.key)}" data-field-entity="${escapeHtml(entity.id)}" ${readField(entity, field.key) === true ? "checked" : ""} /></td>`;
+                      return `<td><label class="grid-boolean-cell"><input type="checkbox" data-field-key="${escapeHtml(field.key)}" data-field-entity="${escapeHtml(entity.id)}" ${readField(entity, field.key) === true ? "checked" : ""} /></label></td>`;
                     }
                     if (field.options) {
                       return `<td>${selectCell(entity.id, field.key, String(readField(entity, field.key)), field.options)}</td>`;

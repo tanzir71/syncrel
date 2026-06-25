@@ -494,6 +494,41 @@ describe("UI render contracts", () => {
     expect(html).not.toMatch(/saudi/i);
   });
 
+  it("centers all checkbox controls in Fields grid cells", () => {
+    const gridState = state();
+    gridState.workspace.activeFramework = "revenue";
+    gridState.workspace.enabledFrameworks = ["revenue"];
+    gridState.schema.fields = [
+      { key: "atRiskAccount", label: "At-Risk Account", type: "boolean" },
+      { key: "enterpriseAccount", label: "Enterprise Account", type: "boolean" },
+    ];
+    gridState.entities = [
+      {
+        ...gridState.entities[0],
+        fields: {
+          frameworkCanvas: "revenue",
+          atRiskAccount: true,
+          enterpriseAccount: false,
+        },
+      },
+    ];
+
+    const html = renderStructuralGrid(gridState);
+    const css = styles();
+    const gridCheckRule = cssRule(css, ".grid-check");
+    const gridCheckBoxRule = cssRule(css, ".grid-check__box");
+    const booleanCellRule = cssRule(css, ".grid-boolean-cell");
+
+    expect(html).toContain('class="grid-boolean-cell"');
+    expect(html).toContain('data-field-key="atRiskAccount"');
+    expect(html).toContain('data-field-key="enterpriseAccount"');
+    expect(gridCheckRule).toContain("vertical-align: middle;");
+    expect(gridCheckBoxRule).toContain("place-items: center;");
+    expect(booleanCellRule).toContain("display: grid;");
+    expect(booleanCellRule).toContain("place-items: center;");
+    expect(booleanCellRule).toContain("height: 100%;");
+  });
+
   it("keeps quick-create hover-only while the connector handle stays persistent", () => {
     const css = styles();
     const quickRule = cssRule(css, ".map-card__quick");
