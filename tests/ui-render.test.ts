@@ -96,6 +96,17 @@ describe("UI render contracts", () => {
     expect(bottom).toContain('data-zoom-in');
   });
 
+  it("styles the bottom toolbar as an immersive overlay without reserving a grey layout row", () => {
+    const css = styles();
+
+    expect(css).toContain(".bottom-toolbar {\n  position: fixed;");
+    expect(css).toContain("background: transparent;");
+    expect(css).toContain("grid-template-rows: var(--topbar-h) minmax(0, 1fr);");
+    expect(css).toContain("grid-template-rows: auto minmax(520px, 1fr);");
+    expect(css).not.toContain("grid-template-rows: var(--topbar-h) minmax(0, 1fr) var(--toolbar-h);");
+    expect(css).not.toContain("grid-template-rows: auto minmax(520px, 1fr) auto;");
+  });
+
   it("limits top framework tabs to a three-tab window with paging and a full list control", () => {
     const manyFrameworks = state();
     manyFrameworks.workspace.enabledFrameworks = ["rice", "story-map", "revenue", "kano", "okrs"];
