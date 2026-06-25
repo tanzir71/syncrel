@@ -1022,13 +1022,14 @@ textarea::-webkit-scrollbar-thumb {
 
 .framework-welcome__close {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 0;
+  right: 0;
   display: grid;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   min-height: 0;
   place-items: center;
+  border-width: 0 0 1px 1px;
   border-color: var(--line);
   background: #ffffff;
   color: var(--ink);
@@ -1151,7 +1152,7 @@ textarea::-webkit-scrollbar-thumb {
   gap: 8px;
   border-bottom: 1px solid var(--line);
   background: #f8fafc;
-  padding: 0 8px 0 10px;
+  padding: 0 0 0 10px;
 }
 
 .spec-dock__chrome > div {
@@ -1177,11 +1178,13 @@ textarea::-webkit-scrollbar-thumb {
 }
 
 .tool-panel__close {
+  align-self: stretch;
   display: grid;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: auto;
   min-height: 0;
   place-items: center;
+  border-width: 0 0 0 1px;
   border-color: var(--line);
   background: #ffffff;
   color: var(--ink);
@@ -1550,8 +1553,8 @@ textarea::-webkit-scrollbar-thumb {
 
 .map-card__delete {
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: -1px;
+  right: -1px;
   display: grid;
   width: 18px;
   height: 18px;
@@ -1740,8 +1743,10 @@ textarea::-webkit-scrollbar-thumb {
 .entity-inspector__close {
   position: relative;
   display: grid;
+  justify-self: end;
   width: 22px;
   height: 22px;
+  margin-right: -8px;
   min-height: 0;
   place-items: center;
   border-color: var(--line);
