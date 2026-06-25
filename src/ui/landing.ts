@@ -1,6 +1,6 @@
 type LandingAccess = "edit" | "view";
 
-const DEMO_ROOM = "syncrel-demo";
+const STARTER_ROOM = "syncrel-start";
 
 const frameworkNames = [
   "RICE",
@@ -36,7 +36,7 @@ const compareRows = [
   },
 ];
 
-export const landingWorkspaceUrl = (room = DEMO_ROOM, access: LandingAccess = "edit"): string => {
+export const landingWorkspaceUrl = (room = STARTER_ROOM, access: LandingAccess = "edit"): string => {
   const safeAccess: LandingAccess = access === "view" ? "view" : "edit";
   return `?room=${encodeURIComponent(room)}&access=${safeAccess}`;
 };
@@ -63,12 +63,12 @@ export const renderLandingPage = (): string => `
         <h1 id="landing-title">Syncrel</h1>
         <p class="landing-hero__lede">Canvas ideation linked to frameworks, fields, specs, and polls.</p>
         <p class="landing-hero__support">
-          Turn fuzzy product strategy into a shared workspace where maps, prioritization models,
+          Turn fuzzy product strategy into a browser-based workspace where maps, prioritization models,
           technical specs, and reader feedback stay connected.
         </p>
         <div class="landing-actions" aria-label="Primary actions">
-          <a class="landing-button landing-button--primary" href="${landingWorkspaceUrl()}" data-landing-app-link>Start in demo room</a>
-          <a class="landing-button landing-button--secondary" href="${landingWorkspaceUrl(DEMO_ROOM, "view")}">Open view-only</a>
+          <a class="landing-button landing-button--primary" href="${landingWorkspaceUrl()}" data-landing-app-link>Start workspace</a>
+          <a class="landing-button landing-button--secondary" href="${landingWorkspaceUrl(STARTER_ROOM, "view")}">Open view-only</a>
         </div>
         <dl class="landing-signal-strip" aria-label="Product signals">
           <div>

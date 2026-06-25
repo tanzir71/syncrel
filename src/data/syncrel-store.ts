@@ -331,7 +331,7 @@ const roomFromUrl = (): string => {
   const url = new URL(window.location.href);
   const param = url.searchParams.get("room");
   if (param && /^[a-zA-Z0-9_-]{1,64}$/.test(param)) return param;
-  const room = "syncrel-demo";
+  const room = "syncrel-start";
   url.searchParams.set("room", room);
   window.history.replaceState(null, "", url.toString());
   return room;

@@ -16,6 +16,7 @@ import { renderSettingsPanel } from "../src/ui/dialogs";
 import { renderSpatialMap } from "../src/ui/spatial-map";
 import { renderStructuralGrid, sortGridEntities } from "../src/ui/structural-grid";
 import { renderSpecEditor } from "../src/ui/spec-editor";
+import { createSeedState } from "../src/data/seed";
 import type { SyncrelState } from "../src/domain/types";
 
 const styles = (): string => readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
@@ -68,8 +69,11 @@ describe("UI render contracts", () => {
     expect(html).toContain('<h1 id="landing-title">Syncrel</h1>');
     expect(html).toContain("Canvas ideation linked to frameworks, fields, specs, and polls.");
     expect(html).toContain('data-landing-app-link');
-    expect(html).toContain(landingWorkspaceUrl("syncrel-demo", "edit"));
-    expect(html).toContain(landingWorkspaceUrl("syncrel-demo", "view"));
+    expect(html).toContain(landingWorkspaceUrl("syncrel-start", "edit"));
+    expect(html).toContain(landingWorkspaceUrl("syncrel-start", "view"));
+    expect(html).toContain("browser-based workspace");
+    expect(html).toContain(">Start workspace</a>");
+    expect(html).not.toMatch(/demo/i);
     expect(html).toContain('class="landing-product-preview"');
     expect(html.indexOf('class="landing-product-preview"')).toBeLessThan(html.indexOf('id="system"'));
     expect(html).toContain("Framework Library");
@@ -300,6 +304,16 @@ describe("UI render contracts", () => {
     expect(storeSource()).toContain("allowReadOnlyWrite");
     expect(storeSource()).toContain("if (this.readOnly && !options.allowReadOnlyWrite) return;");
     expect(storeSource()).toContain("allowReadOnlyWrite: true");
+  });
+
+  it("uses a starter workspace instead of demo language for first-run defaults", () => {
+    const seed = createSeedState();
+    const source = storeSource();
+
+    expect(seed.workspace.id).toBe("workspace-syncrel-start");
+    expect(seed.workspace.room).toBe("syncrel-start");
+    expect(source).toContain('const room = "syncrel-start"');
+    expect(source).not.toContain("syncrel-demo");
   });
 
   it("keeps top-left room and delete controls visually aligned", () => {

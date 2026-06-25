@@ -5,9 +5,9 @@ const now = 1719300000000;
 export const createSeedState = (): SyncrelState => ({
   version: 1,
   workspace: {
-    id: "workspace-syncrel-demo",
+    id: "workspace-syncrel-start",
     name: "Syncrel Product Strategy",
-    room: "syncrel-demo",
+    room: "syncrel-start",
     activeFramework: "rice",
     enabledFrameworks: ["rice", "story-map", "revenue"],
     frameworkWelcomeSeen: ["rice", "story-map", "revenue"],
