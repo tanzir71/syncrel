@@ -143,12 +143,12 @@ describe("UI render contracts", () => {
 
     expect(landingBodyRule).toContain("overflow: auto;");
     expect(css).toContain(".landing-shell");
-    expect(headerRule).toContain("padding: 0 clamp(28px, 6vw, 84px);");
+    expect(headerRule).toContain("padding: 0 clamp(40px, 8vw, 132px);");
     expect(heroRule).toContain("grid-template-columns:");
-    expect(heroRule).toContain("padding: clamp(42px, 6vw, 76px) clamp(28px, 6vw, 84px) 52px;");
+    expect(heroRule).toContain("padding: clamp(42px, 6vw, 76px) clamp(40px, 8vw, 132px) 52px;");
     expect(heroHeadingRule).toContain("font-size: clamp(48px, 6vw, 86px);");
     expect(heroLedeRule).toContain("font-size: clamp(20px, 2.4vw, 30px);");
-    expect(css).toContain("padding: clamp(46px, 6vw, 82px) clamp(28px, 6vw, 84px);");
+    expect(css).toContain("padding: clamp(46px, 6vw, 82px) clamp(40px, 8vw, 132px);");
     expect(css).toContain(".landing-product-preview");
     expect(css).toContain(".landing-workflow");
     expect(css).toContain(".landing-workflow__steps");
