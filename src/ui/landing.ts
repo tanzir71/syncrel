@@ -36,6 +36,12 @@ const compareRows = [
   },
 ];
 
+const brandMark = `
+        <svg class="landing-brand__mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+          <rect width="64" height="64" rx="12" fill="#101114"/>
+          <path d="M45 17H27C22.6 17 19 20.6 19 25V27C19 31.4 22.6 35 27 35H37C38.1 35 39 35.9 39 37V38C39 38.6 38.6 39 38 39H19V47H38C43 47 47 43 47 38V36C47 31.6 43.4 28 39 28H29C27.9 28 27 27.1 27 26V25C27 24.4 27.4 24 28 24H45V17Z" fill="#ffffff"/>
+        </svg>`;
+
 export const landingWorkspaceUrl = (room = STARTER_ROOM, access: LandingAccess = "edit"): string => {
   const safeAccess: LandingAccess = access === "view" ? "view" : "edit";
   return `?room=${encodeURIComponent(room)}&access=${safeAccess}`;
@@ -45,7 +51,7 @@ export const renderLandingPage = (): string => `
   <main class="landing-shell">
     <header class="landing-header">
       <a class="landing-brand" href="/" aria-label="Syncrel home">
-        <span>S</span>
+${brandMark}
         <strong>Syncrel</strong>
       </a>
       <nav class="landing-nav" aria-label="Landing navigation">

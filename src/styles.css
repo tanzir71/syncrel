@@ -257,16 +257,11 @@ body[data-route="landing"] #app {
   letter-spacing: 0;
 }
 
-.landing-brand span {
-  display: grid;
-  place-items: center;
+.landing-brand__mark {
+  display: block;
+  flex: 0 0 auto;
   width: 30px;
   height: 30px;
-  border: 1px solid #000000;
-  background: #ffffff;
-  font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
-  font-size: 14px;
-  font-weight: 800;
 }
 
 .landing-nav {

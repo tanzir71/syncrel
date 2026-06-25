@@ -23,6 +23,7 @@ import type { SyncrelState } from "../src/domain/types";
 const styles = (): string => readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
 const appSource = (): string => readFileSync(new URL("../src/ui/app.ts", import.meta.url), "utf8");
 const indexSource = (): string => readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const faviconSource = (): string => readFileSync(new URL("../public/favicon.svg", import.meta.url), "utf8");
 const mainSource = (): string => readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
 const storeSource = (): string => readFileSync(new URL("../src/data/syncrel-store.ts", import.meta.url), "utf8");
 const cssRule = (css: string, selector: string): string => {
@@ -67,6 +68,8 @@ describe("UI render contracts", () => {
     const html = renderLandingPage();
 
     expect(html).toContain('class="landing-shell"');
+    expect(html).toContain('class="landing-brand__mark"');
+    expect(html).toContain(faviconSource().match(/<path[^>]+>/)?.[0] ?? "");
     expect(html).toContain('<h1 id="landing-title">Syncrel</h1>');
     expect(html).toContain("Canvas ideation linked to frameworks, fields, specs, and polls.");
     expect(html).toContain('data-landing-app-link');
