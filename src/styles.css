@@ -313,14 +313,16 @@ textarea::-webkit-scrollbar-thumb {
 }
 
 .framework-topbar {
-  display: flex;
+  display: inline-flex;
   min-width: 0;
+  width: min(100%, 382px);
   height: 30px;
   align-items: center;
   justify-content: center;
-  overflow-x: auto;
+  justify-self: center;
+  overflow: hidden;
   border: 1px solid #000000;
-  background: #000000;
+  background: #ffffff;
 }
 
 .framework-topbar button {
@@ -337,11 +339,45 @@ textarea::-webkit-scrollbar-thumb {
   white-space: nowrap;
 }
 
+.framework-topbar__tabs {
+  display: grid;
+  flex: 0 1 auto;
+  grid-template-columns: repeat(var(--visible-framework-count, 3), minmax(72px, 1fr));
+  min-width: 0;
+}
+
+.framework-topbar__tab {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .framework-topbar button:hover,
 .framework-topbar button.is-active,
 .framework-topbar button[aria-selected="true"] {
   background: var(--ink);
   color: #ffffff;
+}
+
+.framework-topbar button:disabled {
+  color: #aeb6c4;
+  cursor: default;
+}
+
+.framework-topbar button:disabled:hover {
+  background: #ffffff;
+  color: #aeb6c4;
+}
+
+.framework-topbar__nav {
+  display: grid;
+  width: 28px;
+  place-items: center;
+  padding: 0 !important;
+}
+
+.framework-topbar__nav svg {
+  width: 14px;
+  height: 14px;
 }
 
 .framework-topbar__manage {
@@ -1512,11 +1548,13 @@ textarea::-webkit-scrollbar-thumb {
 }
 
 .framework-tabs {
-  display: flex;
+  display: inline-flex;
   min-width: 0;
-  gap: 1px;
+  max-width: 100%;
+  gap: 0;
+  justify-self: start;
   overflow-x: auto;
-  background: #000000;
+  background: #ffffff;
   border: 1px solid #000000;
 }
 
@@ -1524,6 +1562,10 @@ textarea::-webkit-scrollbar-thumb {
   display: grid;
   grid-template-columns: minmax(68px, auto) 24px;
   background: #ffffff;
+}
+
+.framework-tab + .framework-tab {
+  border-left: 1px solid #000000;
 }
 
 .framework-tab button {

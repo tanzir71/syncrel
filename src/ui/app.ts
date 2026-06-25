@@ -16,6 +16,7 @@ const TUTORIAL_KEY = "syncrel:tutorial-seen";
 const MAP_ZOOM_MIN = 0.35;
 const MAP_ZOOM_MAX = 2.5;
 const MAP_ZOOM_STEP = 0.15;
+const FRAMEWORK_TOPBAR_LIMIT = 3;
 
 export type CanvasTool = "select" | "hand" | "node" | "connector" | "note";
 
@@ -161,6 +162,10 @@ export const renderCommandBar = (state: SyncrelState): string => {
   const selectedRelation = state.relations.find((relation) => relation.id === state.workspace.selectedRelationId);
   const activeFramework = state.workspace.activeFramework ? frameworkTemplate(state.workspace.activeFramework) : null;
   const frameworkTabs = enabledFrameworks(state);
+  const activeFrameworkIndex = activeFrameworkIndexFor(frameworkTabs, state.workspace.activeFramework);
+  const visibleFrameworkTabs = visibleFrameworkTopbarTabs(frameworkTabs, activeFrameworkIndex);
+  const hasPreviousFramework = activeFrameworkIndex > 0;
+  const hasNextFramework = activeFrameworkIndex >= 0 && activeFrameworkIndex < frameworkTabs.length - 1;
   return `
     <div class="workspace-title">
       <strong>Syncrel</strong>
@@ -168,26 +173,55 @@ export const renderCommandBar = (state: SyncrelState): string => {
       <code>?room=${escapeHtml(state.workspace.room)}</code>
       <button type="button" class="text-command" data-new-workspace>New workspace</button>
     </div>
-    <nav class="framework-topbar" data-framework-bar role="tablist" aria-label="Framework views">
-      ${frameworkTabs.map((framework) => `
-        <button
-          type="button"
-          class="framework-topbar__tab ${framework.id === state.workspace.activeFramework ? "is-active" : ""}"
-          data-framework="${escapeHtml(framework.id)}"
-          role="tab"
-          aria-selected="${framework.id === state.workspace.activeFramework ? "true" : "false"}"
-          title="${escapeHtml(framework.label)}"
-        >
-          ${escapeHtml(framework.shortLabel)}
-        </button>
-      `).join("")}
+    <nav class="framework-topbar" data-framework-bar aria-label="Framework views">
+      <button
+        type="button"
+        class="framework-topbar__nav"
+        data-framework-nav="prev"
+        title="Previous framework"
+        aria-label="Previous framework"
+        ${hasPreviousFramework ? "" : "disabled"}
+      >
+        ${iconSvg("chevronLeft")}
+      </button>
+      <div
+        class="framework-topbar__tabs"
+        role="tablist"
+        aria-label="Visible framework views"
+        style="--visible-framework-count: ${Math.max(visibleFrameworkTabs.length, 1)}"
+        data-visible-framework-count="${visibleFrameworkTabs.length}"
+        data-total-framework-count="${frameworkTabs.length}"
+      >
+        ${visibleFrameworkTabs.map((framework) => `
+          <button
+            type="button"
+            class="framework-topbar__tab ${framework.id === state.workspace.activeFramework ? "is-active" : ""}"
+            data-framework="${escapeHtml(framework.id)}"
+            role="tab"
+            aria-selected="${framework.id === state.workspace.activeFramework ? "true" : "false"}"
+            title="${escapeHtml(framework.label)}"
+          >
+            ${escapeHtml(framework.shortLabel)}
+          </button>
+        `).join("")}
+      </div>
+      <button
+        type="button"
+        class="framework-topbar__nav"
+        data-framework-nav="next"
+        title="Next framework"
+        aria-label="Next framework"
+        ${hasNextFramework ? "" : "disabled"}
+      >
+        ${iconSvg("chevronRight")}
+      </button>
       <button
         type="button"
         class="framework-topbar__manage"
         data-tool-toggle="frameworks"
         aria-expanded="false"
-        title="Add or manage frameworks"
-        aria-label="Add or manage frameworks"
+        title="Show all frameworks"
+        aria-label="Show all frameworks"
       >
         ${iconSvg("frameworks")}
       </button>
@@ -205,6 +239,35 @@ export const renderCommandBar = (state: SyncrelState): string => {
       </div>
     </div>
   `;
+};
+
+const activeFrameworkIndexFor = (
+  frameworkTabs: ReturnType<typeof enabledFrameworks>,
+  activeFramework: FrameworkId | null,
+): number => {
+  if (frameworkTabs.length === 0) return -1;
+  const activeIndex = frameworkTabs.findIndex((framework) => framework.id === activeFramework);
+  return activeIndex >= 0 ? activeIndex : 0;
+};
+
+const visibleFrameworkTopbarTabs = (
+  frameworkTabs: ReturnType<typeof enabledFrameworks>,
+  activeIndex: number,
+): ReturnType<typeof enabledFrameworks> => {
+  if (frameworkTabs.length <= FRAMEWORK_TOPBAR_LIMIT) return frameworkTabs;
+  const safeActiveIndex = activeIndex >= 0 ? activeIndex : 0;
+  const start = Math.min(
+    Math.max(safeActiveIndex - 1, 0),
+    Math.max(frameworkTabs.length - FRAMEWORK_TOPBAR_LIMIT, 0),
+  );
+  return frameworkTabs.slice(start, start + FRAMEWORK_TOPBAR_LIMIT);
+};
+
+const adjacentFrameworkId = (state: SyncrelState, direction: -1 | 1): FrameworkId | null => {
+  const frameworkTabs = enabledFrameworks(state);
+  const activeIndex = activeFrameworkIndexFor(frameworkTabs, state.workspace.activeFramework);
+  const next = frameworkTabs[activeIndex + direction];
+  return next?.id ?? null;
 };
 
 export const renderBottomToolbar = (state: SyncrelState, activeTool: CanvasTool = DEFAULT_CANVAS_TOOL): string => {
@@ -300,6 +363,8 @@ type ToolbarIcon =
   | "zoomIn"
   | "zoomOut"
   | "frameworks"
+  | "chevronLeft"
+  | "chevronRight"
   | "close";
 
 const iconSvg = (icon: ToolbarIcon): string => {
@@ -324,6 +389,8 @@ const iconSvg = (icon: ToolbarIcon): string => {
     zoomIn: `<circle cx="10.5" cy="10.5" r="5.5" /><path d="M10.5 8v5" /><path d="M8 10.5h5" /><path d="M15 15l4 4" />`,
     zoomOut: `<circle cx="10.5" cy="10.5" r="5.5" /><path d="M8 10.5h5" /><path d="M15 15l4 4" />`,
     frameworks: `<path d="M5 6h14" /><path d="M5 12h14" /><path d="M5 18h14" /><path d="M12 4v16" />`,
+    chevronLeft: `<path d="M15 6l-6 6 6 6" />`,
+    chevronRight: `<path d="M9 6l6 6-6 6" />`,
     close: `<path d="M6 6l12 12" /><path d="M18 6L6 18" />`,
   };
   return `<svg ${common}>${paths[icon]}</svg>`;
@@ -456,6 +523,14 @@ const wireEvents = (root: HTMLElement, store: SyncrelStore): void => {
     if (target.closest("[data-add-entity]")) {
       store.addEntity({ position: nextEntityPosition(store.getState()) });
       focusSelectedEntity(root, store);
+      return;
+    }
+
+    const frameworkNav = target.closest<HTMLElement>("[data-framework-nav]");
+    if (frameworkNav) {
+      const direction = frameworkNav.dataset.frameworkNav === "prev" ? -1 : 1;
+      const frameworkId = adjacentFrameworkId(store.getState(), direction);
+      if (frameworkId) store.applyFramework(frameworkId);
       return;
     }
 

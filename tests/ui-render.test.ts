@@ -96,6 +96,27 @@ describe("UI render contracts", () => {
     expect(bottom).toContain('data-zoom-in');
   });
 
+  it("limits top framework tabs to a three-tab window with paging and a full list control", () => {
+    const manyFrameworks = state();
+    manyFrameworks.workspace.enabledFrameworks = ["rice", "story-map", "revenue", "kano", "okrs"];
+    manyFrameworks.workspace.activeFramework = "revenue";
+
+    const top = renderCommandBar(manyFrameworks);
+
+    expect(top).toContain('data-visible-framework-count="3"');
+    expect(top).toContain('data-total-framework-count="5"');
+    expect((top.match(/data-framework="/g) ?? []).length).toBe(3);
+    expect(top).not.toContain('data-framework="rice"');
+    expect(top).toContain('data-framework="story-map"');
+    expect(top).toContain('data-framework="revenue"');
+    expect(top).toContain('data-framework="kano"');
+    expect(top).not.toContain('data-framework="okrs"');
+    expect(top).toContain('data-framework-nav="prev"');
+    expect(top).toContain('data-framework-nav="next"');
+    expect(top).toContain('aria-label="Show all frameworks"');
+    expect(top).toContain('data-tool-toggle="frameworks"');
+  });
+
   it("renders selected card editing and quick-create affordances on the canvas", () => {
     const html = renderSpatialMap(state());
 
@@ -124,6 +145,18 @@ describe("UI render contracts", () => {
     expect(css).toContain(".map-card:hover .map-card__handle");
     expect(css).not.toContain(".map-card.is-selected .map-card__handle");
     expect(css).toContain("pointer-events: auto;");
+  });
+
+  it("styles framework tab strips as compact controls without black filler", () => {
+    const css = styles();
+
+    expect(css).toContain(".framework-topbar__tabs");
+    expect(css).toContain("grid-template-columns: repeat(var(--visible-framework-count, 3), minmax(72px, 1fr));");
+    expect(css).toContain("width: min(100%, 382px);");
+    expect(css).toContain(".framework-tabs {");
+    expect(css).toContain("display: inline-flex;");
+    expect(css).toContain("background: #ffffff;");
+    expect(css).not.toContain("background: #000000;\n  border: 1px solid #000000;\n}\n\n.framework-tab");
   });
 
   it("keeps axis labels in a fixed map overlay and marks the surface as draggable", () => {
