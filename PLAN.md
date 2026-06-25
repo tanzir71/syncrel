@@ -44,7 +44,7 @@ Differentiators that none of the incumbents combine:
 - **Sharp, dense, operational UI.** Eraser‑like technical aesthetic rather than a generic SaaS whiteboard — now actually dense after this pass.
 - **Fluid, multi-surface canvas (planned).** Boards, sheets, and docs alongside the structured lenses, with one-action promotion into the graph — see §7.
 - **No‑login survey packets + Linear handoff.** Compressed, serverless voting links and engineering‑ready JSON fit a static deployment with no OAuth.
-- **Regional wedge.** The Revenue framework's Saudi‑enterprise framing is a concrete beachhead most global tools ignore.
+- **Enterprise wedge.** The Revenue framework's account-expansion framing is a concrete beachhead most generic tools ignore.
 
 **Immediate opportunity:** position against the **Cycle sunset** — "local‑first feedback‑to‑spec for teams who want to own their data," with the Linear handoff Cycle users already expect.
 

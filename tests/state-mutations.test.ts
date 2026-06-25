@@ -261,17 +261,17 @@ describe("state mutations", () => {
     const next = addSchemaField(baseState(), {
       label: "Market",
       type: "select",
-      options: ["Saudi", "UAE", "Qatar"],
-      defaultValue: "Saudi",
+      options: ["Enterprise", "Mid-market", "Startup"],
+      defaultValue: "Enterprise",
     }, 120);
 
     expect(next.schema.fields[0]).toMatchObject({
       key: "market",
       type: "select",
-      options: ["Saudi", "UAE", "Qatar"],
-      defaultValue: "Saudi",
+      options: ["Enterprise", "Mid-market", "Startup"],
+      defaultValue: "Enterprise",
     });
-    expect(next.entities.every((entity) => entity.fields.market === "Saudi")).toBe(true);
+    expect(next.entities.every((entity) => entity.fields.market === "Enterprise")).toBe(true);
   });
 
   it("marks framework welcome cards as seen without duplicating ids", () => {

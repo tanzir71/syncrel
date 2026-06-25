@@ -34,6 +34,7 @@ import {
 import { createSeedState } from "./seed";
 import { loadLatestSnapshot, saveSnapshot } from "./persistence";
 import { WebsocketSyncProvider } from "./websocket-sync";
+import { migrateLegacyFieldReferences } from "../domain/state-migrations";
 
 type Listener = (state: SyncrelState) => void;
 type PresenceListener = (activeUserCount: number) => void;
@@ -113,7 +114,7 @@ export class SyncrelStore {
 
   getState(): SyncrelState {
     const value = this.root.get(ROOT_KEY);
-    if (value && typeof value === "object") return value as SyncrelState;
+    if (value && typeof value === "object") return migrateLegacyFieldReferences(value as SyncrelState);
     return createSeedState();
   }
 

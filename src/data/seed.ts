@@ -62,7 +62,7 @@ export const createSeedState = (): SyncrelState => ({
         priority: "High",
         frameworkCanvas: "rice",
       },
-      doc: "# Usage-based billing\n\n## Problem\nEnterprise customers need metered billing events before they can expand usage-based contracts.\n\n## Scope\n- Emit usage events from workspace activity\n- Produce auditable billing summaries\n- Export usage history for customer finance teams\n\n## Open Questions\n- Should invoice previews live in Syncrel or the billing system?\n- Which events are legally billable in Saudi enterprise contracts?",
+      doc: "# Usage-based billing\n\n## Problem\nEnterprise customers need metered billing events before they can expand usage-based contracts.\n\n## Scope\n- Emit usage events from workspace activity\n- Produce auditable billing summaries\n- Export usage history for customer finance teams\n\n## Open Questions\n- Should invoice previews live in Syncrel or the billing system?\n- Which events are legally billable in regulated enterprise contracts?",
       position: { x: 430, y: 190 },
       createdAt: now,
       updatedAt: now,

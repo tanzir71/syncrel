@@ -1,6 +1,7 @@
 import type { FieldType, SchemaField, SyncrelEntity, SyncrelState } from "../domain/types";
 import { activeFrameworkFields } from "../domain/framework-fields";
 import { frameworkViewState } from "../domain/framework-scope";
+import { migrateLegacyFieldReferences } from "../domain/state-migrations";
 import { escapeHtml, readField } from "./render-utils";
 
 export type GridSortDirection = "asc" | "desc";
@@ -34,7 +35,8 @@ const gridFields = (state: SyncrelState): SchemaField[] => (
 );
 
 export const renderStructuralGrid = (state: SyncrelState, sort: GridSort | null = null): string => {
-  const view = frameworkViewState(state);
+  const cleanState = migrateLegacyFieldReferences(state);
+  const view = frameworkViewState(cleanState);
   const fields = gridFields(view);
   const rows = sortGridEntities(view, sort);
   return `
@@ -50,7 +52,7 @@ export const renderStructuralGrid = (state: SyncrelState, sort: GridSort | null 
         </div>
       </div>
       <div class="schema-workbench">
-        ${renderSchemaBuilder(state)}
+        ${renderSchemaBuilder(cleanState)}
         <div class="grid-scroll">
           <table class="strategy-grid">
             <thead>
@@ -76,7 +78,7 @@ export const renderStructuralGrid = (state: SyncrelState, sort: GridSort | null 
                   </td>
                 </tr>
               ` : rows.map((entity) => `
-                <tr data-row-id="${escapeHtml(entity.id)}" class="${entity.id === state.workspace.selectedEntityId ? "is-selected" : ""}">
+                <tr data-row-id="${escapeHtml(entity.id)}" class="${entity.id === cleanState.workspace.selectedEntityId ? "is-selected" : ""}">
                   <td class="grid-check">
                     <label class="grid-check__box" title="Select row for exports, Linear, or delete">
                       <input type="checkbox" data-export-check value="${escapeHtml(entity.id)}" aria-label="Select ${escapeHtml(entity.name)} for row actions" />

@@ -15,6 +15,7 @@ import {
   entityFrameworkCanvas,
   scopeLegacyEntitiesToFramework,
 } from "./framework-scope";
+import { migrateLegacyFieldReferences } from "./state-migrations";
 
 export interface FrameworkTemplate {
   id: FrameworkId;
@@ -121,7 +122,7 @@ const storyMapFields: SchemaField[] = [
 const revenueFields: SchemaField[] = [
   { key: "contractValue", label: "Contract Value", type: "currency" },
   { key: "clientUrgency", label: "Client Urgency", type: "select", options: ["High", "Medium", "Low"] },
-  { key: "saudiEnterprise", label: "Saudi Enterprise", type: "boolean" },
+  { key: "enterpriseAccount", label: "Enterprise Account", type: "boolean" },
   { key: "atRiskAccount", label: "At-Risk Account", type: "boolean" },
   { key: "weightedPipelineValue", label: "Weighted Pipeline Value", type: "computed", readonly: true },
 ];
@@ -649,7 +650,7 @@ export class FrameworkManager {
       return {
         ...entity,
         fields: {
-          saudiEnterprise: false,
+          enterpriseAccount: false,
           atRiskAccount: urgency === "High",
           ...entity.fields,
           contractValue,
@@ -691,7 +692,7 @@ export class FrameworkManager {
   }
 
   private withSchema(state: SyncrelState, fields: SchemaField[], relationTypes: RelationType[]): SyncrelState {
-    const next = cloneState(state);
+    const next = cloneState(migrateLegacyFieldReferences(state));
     next.schema.fields = mergeFields(next.schema.fields, fields);
     next.schema.relationTypes = mergeRelations(next.schema.relationTypes, relationTypes);
     return next;

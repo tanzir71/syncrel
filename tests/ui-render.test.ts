@@ -469,6 +469,31 @@ describe("UI render contracts", () => {
     expect(grid).not.toContain(">Reach</span>");
   });
 
+  it("does not render legacy Saudi revenue fields from persisted rooms", () => {
+    const revenueState = state();
+    revenueState.workspace.activeFramework = "revenue";
+    revenueState.workspace.enabledFrameworks = ["revenue"];
+    revenueState.schema.fields = [
+      { key: "contractValue", label: "Contract Value", type: "currency" },
+      { key: "saudiEnterprise", label: "Saudi Enterprise", type: "boolean" },
+    ];
+    revenueState.entities = [
+      {
+        ...revenueState.entities[0],
+        fields: {
+          frameworkCanvas: "revenue",
+          contractValue: 120000,
+          saudiEnterprise: true,
+        },
+      },
+    ];
+
+    const html = renderStructuralGrid(revenueState);
+
+    expect(html).toContain("Enterprise Account");
+    expect(html).not.toMatch(/saudi/i);
+  });
+
   it("keeps quick-create hover-only while the connector handle stays persistent", () => {
     const css = styles();
     const quickRule = cssRule(css, ".map-card__quick");

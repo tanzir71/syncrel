@@ -46,7 +46,7 @@ UI components call store actions:
 
 - RICE adds `reach`, `impact`, `confidence`, `effort`, `valueScore`, and `riceScore`, then plots cards by value and effort.
 - Story Mapping adds persona, backbone step, release slice, and rank fields, then lays cards by journey step and release slice.
-- Revenue adds contract value, urgency, Saudi enterprise, at-risk account, and weighted pipeline value fields, then sorts by weighted value.
+- Revenue adds contract value, urgency, enterprise account, at-risk account, and weighted pipeline value fields, then sorts by weighted value.
 
 ## Reader Polls And Handoff
 

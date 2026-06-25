@@ -201,8 +201,10 @@ describe("FrameworkManager", () => {
     const next = manager.applyTemplate(base, "revenue");
 
     expect(next.schema.fields.map((field) => field.key)).toEqual(
-      expect.arrayContaining(["contractValue", "clientUrgency", "saudiEnterprise", "atRiskAccount", "weightedPipelineValue"]),
+      expect.arrayContaining(["contractValue", "clientUrgency", "enterpriseAccount", "atRiskAccount", "weightedPipelineValue"]),
     );
+    expect(JSON.stringify(next.schema.fields)).not.toMatch(/saudi/i);
+    expect(JSON.stringify(next.entities.map((entity) => entity.fields))).not.toMatch(/saudi/i);
     expect(next.entities[0].fields.weightedPipelineValue).toBe(720000);
     expect(next.entities[1].fields.weightedPipelineValue).toBe(80000);
     expect(next.entities[0].fields.weightedPipelineValue).toBeGreaterThan(next.entities[1].fields.weightedPipelineValue as number);
