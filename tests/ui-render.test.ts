@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error This browser app does not ship Node types; Vitest still runs this contract in Node.
 import { readFileSync } from "node:fs";
-import { renderBottomToolbar, renderCommandBar, renderShell } from "../src/ui/app";
+import { renderBottomToolbar, renderCommandBar, renderFrameworkWelcome, renderShell } from "../src/ui/app";
 import { renderFrameworkLibrary } from "../src/ui/framework-library";
 import { renderSettingsPanel, renderSurveyPanel } from "../src/ui/dialogs";
 import { renderSpatialMap } from "../src/ui/spatial-map";
@@ -115,6 +115,31 @@ describe("UI render contracts", () => {
     expect(top).toContain('data-framework-nav="next"');
     expect(top).toContain('aria-label="Show all frameworks"');
     expect(top).toContain('data-tool-toggle="frameworks"');
+  });
+
+  it("renders a dismissible top-left welcome for the active framework", () => {
+    expect(renderShell()).toContain('data-region="frameworkWelcome"');
+
+    const rice = renderFrameworkWelcome(state(), null);
+    expect(rice).toContain('class="framework-welcome"');
+    expect(rice).toContain('data-framework-welcome="rice"');
+    expect(rice).toContain('aria-label="RICE scoring welcome"');
+    expect(rice).toContain("RICE scoring");
+    expect(rice).toContain("Reach");
+    expect(rice).toContain("Confidence");
+    expect(rice).toContain('data-close-framework-welcome');
+
+    expect(renderFrameworkWelcome(state(), "rice")).toBe("");
+
+    const storyMapState = state();
+    storyMapState.workspace.activeFramework = "story-map";
+    const storyMap = renderFrameworkWelcome(storyMapState, "rice");
+    expect(storyMap).toContain('data-framework-welcome="story-map"');
+    expect(storyMap).toContain("User Story Map");
+
+    const css = styles();
+    expect(css).toContain(".region--framework-welcome");
+    expect(css).toContain(".region--map,\n.region--tool,\n.region--framework-welcome");
   });
 
   it("renders selected card editing and quick-create affordances on the canvas", () => {

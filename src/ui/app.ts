@@ -37,6 +37,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
   const regions = {
     commandBar: region("commandBar"),
     bottomToolbar: region("bottomToolbar"),
+    frameworkWelcome: region("frameworkWelcome"),
     frameworks: region("frameworks"),
     map: region("map"),
     grid: region("grid"),
@@ -50,6 +51,12 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
   const render = (state: SyncrelState) => {
     paint(regions.commandBar, "commandBar", renderCommandBar(state), signature);
     paint(regions.bottomToolbar, "bottomToolbar", renderBottomToolbar(state, getActiveTool(root)), signature);
+    paint(
+      regions.frameworkWelcome,
+      "frameworkWelcome",
+      renderFrameworkWelcome(state, root.dataset.dismissedFrameworkWelcome ?? null),
+      signature,
+    );
     paint(regions.frameworks, "frameworks", renderFrameworkLibrary(state), signature);
     paint(regions.map, "map", renderSpatialMap(state), signature);
     paint(regions.grid, "grid", renderStructuralGrid(state), signature);
@@ -96,6 +103,7 @@ export const renderShell = (): string => `
       ${renderFrameworkPopoverShell()}
       <div class="workbench">
         <div class="region region--map" data-region="map"></div>
+        <div class="region region--framework-welcome" data-region="frameworkWelcome"></div>
         <div class="tool-panel-stack" data-tool-panel-stack>
           ${renderToolPanelShell("grid", "Fields")}
           ${renderToolPanelShell("spec", "Spec Doc")}
@@ -270,6 +278,49 @@ const adjacentFrameworkId = (state: SyncrelState, direction: -1 | 1): FrameworkI
   return next?.id ?? null;
 };
 
+export const renderFrameworkWelcome = (
+  state: SyncrelState,
+  dismissedFrameworkId: string | null = null,
+): string => {
+  const enabled = enabledFrameworks(state);
+  const activeId = state.workspace.activeFramework ?? enabled[0]?.id ?? null;
+  if (!activeId || activeId === dismissedFrameworkId) return "";
+
+  const framework = frameworkTemplate(activeId);
+  const fieldLabels = framework.fields
+    .filter((field) => !field.readonly)
+    .slice(0, 4)
+    .map((field) => field.label);
+
+  return `
+    <section
+      class="framework-welcome"
+      data-framework-welcome="${escapeHtml(framework.id)}"
+      role="dialog"
+      aria-modal="false"
+      aria-label="${escapeHtml(framework.label)} welcome"
+    >
+      <button
+        type="button"
+        class="framework-welcome__close"
+        data-close-framework-welcome="${escapeHtml(framework.id)}"
+        title="Close ${escapeHtml(framework.label)} welcome"
+        aria-label="Close ${escapeHtml(framework.label)} welcome"
+      >
+        ${iconSvg("close")}
+      </button>
+      <span>Framework</span>
+      <h2>${escapeHtml(framework.label)}</h2>
+      <p>${escapeHtml(framework.description)}</p>
+      ${fieldLabels.length > 0 ? `
+        <div class="framework-welcome__fields" aria-label="${escapeHtml(framework.label)} starter fields">
+          ${fieldLabels.map((label) => `<span>${escapeHtml(label)}</span>`).join("")}
+        </div>
+      ` : ""}
+    </section>
+  `;
+};
+
 export const renderBottomToolbar = (state: SyncrelState, activeTool: CanvasTool = DEFAULT_CANVAS_TOOL): string => {
   const selected = state.workspace.selectedEntityId
     ? state.entities.find((entity) => entity.id === state.workspace.selectedEntityId) ?? null
@@ -426,6 +477,14 @@ const wireEvents = (root: HTMLElement, store: SyncrelStore): void => {
     const closePanel = target.closest<HTMLElement>("[data-close-panel]");
     if (closePanel) {
       setToolPanel(root, closePanel.dataset.closePanel ?? "", false);
+      return;
+    }
+
+    const closeFrameworkWelcome = target.closest<HTMLElement>("[data-close-framework-welcome]");
+    if (closeFrameworkWelcome) {
+      root.dataset.dismissedFrameworkWelcome = closeFrameworkWelcome.dataset.closeFrameworkWelcome ?? "";
+      const welcomeRegion = root.querySelector<HTMLElement>('[data-region="frameworkWelcome"]');
+      if (welcomeRegion) welcomeRegion.innerHTML = "";
       return;
     }
 
