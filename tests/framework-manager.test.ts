@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import { FrameworkManager } from "../src/domain/framework-manager";
+import type { SyncrelEntity, SyncrelState } from "../src/domain/types";
+
+const feature = (overrides: Partial<SyncrelEntity> = {}): SyncrelEntity => ({
+  id: overrides.id ?? "feature-1",
+  type: "feature",
+  name: overrides.name ?? "Usage-based billing",
+  status: "active",
+  fields: {},
+  doc: "",
+  position: { x: 0, y: 0 },
+  createdAt: 1,
+  updatedAt: 1,
+  ...overrides,
+});
+
+const state = (entities: SyncrelEntity[] = [feature()]): SyncrelState => ({
+  version: 1,
+  workspace: {
+    id: "workspace-1",
+    name: "Acme Product Strategy",
+    room: "acme-strategy",
+    activeFramework: null,
+    selectedEntityId: null,
+    updatedAt: 1,
+  },
+  entities,
+  relations: [],
+  feedback: [],
+  votes: [],
+  schema: {
+    fields: [],
+    relationTypes: [],
+  },
+});
+
+describe("FrameworkManager", () => {
+  it("injects RICE fields and computes scores from reach, impact, confidence, and effort", () => {
+    const manager = new FrameworkManager();
+    const next = manager.applyTemplate(state([
+      feature({
+        fields: {
+          reach: 12000,
+          impact: 2,
+          confidence: 80,
+          effort: 24,
+        },
+      }),
+    ]), "rice");
+
+    expect(next.workspace.activeFramework).toBe("rice");
+    expect(next.schema.fields.map((field) => field.key)).toEqual(
+      expect.arrayContaining(["reach", "impact", "confidence", "effort", "riceScore", "valueScore"]),
+    );
+    expect(next.entities[0].fields.riceScore).toBe(800);
+    expect(next.entities[0].fields.valueScore).toBe(19200);
+    expect(next.entities[0].position.x).toBeGreaterThan(200);
+    expect(next.entities[0].position.y).toBeLessThan(500);
+  });
+
+  it("injects user story mapping metadata and lays cards by journey step and release slice", () => {
+    const manager = new FrameworkManager();
+    const next = manager.applyTemplate(state([
+      feature({ id: "f1", fields: { backboneStep: "Discover", releaseSlice: "MVP" } }),
+      feature({ id: "f2", fields: { backboneStep: "Configure", releaseSlice: "Release 1.1" } }),
+    ]), "story-map");
+
+    expect(next.schema.fields.map((field) => field.key)).toEqual(
+      expect.arrayContaining(["persona", "backboneStep", "releaseSlice", "storyMapRank"]),
+    );
+    expect(next.entities[0].position.y).toBeLessThan(next.entities[1].position.y);
+    expect(next.entities[0].doc).toContain("User Story");
+  });
+
+  it("injects revenue fields and calculates weighted pipeline value from linked feedback", () => {
+    const manager = new FrameworkManager();
+    const base = state([
+      feature({ id: "feature-1", fields: { contractValue: 120000, clientUrgency: "High" } }),
+      feature({ id: "feature-2", fields: { contractValue: 80000, clientUrgency: "Low" } }),
+    ]);
+    base.feedback = [
+      {
+        id: "fb-1",
+        entityId: "feature-1",
+        client: "Aramco",
+        source: "Meeting",
+        text: "Need exportable billing usage.",
+        status: "open",
+        weight: 5,
+        createdAt: 1,
+      },
+      {
+        id: "fb-2",
+        entityId: "feature-2",
+        client: "SMB Pilot",
+        source: "Email",
+        text: "Nice to have alert copy tweaks.",
+        status: "open",
+        weight: 1,
+        createdAt: 1,
+      },
+    ];
+
+    const next = manager.applyTemplate(base, "revenue");
+
+    expect(next.schema.fields.map((field) => field.key)).toEqual(
+      expect.arrayContaining(["contractValue", "clientUrgency", "saudiEnterprise", "atRiskAccount", "weightedPipelineValue"]),
+    );
+    expect(next.entities[0].fields.weightedPipelineValue).toBe(720000);
+    expect(next.entities[1].fields.weightedPipelineValue).toBe(80000);
+    expect(next.entities[0].fields.weightedPipelineValue).toBeGreaterThan(next.entities[1].fields.weightedPipelineValue as number);
+  });
+});
