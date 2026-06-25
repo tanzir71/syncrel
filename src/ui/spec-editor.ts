@@ -1,7 +1,7 @@
 import type { SyncrelEntity, SyncrelState } from "../domain/types";
 import { escapeHtml } from "./render-utils";
 
-export const renderSpecEditor = (state: SyncrelState): string => {
+export const renderSpecEditor = (state: SyncrelState, outlineExpanded = false): string => {
   const entity = state.workspace.selectedEntityId
     ? state.entities.find((item) => item.id === state.workspace.selectedEntityId) ?? null
     : null;
@@ -20,6 +20,7 @@ export const renderSpecEditor = (state: SyncrelState): string => {
 
   const doc = entity.doc.trim() ? entity.doc : defaultSpec(entity);
   const wordCount = wordsIn(doc);
+  const outlineId = `spec-outline-${escapeHtml(entity.id)}`;
   return `
     <section class="panel panel--spec panel--spec-immersive">
       <div class="spec-command-strip">
@@ -28,14 +29,22 @@ export const renderSpecEditor = (state: SyncrelState): string => {
           <strong>${escapeHtml(entity.name)}</strong>
         </div>
         <div class="spec-command-strip__tools">
+          <button
+            type="button"
+            class="spec-outline-toggle ${outlineExpanded ? "is-active" : ""}"
+            data-toggle-spec-outline
+            aria-controls="${outlineId}"
+            aria-expanded="${outlineExpanded ? "true" : "false"}"
+            title="${outlineExpanded ? "Hide document outline" : "Show document outline"}"
+          >Outline</button>
           <button type="button" data-spec-insert="heading">H2</button>
           <button type="button" data-spec-insert="bullet">List</button>
           <button type="button" data-spec-insert="decision">Decision</button>
           <button type="button" data-spec-insert="question">Question</button>
         </div>
       </div>
-      <div class="spec-workspace">
-        <aside class="spec-outline" aria-label="Document outline">
+      <div class="spec-workspace" ${outlineExpanded ? 'data-spec-outline-expanded="true"' : 'data-spec-outline-collapsed="true"'}>
+        <aside class="spec-outline" id="${outlineId}" data-spec-outline-panel aria-label="Document outline" aria-hidden="${outlineExpanded ? "false" : "true"}">
           <strong>Outline</strong>
           <div>${renderOutline(doc)}</div>
         </aside>

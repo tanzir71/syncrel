@@ -2115,9 +2115,13 @@ textarea::-webkit-scrollbar-thumb {
 
 .spec-workspace {
   display: grid;
-  grid-template-columns: minmax(132px, 0.3fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   min-height: 0;
   background: #ffffff;
+}
+
+.spec-workspace[data-spec-outline-expanded="true"] {
+  grid-template-columns: minmax(132px, 0.28fr) minmax(0, 1fr);
 }
 
 .panel--spec-immersive {
@@ -2180,6 +2184,16 @@ textarea::-webkit-scrollbar-thumb {
   background: #f7f8fa;
 }
 
+.spec-command-strip__tools > .spec-outline-toggle {
+  min-width: 58px;
+}
+
+.spec-command-strip__tools > .spec-outline-toggle.is-active {
+  border-color: #111318;
+  background: #111318;
+  color: #ffffff;
+}
+
 .spec-outline,
 .spec-editor-pane {
   min-width: 0;
@@ -2194,6 +2208,10 @@ textarea::-webkit-scrollbar-thumb {
   display: grid;
   grid-template-rows: 30px minmax(0, 1fr);
   border-right: 1px solid var(--line);
+}
+
+.spec-workspace:not([data-spec-outline-expanded="true"]) .spec-outline {
+  display: none;
 }
 
 .spec-outline > strong {
@@ -2767,8 +2785,13 @@ textarea::-webkit-scrollbar-thumb {
 
   .spec-workspace {
     grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(260px, 1fr);
+    grid-template-rows: minmax(260px, 1fr);
     overflow: auto;
+  }
+
+  .spec-workspace[data-spec-outline-expanded="true"] {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(260px, 1fr);
   }
 
   .spec-outline {

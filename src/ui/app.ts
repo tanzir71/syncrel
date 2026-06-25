@@ -61,7 +61,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
     paint(regions.frameworks, "frameworks", renderFrameworkLibrary(state), signature);
     paint(regions.map, "map", renderSpatialMap(state), signature);
     paint(regions.grid, "grid", renderStructuralGrid(state), signature);
-    paint(regions.spec, "spec", renderSpecEditor(state), signature);
+    paint(regions.spec, "spec", renderSpecEditor(state, isSpecOutlineExpanded(root)), signature);
     paint(regions.survey, "survey", renderSurveyPanel(state), signature);
     paint(regions.settings, "settings", renderSettingsPanel(state), signature);
     paint(regions.feedback, "feedback", renderFeedbackPanel(state), signature);
@@ -560,6 +560,11 @@ const wireEvents = (root: HTMLElement, store: SyncrelStore): void => {
     const specInsert = target.closest<HTMLElement>("[data-spec-insert]");
     if (specInsert) {
       insertSpecSnippet(root, store, specInsert.dataset.specInsert ?? "");
+      return;
+    }
+
+    if (target.closest("[data-toggle-spec-outline]")) {
+      toggleSpecOutline(root);
       return;
     }
 
@@ -1210,6 +1215,40 @@ const focusSpecEditor = (root: HTMLElement, id?: string): void => {
     const textarea = root.querySelector<HTMLTextAreaElement>(selector);
     textarea?.focus();
   }, 0);
+};
+
+const isSpecOutlineExpanded = (root: HTMLElement): boolean => (
+  root.dataset.specOutlineExpanded === "true"
+);
+
+const toggleSpecOutline = (root: HTMLElement): void => {
+  const nextExpanded = !isSpecOutlineExpanded(root);
+  if (nextExpanded) {
+    root.dataset.specOutlineExpanded = "true";
+  } else {
+    delete root.dataset.specOutlineExpanded;
+  }
+  applySpecOutlineState(root, nextExpanded);
+};
+
+const applySpecOutlineState = (root: HTMLElement, expanded: boolean): void => {
+  const workspace = root.querySelector<HTMLElement>('[data-tool-panel="spec"] .spec-workspace');
+  const outline = root.querySelector<HTMLElement>('[data-tool-panel="spec"] [data-spec-outline-panel]');
+  const toggle = root.querySelector<HTMLButtonElement>('[data-tool-panel="spec"] [data-toggle-spec-outline]');
+  if (!workspace || !outline || !toggle) return;
+
+  if (expanded) {
+    workspace.dataset.specOutlineExpanded = "true";
+    delete workspace.dataset.specOutlineCollapsed;
+  } else {
+    delete workspace.dataset.specOutlineExpanded;
+    workspace.dataset.specOutlineCollapsed = "true";
+  }
+
+  outline.setAttribute("aria-hidden", expanded ? "false" : "true");
+  toggle.setAttribute("aria-expanded", expanded ? "true" : "false");
+  toggle.setAttribute("title", expanded ? "Hide document outline" : "Show document outline");
+  toggle.classList.toggle("is-active", expanded);
 };
 
 const insertSpecSnippet = (root: HTMLElement, store: SyncrelStore, kind: string): void => {
