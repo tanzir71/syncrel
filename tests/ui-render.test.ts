@@ -72,6 +72,9 @@ describe("UI render contracts", () => {
     expect(html).toContain('data-tool-panel="survey"');
     expect(html).toContain('data-tool-panel="feedback"');
     expect(html).toContain('data-tool-panel="settings"');
+    expect(html).toContain('data-chat-panel');
+    expect(html).toContain('data-region="chat"');
+    expect(html).toContain('data-chat-form');
     expect(html).toContain('data-tutorial-layer');
   });
 
@@ -98,6 +101,13 @@ describe("UI render contracts", () => {
     expect(top).toContain('data-framework="rice"');
     expect(top).toContain('data-framework="story-map"');
     expect(top).toContain('data-tool-toggle="frameworks"');
+    expect(top).toContain('data-toggle-chat');
+    expect(top).toContain('data-share-workspace');
+    expect(top).toContain('data-start-tutorial');
+    expect(top).toContain('data-open-command');
+    expect(top).not.toContain('data-open-settings');
+    expect(top).not.toContain('data-undo');
+    expect(top).not.toContain('data-redo');
     expect(bottom).toContain('data-tool-mode="select"');
     expect(bottom).toContain('data-tool-mode="hand"');
     expect(bottom).toContain('data-tool-mode="node"');
@@ -113,10 +123,15 @@ describe("UI render contracts", () => {
     expect(bottom).toContain('data-tool-toggle="survey"');
     expect(bottom).toContain('data-tool-toggle="feedback"');
     expect(bottom).toContain('data-tool-toggle="settings"');
-    expect(bottom).toContain('data-start-tutorial');
     expect(bottom).toContain('data-zoom-out');
     expect(bottom).toContain('data-zoom-reset');
     expect(bottom).toContain('data-zoom-in');
+    expect(bottom).toContain('data-undo');
+    expect(bottom).toContain('data-redo');
+    expect(bottom).not.toContain('data-new-workspace');
+    expect(bottom).not.toContain('data-share-workspace');
+    expect(bottom).not.toContain('data-start-tutorial');
+    expect(bottom).not.toContain('data-open-command');
   });
 
   it("styles the bottom toolbar as an immersive overlay without reserving a grey layout row", () => {

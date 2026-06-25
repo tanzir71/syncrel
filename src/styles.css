@@ -516,6 +516,7 @@ textarea::-webkit-scrollbar-thumb {
 }
 
 .command-actions button {
+  position: relative;
   display: grid;
   width: 26px;
   min-height: var(--control-h-sm);
@@ -534,6 +535,134 @@ textarea::-webkit-scrollbar-thumb {
 .command-actions button:hover {
   border-color: var(--ink);
   background: var(--blue-soft);
+}
+
+.command-actions button.is-active {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.command-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -4px;
+  display: grid;
+  min-width: 12px;
+  height: 12px;
+  place-items: center;
+  border: 1px solid #ffffff;
+  background: var(--blue);
+  color: #ffffff;
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 0 2px;
+}
+
+.chat-popover[hidden] {
+  display: none;
+}
+
+.chat-popover {
+  position: fixed;
+  top: calc(var(--topbar-h) + 8px);
+  right: 10px;
+  z-index: 31;
+  display: grid;
+  width: min(340px, calc(100vw - 20px));
+  max-height: min(460px, calc(100vh - var(--topbar-h) - 26px));
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  border: 1px solid #000000;
+  background: #ffffff;
+  box-shadow: 8px 8px 0 rgba(16, 17, 20, 0.14);
+}
+
+.chat-messages {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 170px;
+  max-height: 300px;
+  overflow: auto;
+  padding: 10px;
+}
+
+.chat-empty {
+  align-self: center;
+  justify-self: center;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+
+.chat-message {
+  display: grid;
+  gap: 4px;
+  border: 1px solid var(--soft-line);
+  background: var(--panel-alt);
+  padding: 7px 8px;
+}
+
+.chat-message div {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.chat-message strong {
+  overflow: hidden;
+  font-size: var(--fs-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-message time {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.chat-message p {
+  margin: 0;
+  color: #2b3038;
+  font-size: var(--fs-body);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.chat-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px;
+  border-top: 1px solid var(--line);
+}
+
+.chat-form input {
+  height: 36px;
+  border: 0;
+}
+
+.chat-form button {
+  display: grid;
+  width: 36px;
+  min-height: 36px;
+  place-items: center;
+  border-width: 0 0 0 1px;
+  border-color: var(--line);
+  background: #ffffff;
+  color: var(--ink);
+  padding: 0;
+}
+
+.chat-form button:hover {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.chat-form svg {
+  width: 16px;
+  height: 16px;
 }
 
 .bottom-toolbar {

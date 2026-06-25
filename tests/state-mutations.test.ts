@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addFeedback,
+  addChatMessage,
   addEntity,
   addSchemaField,
   linkEntities,
@@ -125,6 +126,33 @@ describe("state mutations", () => {
       weight: 4,
     });
     expect(next.entities.find((entity) => entity.id === "feature-1")?.fields.impactScore).toBe(4);
+  });
+
+  it("adds capped room chat messages to the shared workspace state", () => {
+    const withManyMessages = {
+      ...baseState(),
+      chat: Array.from({ length: 100 }, (_, index) => ({
+        id: `chat-${index}`,
+        author: "Tanzir",
+        text: `message ${index}`,
+        createdAt: index,
+      })),
+    };
+
+    const next = addChatMessage(withManyMessages, {
+      author: "Tanzir",
+      text: "  Anyone here?  ",
+    }, 150);
+
+    expect(next.chat).toHaveLength(100);
+    expect(next.chat?.at(-1)).toMatchObject({
+      id: "chat-150",
+      author: "Tanzir",
+      text: "Anyone here?",
+      createdAt: 150,
+    });
+    expect(next.chat?.[0].id).toBe("chat-1");
+    expect(next.workspace.updatedAt).toBe(150);
   });
 
   it("adds a planned feature at a canvas position and selects it", () => {

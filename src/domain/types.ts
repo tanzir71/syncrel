@@ -111,6 +111,13 @@ export interface SurveyVote {
   receivedAt: number;
 }
 
+export interface SyncrelChatMessage {
+  id: string;
+  author: string;
+  text: string;
+  createdAt: number;
+}
+
 export interface SyncrelState {
   version: 1;
   workspace: {
@@ -128,6 +135,7 @@ export interface SyncrelState {
   relations: SyncrelRelation[];
   feedback: SyncrelFeedback[];
   votes: SurveyVote[];
+  chat?: SyncrelChatMessage[];
   schema: {
     fields: SchemaField[];
     relationTypes: RelationType[];
@@ -145,6 +153,7 @@ export const cloneState = (state: SyncrelState): SyncrelState => ({
   relations: state.relations.map((relation) => ({ ...relation })),
   feedback: state.feedback.map((item) => ({ ...item })),
   votes: state.votes.map((vote) => ({ ...vote })),
+  chat: state.chat?.map((message) => ({ ...message })),
   schema: {
     fields: state.schema.fields.map((field) => ({
       ...field,

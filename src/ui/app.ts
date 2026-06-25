@@ -14,6 +14,7 @@ let docTimer: number | null = null;
 const DRAG_THRESHOLD = 3;
 const SVG_NS = "http://www.w3.org/2000/svg";
 const TUTORIAL_KEY = "syncrel:tutorial-seen";
+const CHAT_AUTHOR_KEY = "syncrel:chat-author";
 const MAP_ZOOM_MIN = 0.35;
 const MAP_ZOOM_MAX = 2.5;
 const MAP_ZOOM_STEP = 0.15;
@@ -49,6 +50,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
     survey: region("survey"),
     settings: region("settings"),
     feedback: region("feedback"),
+    chat: region("chat"),
   };
   const signature: Record<string, string> = {};
 
@@ -69,9 +71,11 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
     paint(regions.survey, "survey", renderSurveyPanel(state), signature);
     paint(regions.settings, "settings", renderSettingsPanel(state), signature);
     paint(regions.feedback, "feedback", renderFeedbackPanel(state), signature);
+    paint(regions.chat, "chat", renderChatMessages(state), signature);
     applyMapZoom(root, getMapZoom(root));
     applyCanvasTool(root, getActiveTool(root));
     applyToolPanelState(root);
+    applyChatPanelState(root);
   };
 
   const refreshRooms = (): void => {
@@ -114,6 +118,7 @@ export const renderShell = (): string => `
     <section class="main-stage">
       <header class="command-bar" data-region="commandBar"></header>
       ${renderFrameworkPopoverShell()}
+      ${renderChatPopoverShell()}
       <div class="workbench">
         <div class="region region--map" data-region="map"></div>
         <div class="region region--framework-welcome" data-region="frameworkWelcome"></div>
@@ -138,6 +143,28 @@ export const renderShell = (): string => `
     <div class="tutorial-spotlight" data-tutorial-spotlight></div>
     <section class="tutorial-card" data-tutorial-card role="dialog" aria-modal="false" aria-label="Syncrel tutorial"></section>
   </div>
+`;
+
+const renderChatPopoverShell = (): string => `
+  <section class="chat-popover" data-chat-panel hidden>
+    <div class="tool-panel__chrome">
+      <strong>Room Chat</strong>
+      <button
+        type="button"
+        class="tool-panel__close"
+        data-close-chat
+        title="Close Room Chat"
+        aria-label="Close Room Chat"
+      >
+        ${iconSvg("close")}
+      </button>
+    </div>
+    <div class="chat-messages" data-region="chat"></div>
+    <form class="chat-form" data-chat-form>
+      <input name="message" data-chat-input autocomplete="off" placeholder="Message this room" />
+      <button type="submit" title="Send message" aria-label="Send message">${iconSvg("send")}</button>
+    </form>
+  </section>
 `;
 
 const renderFrameworkPopoverShell = (): string => `
@@ -285,16 +312,36 @@ export const renderCommandBar = (state: SyncrelState, rooms: WorkspaceRoomRecord
       <span>${escapeHtml(activeFramework?.label ?? selectedRelation?.type ?? selected?.type ?? "base")}</span>
       <strong>${escapeHtml(selectedRelation?.label ?? selected?.name ?? "No selection")}</strong>
       <div class="command-actions">
-        <button type="button" data-start-tutorial title="Start tutorial" aria-label="Start tutorial">${iconSvg("tutorial")}</button>
-        <button type="button" data-open-settings title="Settings and data tools" aria-label="Settings and data tools">${iconSvg("settings")}</button>
+        <button type="button" data-toggle-chat aria-expanded="false" title="Room chat" aria-label="Room chat">
+          ${iconSvg("chat")}
+          ${(state.chat?.length ?? 0) > 0 ? `<span class="command-badge">${Math.min(state.chat?.length ?? 0, 99)}</span>` : ""}
+        </button>
         <button type="button" data-share-workspace title="Copy workspace link" aria-label="Copy workspace link">${iconSvg("share")}</button>
-        <button type="button" data-undo title="Undo" aria-label="Undo">${iconSvg("undo")}</button>
-        <button type="button" data-redo title="Redo" aria-label="Redo">${iconSvg("redo")}</button>
+        <button type="button" data-start-tutorial title="Start tutorial" aria-label="Start tutorial">${iconSvg("tutorial")}</button>
         <button type="button" data-open-command title="Command palette" aria-label="Command palette">${iconSvg("command")}</button>
       </div>
     </div>
   `;
 };
+
+export const renderChatMessages = (state: SyncrelState): string => {
+  const messages = state.chat ?? [];
+  return messages.length === 0
+    ? `<div class="chat-empty">No messages yet.</div>`
+    : messages.map((message) => `
+      <article class="chat-message">
+        <div>
+          <strong>${escapeHtml(message.author)}</strong>
+          <time datetime="${new Date(message.createdAt).toISOString()}">${escapeHtml(formatChatTime(message.createdAt))}</time>
+        </div>
+        <p>${escapeHtml(message.text)}</p>
+      </article>
+    `).join("");
+};
+
+const formatChatTime = (createdAt: number): string => (
+  new Date(createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+);
 
 const workspaceRoomOptions = (state: SyncrelState, rooms: WorkspaceRoomRecord[]): WorkspaceRoomRecord[] => {
   const current: WorkspaceRoomRecord = {
@@ -427,12 +474,8 @@ export const renderBottomToolbar = (state: SyncrelState, activeTool: CanvasTool 
         <button type="button" class="icon-command zoom-value" data-zoom-reset title="Reset zoom" aria-label="Reset zoom"><span data-zoom-value>100%</span></button>
         <button type="button" class="icon-command" data-zoom-in title="Zoom in" aria-label="Zoom in">${iconSvg("zoomIn")}</button>
       </div>
-      <button type="button" class="icon-command" data-new-workspace title="New workspace" aria-label="New workspace">${iconSvg("new")}</button>
-      <button type="button" class="icon-command" data-share-workspace title="Copy workspace link" aria-label="Copy workspace link">${iconSvg("share")}</button>
       <button type="button" class="icon-command" data-undo title="Undo" aria-label="Undo">${iconSvg("undo")}</button>
       <button type="button" class="icon-command" data-redo title="Redo" aria-label="Redo">${iconSvg("redo")}</button>
-      <button type="button" class="icon-command" data-start-tutorial title="Start tutorial" aria-label="Start tutorial">${iconSvg("tutorial")}</button>
-      <button type="button" class="icon-command" data-open-command title="Command palette" aria-label="Command palette">${iconSvg("command")}</button>
     </div>
   `;
 };
@@ -488,9 +531,11 @@ type ToolbarIcon =
   | "spec"
   | "feedback"
   | "settings"
+  | "chat"
   | "new"
   | "share"
   | "trash"
+  | "send"
   | "undo"
   | "redo"
   | "command"
@@ -515,9 +560,11 @@ const iconSvg = (icon: ToolbarIcon): string => {
     spec: `<path d="M6 4h8l4 4v12H6V4z" /><path d="M14 4v5h4" /><path d="M9 13h6" /><path d="M9 17h5" />`,
     feedback: `<path d="M5 6h14v9H9l-4 4V6z" /><path d="M9 10h6" /><path d="M9 13h4" />`,
     settings: `<path d="M5 7h14" /><path d="M5 12h14" /><path d="M5 17h14" /><circle cx="9" cy="7" r="1.6" fill="currentColor" stroke="none" /><circle cx="15" cy="12" r="1.6" fill="currentColor" stroke="none" /><circle cx="11" cy="17" r="1.6" fill="currentColor" stroke="none" />`,
+    chat: `<path d="M5 6h14v10H9l-4 4V6z" /><path d="M9 10h6" /><path d="M9 13h4" />`,
     new: `<path d="M12 5v14" /><path d="M5 12h14" />`,
     share: `<path d="M9 15l6-6" /><path d="M10 8h6v6" /><path d="M5 6v13h13" />`,
     trash: `<path d="M5 7h14" /><path d="M10 11v6" /><path d="M14 11v6" /><path d="M8 7l1-3h6l1 3" /><path d="M7 7l1 13h8l1-13" />`,
+    send: `<path d="M4 12l16-7-7 16-2-7-7-2z" /><path d="M11 14l4-4" />`,
     undo: `<path d="M9 8H4v5" /><path d="M4 8l5 5" /><path d="M20 17a7 7 0 00-11-5" />`,
     redo: `<path d="M15 8h5v5" /><path d="M20 8l-5 5" /><path d="M4 17a7 7 0 0111-5" />`,
     command: `<circle cx="11" cy="11" r="5.5" /><path d="M16 16l3.5 3.5" />`,
@@ -575,6 +622,16 @@ const wireEvents = (
       clearPendingFrameworkWelcome(root);
       const welcomeRegion = root.querySelector<HTMLElement>('[data-region="frameworkWelcome"]');
       if (welcomeRegion) welcomeRegion.innerHTML = "";
+      return;
+    }
+
+    if (target.closest("[data-close-chat]")) {
+      closeChatPanel(root);
+      return;
+    }
+
+    if (target.closest("[data-toggle-chat]")) {
+      toggleChatPanel(root);
       return;
     }
 
@@ -657,7 +714,7 @@ const wireEvents = (
     }
 
     if (target.closest("[data-share-workspace]")) {
-      copyWorkspaceLink(root, store);
+      copyWorkspaceLink(store);
       return;
     }
 
@@ -983,6 +1040,18 @@ const wireEvents = (
       return;
     }
 
+    if (form.matches("[data-chat-form]")) {
+      event.preventDefault();
+      const input = form.querySelector<HTMLInputElement>("[data-chat-input]");
+      const text = input?.value ?? "";
+      if (!text.trim()) return;
+      store.addChatMessage({ author: chatAuthorName(), text });
+      form.reset();
+      openChatPanel(root);
+      window.setTimeout(() => focusChatInput(root), 0);
+      return;
+    }
+
     if (form.matches("[data-feedback-form]")) {
       event.preventDefault();
       const selected = selectedEntity(store.getState());
@@ -1092,6 +1161,7 @@ const wireEvents = (
     const key = event.key.toLowerCase();
     const mod = event.metaKey || event.ctrlKey;
     if (event.key === "Escape" && !isTextEditingActive()) {
+      if (closeChatPanel(root)) return;
       if (closeToolPanels(root)) return;
       const state = store.getState();
       if (state.workspace.selectedEntityId || state.workspace.selectedRelationId) {
@@ -1148,6 +1218,49 @@ export const workspaceUrlForRoom = (room: string, href = window.location.href): 
 };
 
 const isValidWorkspaceRoom = (room: string): boolean => /^[a-zA-Z0-9_-]{1,64}$/.test(room);
+
+const toggleChatPanel = (root: HTMLElement): void => {
+  if (root.dataset.chatOpen === "true") {
+    closeChatPanel(root);
+  } else {
+    openChatPanel(root);
+  }
+};
+
+const openChatPanel = (root: HTMLElement): void => {
+  root.dataset.chatOpen = "true";
+  applyChatPanelState(root);
+  window.setTimeout(() => focusChatInput(root), 0);
+};
+
+const closeChatPanel = (root: HTMLElement): boolean => {
+  const wasOpen = root.dataset.chatOpen === "true";
+  delete root.dataset.chatOpen;
+  applyChatPanelState(root);
+  return wasOpen;
+};
+
+const applyChatPanelState = (root: HTMLElement): void => {
+  const open = root.dataset.chatOpen === "true";
+  const panel = root.querySelector<HTMLElement>("[data-chat-panel]");
+  if (panel) panel.hidden = !open;
+  root.querySelectorAll<HTMLButtonElement>("[data-toggle-chat]").forEach((button) => {
+    button.classList.toggle("is-active", open);
+    button.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+};
+
+const focusChatInput = (root: HTMLElement): void => {
+  root.querySelector<HTMLInputElement>("[data-chat-input]")?.focus();
+};
+
+const chatAuthorName = (): string => {
+  const existing = localStorage.getItem(CHAT_AUTHOR_KEY);
+  if (existing) return existing;
+  const name = `Guest ${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+  localStorage.setItem(CHAT_AUTHOR_KEY, name);
+  return name;
+};
 
 const toggleToolPanel = (root: HTMLElement, name: string): void => {
   setToolPanel(root, name);
@@ -1684,14 +1797,12 @@ const writeLinearExport = (root: HTMLElement, store: SyncrelStore): void => {
   writeUtility(root, store.exportLinear(checkedEntityIds(root, store.getState())));
 };
 
-const copyWorkspaceLink = (root: HTMLElement, store: SyncrelStore): void => {
+const copyWorkspaceLink = (store: SyncrelStore): void => {
   const url = new URL(window.location.href);
   url.searchParams.set("room", store.getState().workspace.room);
   const link = url.toString();
   const write = navigator.clipboard?.writeText(link);
   if (write) void write.catch(() => undefined);
-  openToolPanel(root, "settings");
-  writeUtility(root, link);
 };
 
 const nextEntityPosition = (state: SyncrelState): { x: number; y: number } => {

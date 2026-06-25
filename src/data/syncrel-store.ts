@@ -19,6 +19,8 @@ import {
   selectEntity,
   selectRelation,
   addSchemaField,
+  addChatMessage,
+  type ChatMessageInput,
   type EntityInput,
   type EntityPatch,
   type FeedbackInput,
@@ -142,6 +144,10 @@ export class SyncrelStore {
 
   addFeedback(input: FeedbackInput): void {
     this.setState(addFeedback(this.getState(), input));
+  }
+
+  addChatMessage(input: ChatMessageInput): void {
+    this.setState(addChatMessage(this.getState(), input));
   }
 
   addSchemaField(input: SchemaFieldInput): void {

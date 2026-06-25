@@ -7,6 +7,7 @@ import {
   type FrameworkId,
   type RelationPatch,
   type SchemaField,
+  type SyncrelChatMessage,
   type SyncrelFeedback,
   type SyncrelRelation,
   type SyncrelState,
@@ -55,6 +56,13 @@ export interface SchemaFieldInput {
   readonly?: boolean;
   description?: string;
 }
+
+export interface ChatMessageInput {
+  author: string;
+  text: string;
+}
+
+const CHAT_MESSAGE_LIMIT = 100;
 
 export const selectEntity = (state: SyncrelState, entityId: string | null, now = Date.now()): SyncrelState => {
   const next = cloneState(state);
@@ -283,6 +291,25 @@ export const addFeedback = (state: SyncrelState, input: FeedbackInput, now = Dat
       updatedAt: now,
     };
   });
+  next.workspace.updatedAt = now;
+  return next;
+};
+
+export const addChatMessage = (
+  state: SyncrelState,
+  input: ChatMessageInput,
+  now = Date.now(),
+): SyncrelState => {
+  const text = input.text.trim();
+  if (!text) return state;
+  const next = cloneState(state);
+  const message: SyncrelChatMessage = {
+    id: `chat-${now}`,
+    author: input.author.trim() || "Guest",
+    text,
+    createdAt: now,
+  };
+  next.chat = [...(next.chat ?? []), message].slice(-CHAT_MESSAGE_LIMIT);
   next.workspace.updatedAt = now;
   return next;
 };
