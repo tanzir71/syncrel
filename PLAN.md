@@ -31,7 +31,7 @@ The blocker today is not features, it is **feel**. Syncrel is meant primarily as
 | **Cycle** | Feedback hub on autopilot | AI feedback capture/processing, Slack/Intercom/HubSpot/calls, deep Linear & GitHub loop | **Acquired by Atlassian; product sunsetting (≈Oct 2025)** — folding into Jira; customers migrating | — |
 | **Eraser / Miro / tldraw / React Flow** | Canvas & diagrams | Eraser = sharp technical diagrams; Miro = collaborative whiteboard; tldraw = high‑perf infinite‑canvas SDK with multiplayer; React Flow = node‑graph with built‑in pan/zoom/drag and **virtualization** | Generic canvases aren't product‑data‑aware — Syncrel's constraint to keep the map entity/relation‑specific is correct | — |
 
-**Reading of the market.** Productboard owns "customer‑centric roadmapping"; Aha! owns enterprise strategy; Dovetail owns research; Fibery owns "flexible connected workspace." Prioritization frameworks (RICE et al.) are now table stakes. AI feedback summarization is becoming standard. The Cycle exit removes a beloved, design‑forward, Linear‑integrated feedback tool from the independent market.
+**Reading of the market.** Productboard owns "customer‑centric roadmapping"; Aha! owns enterprise strategy; Dovetail owns research; Fibery owns "flexible connected workspace." Prioritization frameworks (RICE et al.) are now table stakes (Syncrel's exhaustive framework library: §8). AI feedback summarization is becoming standard. The Cycle exit removes a beloved, design‑forward, Linear‑integrated feedback tool from the independent market.
 
 ---
 
@@ -134,7 +134,53 @@ Today Syncrel is one fixed layout — map + grid + spec + feedback — over a si
 
 ---
 
-## 8. Feature roadmap (Now / Next / Later)
+## 8. Framework library (exhaustive)
+
+Syncrel's `FrameworkManager` does three things per template: **inject schema fields**, **compute derived fields**, and **lay out the map** (axes / positions). Productboard and Airfocus compete largely on "supports every framework," so the catalogue below is the exhaustive target set Syncrel can ship as templates. **Implemented today:** RICE, User Story Mapping, Revenue Assignment. Two structural advantages: Syncrel's entity types (`goal · actor · impact · feature · deliverable`) **are literally Impact Mapping**, and a single **data-driven weighted-score engine** (fields + formula + layout axes) collapses most scoring frameworks into one mechanism — so most rows below are cheap once the engine is config-driven.
+
+**A. Prioritization & scoring** (weighted-formula family — one shared engine)
+
+- **RICE** — Reach × Impact × Confidence ÷ Effort. _Implemented._
+- **ICE** — Impact × Confidence × Ease (lightweight RICE).
+- **Value vs. Effort** — 2×2 map by value and effort (quick wins / big bets / fill-ins / time-sinks).
+- **Weighted Scoring** — configurable weighted criteria → composite score (the generic engine the others reduce to; Airfocus's core).
+- **WSJF** — Weighted Shortest Job First = Cost of Delay ÷ Job Size (SAFe).
+- **Cost of Delay / CD3** — economic urgency; CD3 = CoD ÷ duration.
+- **MoSCoW** — Must / Should / Could / Won't (categorical buckets).
+- **Kano** — Basic / Performance / Excitement from functional‑vs‑delight survey pairs (ties to the no‑login survey).
+- **Opportunity Scoring (ODI)** — importance vs. satisfaction gap (Ulwick / outcome‑driven innovation).
+- **Eisenhower** — Urgent × Important 2×2.
+- **Impact vs. Effort** — classic effort matrix.
+- **Buy‑a‑Feature / Priority Poker** — collaborative budget/voting prioritization (reuses survey packets).
+- **Stack / forced ranking** — single ordered list.
+- **PIE / PXL** — experiment (CRO) prioritization: Potential, Importance, Ease.
+
+**B. Discovery & outcome**
+
+- **Impact Mapping** — goal → actor → impact → deliverable. _Native to the data model — effectively already the schema; ship as a first‑class layout._
+- **User Story Mapping** — persona → backbone steps → release slices. _Implemented._
+- **Opportunity Solution Tree** — outcome → opportunities → solutions → experiments (Teresa Torres, continuous discovery).
+- **Jobs To Be Done (JTBD)** — job statements + desired outcomes.
+- **North Star Framework** — North Star Metric + input metrics, with work mapped to inputs.
+- **OKRs** — Objectives → Key Results; link features/deliverables as bets toward KRs.
+- **GIST** — Goals, Ideas, Step‑projects, Tasks.
+- **HEART** — Happiness, Engagement, Adoption, Retention, Task success (Google UX metrics).
+- **AARRR ("Pirate")** — Acquisition → Activation → Retention → Referral → Revenue.
+
+**C. Strategy & business model**
+
+- **Revenue Assignment** — contract value, urgency, at‑risk account, weighted pipeline (regional/enterprise framing). _Implemented._
+- **Now / Next / Later** — horizon roadmap framing.
+- **Three Horizons** — H1 / H2 / H3 portfolio balance.
+- **Lean Canvas / Business Model Canvas** — one‑surface strategy canvas (fits a multi‑surface Board, §7).
+- **Value Proposition Canvas** — jobs / pains / gains ↔ products.
+- **SWOT** and **Porter's Five Forces** — situational / strategic canvases.
+
+**Implementation note.** Make a framework a **data record, not code**: `{ fields[], formula, layout: { xAxis, yAxis | swimlanes }, defaults }`. RICE / ICE / WSJF / weighted then differ only by formula and axes; MoSCoW / Eisenhower / Kano are categorical layouts; Impact Mapping and Story Mapping are relation/lane layouts. This turns "support every framework" from a backlog into configuration — a concrete edge over heavier competitors — and lets teams clone and customize their own.
+
+---
+
+## 9. Feature roadmap (Now / Next / Later)
 
 Context: Syncrel is built **primarily for internal team use**, so this roadmap is reordered by **ease of build** (you'll start the _Now_ items soon) and **sharing/collaboration is pulled forward**. Effort tags: **S** = small (hours–day), **M** = medium (days), **L** = larger (week+).
 
@@ -174,7 +220,7 @@ Most of the sharing primitive already exists — workspaces are scoped by `?room
 
 ---
 
-## 9. What shipped & how to use it
+## 10. What shipped & how to use it
 
 - **Density/UI, canvas drag + draw‑to‑connect, incremental rendering, sync prototype** — all committed to git (baseline → improvements → perf/sync) and verified: `npm run build` (tsc + vite) and `npm test` (11/11) pass.
 - **Flags:** `?wss=wss://host` enables central‑relay sync; `?p2p=1|0` forces/disables WebRTC; `?room=<id>` selects a workspace.
@@ -182,7 +228,7 @@ Most of the sharing primitive already exists — workspaces are scoped by `?room
 
 ---
 
-## 10. Engineering next steps
+## 11. Engineering next steps
 
 1. Land P1 (keyed reconcile + structural sharing) — removes the remaining whole‑region/whole‑state work.
 2. Migrate to the granular CRDT model (§6 Phase 2); wire deep observers to keyed DOM updates.
