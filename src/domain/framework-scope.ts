@@ -38,7 +38,7 @@ export const frameworkViewState = (state: SyncrelState): SyncrelState => {
   const visibleRelationIds = new Set(relations.map((relation) => relation.id));
   const selectedEntityId = state.workspace.selectedEntityId && visibleEntityIds.has(state.workspace.selectedEntityId)
     ? state.workspace.selectedEntityId
-    : entities[0]?.id ?? null;
+    : null;
   const selectedRelationId = state.workspace.selectedRelationId && visibleRelationIds.has(state.workspace.selectedRelationId)
     ? state.workspace.selectedRelationId
     : null;

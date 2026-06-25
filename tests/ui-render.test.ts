@@ -6,6 +6,7 @@ import {
   renderCommandBar,
   renderFrameworkWelcome,
   renderShell,
+  emptyCanvasClickEffect,
   shouldKeepToolPanelOnCanvasClick,
   tutorialCardPosition,
   workspaceShareLink,
@@ -404,6 +405,10 @@ describe("UI render contracts", () => {
 
     expect(html).toContain('data-entity-inspector="feature-1"');
     expect(html).toContain('data-close-inspector');
+    expect(html).toContain('class="map-card__delete" data-close-inspector');
+    expect(html).toContain('title="Close selected card"');
+    expect(html).toContain('aria-label="Close selected card"');
+    expect(html).not.toContain('data-delete-entity="feature-1"');
     expect(html).toContain('data-inspector-name="feature-1"');
     expect(html).toContain('data-inline-title="feature-1"');
     expect(html).toContain('class="map-card__spec"');
@@ -836,6 +841,22 @@ describe("UI render contracts", () => {
     expect(shouldKeepToolPanelOnCanvasClick("grid")).toBe(true);
     expect(shouldKeepToolPanelOnCanvasClick("settings")).toBe(false);
     expect(shouldKeepToolPanelOnCanvasClick("")).toBe(false);
+    expect(emptyCanvasClickEffect("spec", false)).toEqual({ closePanels: false, clearSelection: true });
+    expect(emptyCanvasClickEffect("grid", false)).toEqual({ closePanels: false, clearSelection: true });
+    expect(emptyCanvasClickEffect("settings", false)).toEqual({ closePanels: true, clearSelection: true });
+    expect(emptyCanvasClickEffect("", false)).toEqual({ closePanels: true, clearSelection: true });
+    expect(emptyCanvasClickEffect("spec", true)).toEqual({ closePanels: false, clearSelection: false });
+  });
+
+  it("does not auto-select a framework card after the selection is cleared", () => {
+    const cleanState = state();
+    cleanState.workspace.selectedEntityId = null;
+
+    const html = renderSpatialMap(cleanState);
+
+    expect(html).not.toContain("is-selected");
+    expect(html).not.toContain("data-entity-inspector");
+    expect(html).not.toContain("data-close-inspector");
   });
 
   it("renders the spec as an Eraser-style technical doc editor", () => {

@@ -1028,9 +1028,9 @@ const wireEvents = (
       event instanceof MouseEvent &&
       !target.closest("[data-card-id], [data-relation-id], input, textarea, select, button, form")
     ) {
-      if (shouldKeepToolPanelOnCanvasClick(root.dataset.openToolPanel)) return;
-      closeToolPanels(root);
-      if (surface.dataset.justPanned !== "1") store.select(null);
+      const effect = emptyCanvasClickEffect(root.dataset.openToolPanel, surface.dataset.justPanned === "1");
+      if (effect.closePanels) closeToolPanels(root);
+      if (effect.clearSelection) store.select(null);
     }
   });
 
@@ -1648,6 +1648,17 @@ const openToolPanel = (root: HTMLElement, name: string): void => {
 export const shouldKeepToolPanelOnCanvasClick = (openPanel: string | null | undefined): boolean => (
   openPanel === "spec" || openPanel === "grid"
 );
+
+export const emptyCanvasClickEffect = (
+  openPanel: string | null | undefined,
+  justPanned: boolean,
+): { closePanels: boolean; clearSelection: boolean } => {
+  if (justPanned) return { closePanels: false, clearSelection: false };
+  return {
+    closePanels: !shouldKeepToolPanelOnCanvasClick(openPanel),
+    clearSelection: true,
+  };
+};
 
 const getGridSort = (root: HTMLElement): GridSort | null => {
   const key = root.dataset.gridSortActiveKey;
