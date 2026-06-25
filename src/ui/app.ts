@@ -602,6 +602,13 @@ const wireEvents = (root: HTMLElement, store: SyncrelStore): void => {
       return;
     }
 
+    if (target.closest("[data-delete-checked-entities]")) {
+      for (const entityId of checkedGridEntityIds(root)) {
+        store.removeEntity(entityId);
+      }
+      return;
+    }
+
     const relationHit = target.closest<SVGElement>("[data-relation-id]");
     if (relationHit) {
       store.selectRelation(relationHit.dataset.relationId ?? null);
@@ -747,6 +754,13 @@ const wireEvents = (root: HTMLElement, store: SyncrelStore): void => {
 
     if (target instanceof HTMLInputElement && target.dataset.gridName !== undefined) {
       store.patchEntity(target.dataset.gridName, { name: target.value });
+      return;
+    }
+
+    if (target instanceof HTMLInputElement && target.dataset.exportCheckAll !== undefined) {
+      for (const input of root.querySelectorAll<HTMLInputElement>("[data-export-check]")) {
+        input.checked = target.checked;
+      }
       return;
     }
 
@@ -1582,11 +1596,15 @@ const isTextEditingActive = (): boolean => {
 };
 
 const checkedEntityIds = (root: HTMLElement, state: SyncrelState): string[] => {
-  const checked = Array.from(root.querySelectorAll<HTMLInputElement>("[data-export-check]:checked")).map((input) => input.value);
+  const checked = checkedGridEntityIds(root);
   if (checked.length > 0) return checked;
   const selected = selectedEntity(state);
   return selected ? [selected.id] : state.entities.slice(0, 3).map((entity) => entity.id);
 };
+
+const checkedGridEntityIds = (root: HTMLElement): string[] => (
+  Array.from(root.querySelectorAll<HTMLInputElement>("[data-export-check]:checked")).map((input) => input.value)
+);
 
 const writeUtility = (root: HTMLElement, value: string): void => {
   const output = root.querySelector<HTMLTextAreaElement>("[data-utility-output]");

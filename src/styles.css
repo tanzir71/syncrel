@@ -1900,6 +1900,27 @@ textarea::-webkit-scrollbar-thumb {
   min-height: 0;
 }
 
+.grid-panel-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+}
+
+.grid-panel-actions button {
+  min-height: var(--control-h-sm);
+  border-color: var(--line);
+  background: #ffffff;
+  color: var(--ink);
+  font-size: var(--fs-meta);
+  padding: 0 8px;
+}
+
+.grid-panel-actions button:hover {
+  border-color: var(--ink);
+  background: var(--blue-soft);
+}
+
 .schema-builder {
   display: grid;
   grid-template-columns: minmax(120px, 1fr) 106px minmax(140px, 1fr) minmax(110px, 0.8fr) 84px 88px 84px minmax(160px, 1fr);
@@ -1936,6 +1957,10 @@ textarea::-webkit-scrollbar-thumb {
   grid-template-columns: 15px minmax(0, 1fr);
   align-items: center;
   min-height: var(--control-h);
+}
+
+.schema-check input {
+  justify-self: center;
 }
 
 .schema-builder button {
@@ -2033,13 +2058,52 @@ textarea::-webkit-scrollbar-thumb {
 }
 
 .grid-check {
-  width: 26px;
+  width: 34px;
   text-align: center;
 }
 
-.grid-check input {
+.grid-check__box {
+  display: grid;
+  width: 100%;
+  height: 27px;
+  place-items: center;
+}
+
+.strategy-grid thead .grid-check__box {
+  height: 26px;
+}
+
+.strategy-grid input[type="checkbox"] {
+  display: block;
   width: 13px;
   height: 13px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.grid-row-actions {
+  width: 96px;
+  text-align: center;
+}
+
+.strategy-grid td.grid-row-actions {
+  padding: 0 5px;
+}
+
+.grid-row-actions button {
+  min-height: var(--control-h-sm);
+  border: 1px solid var(--line);
+  background: #ffffff;
+  color: var(--ink);
+  font-size: var(--fs-meta);
+  padding: 0 7px;
+}
+
+.grid-row-actions button:hover {
+  border-color: var(--red);
+  background: #fff1f1;
+  color: var(--red);
 }
 
 .readonly-cell,

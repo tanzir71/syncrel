@@ -281,6 +281,7 @@ describe("UI render contracts", () => {
 
   it("renders a schema builder in the Fields panel instead of only row editing", () => {
     const html = renderStructuralGrid(state());
+    const css = styles();
 
     expect(html).toContain("Schema builder");
     expect(html).toContain('data-schema-form');
@@ -290,6 +291,16 @@ describe("UI render contracts", () => {
     expect(html).toContain('data-schema-default');
     expect(html).toContain('data-schema-required');
     expect(html).toContain('data-add-field');
+    expect(html).toContain('class="grid-panel-actions"');
+    expect(html).toContain('data-add-entity');
+    expect(html).toContain('data-delete-checked-entities');
+    expect(html).toContain('data-export-check-all');
+    expect(html).toContain('aria-label="Select all rows for row actions"');
+    expect(html).toContain('title="Select row for exports, surveys, Linear, or delete"');
+    expect(html).toContain('data-delete-entity="feature-1"');
+    expect(html).toContain('class="grid-row-actions"');
+    expect(css).toContain(".grid-check__box {");
+    expect(css).toContain(".strategy-grid input[type=\"checkbox\"]");
   });
 
   it("renders bottom panels with close buttons, keeping only active Fields immersive", () => {

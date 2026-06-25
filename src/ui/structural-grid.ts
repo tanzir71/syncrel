@@ -26,8 +26,12 @@ export const renderStructuralGrid = (state: SyncrelState): string => {
     <section class="panel panel--grid">
       <div class="panel-head">
         <div>
-          <h2>Structural Grid</h2>
-          <span>${state.workspace.activeFramework ?? "base"} schema · editable cells</span>
+          <h2>Fields</h2>
+          <span>${state.workspace.activeFramework ?? "base"} schema + entity rows</span>
+        </div>
+        <div class="grid-panel-actions" aria-label="Entity row actions">
+          <button type="button" data-add-entity title="Create entity">New entity</button>
+          <button type="button" data-delete-checked-entities title="Delete checked rows">Delete checked</button>
         </div>
       </div>
       <div class="schema-workbench">
@@ -36,24 +40,33 @@ export const renderStructuralGrid = (state: SyncrelState): string => {
           <table class="strategy-grid">
             <thead>
               <tr>
-                <th class="grid-check"></th>
+                <th class="grid-check">
+                  <label class="grid-check__box" title="Select all rows for exports, surveys, Linear, or delete">
+                    <input type="checkbox" data-export-check-all aria-label="Select all rows for row actions" />
+                  </label>
+                </th>
                 ${fields.map((field) => `<th>${escapeHtml(field.label)}</th>`).join("")}
+                <th class="grid-row-actions">Actions</th>
               </tr>
             </thead>
             <tbody>
               ${state.entities.length === 0 ? `
                 <tr>
-                  <td colspan="${fields.length + 1}">
+                  <td colspan="${fields.length + 2}">
                     <div class="grid-empty">
                       <strong>No rows yet</strong>
-                      <span>Create an entity on the map; the same item appears here for structured edits.</span>
-                      <button type="button" data-add-entity title="Create feature" aria-label="Create feature">+</button>
+                      <span>Create an entity here or on the canvas; the same item appears everywhere.</span>
+                      <button type="button" data-add-entity title="Create entity" aria-label="Create entity">+</button>
                     </div>
                   </td>
                 </tr>
               ` : state.entities.map((entity) => `
                 <tr data-row-id="${escapeHtml(entity.id)}" class="${entity.id === state.workspace.selectedEntityId ? "is-selected" : ""}">
-                  <td class="grid-check"><input type="checkbox" data-export-check value="${escapeHtml(entity.id)}" aria-label="Select ${escapeHtml(entity.name)}" /></td>
+                  <td class="grid-check">
+                    <label class="grid-check__box" title="Select row for exports, surveys, Linear, or delete">
+                      <input type="checkbox" data-export-check value="${escapeHtml(entity.id)}" aria-label="Select ${escapeHtml(entity.name)} for row actions" />
+                    </label>
+                  </td>
                   ${fields.map((field) => {
                     if (field.key === "name") {
                       return `<td><input data-grid-name="${escapeHtml(entity.id)}" value="${escapeHtml(entity.name)}" /></td>`;
@@ -75,6 +88,9 @@ export const renderStructuralGrid = (state: SyncrelState): string => {
                     }
                     return `<td><input data-field-key="${escapeHtml(field.key)}" data-field-entity="${escapeHtml(entity.id)}" value="${escapeHtml(readField(entity, field.key))}" /></td>`;
                   }).join("")}
+                  <td class="grid-row-actions">
+                    <button type="button" data-delete-entity="${escapeHtml(entity.id)}" title="Delete ${escapeHtml(entity.name)}" aria-label="Delete ${escapeHtml(entity.name)}">Delete</button>
+                  </td>
                 </tr>
               `).join("")}
             </tbody>
