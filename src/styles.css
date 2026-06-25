@@ -345,12 +345,17 @@ textarea::-webkit-scrollbar-thumb {
   flex: 1 1 auto;
   grid-template-columns: repeat(var(--visible-framework-count, 3), minmax(72px, 1fr));
   min-width: 0;
+  border-right: 1px solid #000000;
 }
 
 .framework-topbar__tab {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.framework-topbar__tab:last-child {
+  border-right: 0;
 }
 
 .framework-topbar button:hover,

@@ -225,12 +225,15 @@ describe("UI render contracts", () => {
 
   it("styles framework tab strips as compact controls without black filler", () => {
     const css = styles();
+    const tabsRule = cssRule(css, ".framework-topbar__tabs");
 
     expect(css).toContain(".framework-topbar__tabs");
     expect(css).toContain("justify-content: stretch;");
     expect(css).toContain("flex: 1 1 auto;");
     expect(css).toContain("grid-template-columns: repeat(var(--visible-framework-count, 3), minmax(72px, 1fr));");
     expect(css).toContain("width: min(100%, 382px);");
+    expect(tabsRule).toContain("border-right: 1px solid #000000;");
+    expect(css).toContain(".framework-topbar__tab:last-child {\n  border-right: 0;\n}");
     expect(css).toContain(".framework-topbar > button:last-child {\n  border-right: 0;\n}");
     expect(css).not.toContain(".framework-topbar button:last-child {\n  border-right: 0;\n}");
     expect(css).toContain(".framework-tabs {");
