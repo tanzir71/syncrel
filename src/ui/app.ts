@@ -11,61 +11,102 @@ let docTimer: number | null = null;
 const DRAG_THRESHOLD = 3;
 const SVG_NS = "http://www.w3.org/2000/svg";
 
+// The app renders a static shell once, then repaints only the regions whose
+// HTML actually changed. This replaces the previous full innerHTML rebuild on
+// every keystroke/drag — the single largest source of UI lag.
 export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
+  root.innerHTML = renderShell();
+
+  const region = (name: string): HTMLElement => {
+    const el = root.querySelector<HTMLElement>(`[data-region="${name}"]`);
+    if (!el) throw new Error(`Missing region: ${name}`);
+    return el;
+  };
+  const regions = {
+    commandBar: region("commandBar"),
+    map: region("map"),
+    grid: region("grid"),
+    spec: region("spec"),
+    utility: region("utility"),
+    feedback: region("feedback"),
+  };
+  const signature: Record<string, string> = {};
+
   const render = (state: SyncrelState) => {
-    // Preserve caret/focus across full re-renders so typing in the spec doc or
-    // a grid cell is never interrupted by an incoming state update.
-    const focus = captureFocus(root);
-    root.innerHTML = renderApp(state);
-    wireApp(root, store, state);
-    restoreFocus(root, focus);
+    paint(regions.commandBar, "commandBar", renderCommandBar(state), signature);
+    paint(regions.map, "map", renderSpatialMap(state), signature);
+    paint(regions.grid, "grid", renderStructuralGrid(state), signature);
+    paint(regions.spec, "spec", renderSpecEditor(state), signature);
+    paint(regions.utility, "utility", renderUtilityDock(state), signature);
+    paint(regions.feedback, "feedback", renderFeedbackPanel(state), signature);
   };
 
+  wireEvents(root, store);
   store.subscribe(render);
 
   window.addEventListener("beforeunload", () => store.destroy(), { once: true });
 };
 
-const renderApp = (state: SyncrelState): string => {
+// Only a *text-editing* control holding focus blocks a repaint, so a caret is
+// never wiped mid-keystroke. Buttons, selects and checkboxes repaint freely.
+const holdsTextFocus = (el: HTMLElement): boolean => {
+  const active = document.activeElement;
+  return (
+    active instanceof HTMLElement &&
+    el.contains(active) &&
+    active.matches("textarea, input:not([type=checkbox]):not([type=radio])")
+  );
+};
+
+const paint = (el: HTMLElement, key: string, html: string, signature: Record<string, string>): void => {
+  if (signature[key] === html) return; // region unchanged — skip all DOM work
+  if (holdsTextFocus(el)) return; // don't clobber the field being typed in
+  signature[key] = html;
+  el.innerHTML = html;
+};
+
+const renderShell = (): string => `
+  <main class="app-shell">
+    <nav class="rail" aria-label="Workspace navigation">
+      <div class="brand-mark">S</div>
+      <button class="rail-button is-active" title="Strategy" aria-label="Strategy">◇</button>
+      <button class="rail-button" title="Survey" aria-label="Survey">↗</button>
+      <button class="rail-button" title="Export" aria-label="Export">⎋</button>
+    </nav>
+    <section class="main-stage">
+      <header class="command-bar" data-region="commandBar"></header>
+      <div class="workbench">
+        <div class="left-stack">
+          <div class="region" data-region="map"></div>
+          <div class="region" data-region="grid"></div>
+        </div>
+        <div class="right-stack">
+          <div class="region" data-region="spec"></div>
+          <div class="region" data-region="utility"></div>
+        </div>
+        <div class="region" data-region="feedback"></div>
+      </div>
+    </section>
+  </main>
+`;
+
+const renderCommandBar = (state: SyncrelState): string => {
   const selected = selectedEntity(state);
   return `
-    <main class="app-shell">
-      <nav class="rail" aria-label="Workspace navigation">
-        <div class="brand-mark">S</div>
-        <button class="rail-button is-active" title="Strategy" aria-label="Strategy">◇</button>
-        <button class="rail-button" title="Survey" aria-label="Survey">↗</button>
-        <button class="rail-button" title="Export" aria-label="Export">⎋</button>
-      </nav>
-      <section class="main-stage">
-        <header class="command-bar">
-          <div class="workspace-title">
-            <strong>Syncrel</strong>
-            <span>${escapeHtml(state.workspace.name)}</span>
-            <code>?room=${escapeHtml(state.workspace.room)}</code>
-          </div>
-          <div class="framework-switcher">
-            ${frameworkButton("rice", "RICE", state.workspace.activeFramework)}
-            ${frameworkButton("story-map", "Story Map", state.workspace.activeFramework)}
-            ${frameworkButton("revenue", "Revenue", state.workspace.activeFramework)}
-          </div>
-          <div class="selection-readout">
-            <span>${escapeHtml(selected?.type ?? "entity")}</span>
-            <strong>${escapeHtml(selected?.name ?? "No selection")}</strong>
-          </div>
-        </header>
-        <div class="workbench">
-          <div class="left-stack">
-            ${renderSpatialMap(state)}
-            ${renderStructuralGrid(state)}
-          </div>
-          <div class="right-stack">
-            ${renderSpecEditor(state)}
-            ${renderUtilityDock(state)}
-          </div>
-          ${renderFeedbackPanel(state)}
-        </div>
-      </section>
-    </main>
+    <div class="workspace-title">
+      <strong>Syncrel</strong>
+      <span>${escapeHtml(state.workspace.name)}</span>
+      <code>?room=${escapeHtml(state.workspace.room)}</code>
+    </div>
+    <div class="framework-switcher">
+      ${frameworkButton("rice", "RICE", state.workspace.activeFramework)}
+      ${frameworkButton("story-map", "Story Map", state.workspace.activeFramework)}
+      ${frameworkButton("revenue", "Revenue", state.workspace.activeFramework)}
+    </div>
+    <div class="selection-readout">
+      <span>${escapeHtml(selected?.type ?? "entity")}</span>
+      <strong>${escapeHtml(selected?.name ?? "No selection")}</strong>
+    </div>
   `;
 };
 
@@ -73,114 +114,161 @@ const frameworkButton = (id: FrameworkId, label: string, active: FrameworkId | n
   <button type="button" data-framework="${id}" class="${active === id ? "is-active" : ""}">${label}</button>
 `;
 
-const wireApp = (root: HTMLElement, store: SyncrelStore, state: SyncrelState): void => {
-  // Grid rows select on click, but never when the click lands on an editable
-  // control (so focusing a cell to type does not trigger a re-render), and only
-  // when the selection actually changes.
-  root.querySelectorAll<HTMLElement>("[data-row-id]").forEach((element) => {
-    element.addEventListener("click", (event) => {
-      if (event.target instanceof HTMLElement && event.target.closest("input, select, textarea, button, label")) {
-        return;
+// ---------------------------------------------------------------------------
+// Event delegation: listeners are attached once to the root and survive region
+// repaints, so we never re-bind handlers after a render.
+// ---------------------------------------------------------------------------
+
+const wireEvents = (root: HTMLElement, store: SyncrelStore): void => {
+  root.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) return;
+
+    const framework = target.closest<HTMLElement>("[data-framework]");
+    if (framework) {
+      store.applyFramework(framework.dataset.framework as FrameworkId);
+      return;
+    }
+
+    if (target.closest("[data-generate-survey]")) {
+      const state = store.getState();
+      const ids = checkedEntityIds(root, state);
+      const audience = root.querySelector<HTMLInputElement>("[data-survey-audience]")?.value ?? "External council";
+      writeUtility(root, `${window.location.origin}${window.location.pathname}vote.html?q=${store.createSurvey(ids, audience)}`);
+      return;
+    }
+
+    if (target.closest("[data-export-linear]")) {
+      writeUtility(root, store.exportLinear(checkedEntityIds(root, store.getState())));
+      return;
+    }
+
+    if (target.closest("[data-import-votes]")) {
+      const raw = root.querySelector<HTMLTextAreaElement>("[data-vote-import]")?.value ?? "";
+      if (!raw.trim()) return;
+      try {
+        store.importSurveyResponse(JSON.parse(raw));
+      } catch {
+        /* ignore malformed vote JSON */
       }
-      const id = element.dataset.rowId ?? null;
+      return;
+    }
+
+    const row = target.closest<HTMLElement>("[data-row-id]");
+    if (row && !target.closest("input, select, textarea, button, label")) {
+      const id = row.dataset.rowId ?? null;
       if (id && id !== store.getState().workspace.selectedEntityId) store.select(id);
-    });
+    }
   });
 
-  root.querySelectorAll<HTMLButtonElement>("[data-framework]").forEach((button) => {
-    button.addEventListener("click", () => {
-      store.applyFramework(button.dataset.framework as FrameworkId);
-    });
-  });
+  root.addEventListener("change", (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) return;
 
-  root.querySelectorAll<HTMLInputElement>("[data-grid-name]").forEach((input) => {
-    input.addEventListener("change", () => {
-      store.patchEntity(input.dataset.gridName ?? "", { name: input.value });
-    });
-  });
+    if (target instanceof HTMLTextAreaElement && target.dataset.specDoc !== undefined) {
+      if (docTimer) {
+        window.clearTimeout(docTimer);
+        docTimer = null;
+      }
+      store.patchEntity(target.dataset.specDoc, { doc: target.value });
+      return;
+    }
 
-  root.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-field-key]").forEach((input) => {
-    input.addEventListener("change", () => {
-      const entityId = input.dataset.fieldEntity ?? "";
-      const key = input.dataset.fieldKey ?? "";
-      const value = input instanceof HTMLInputElement && input.type === "checkbox"
-        ? input.checked
-        : coerceValue(input.value);
+    if (target instanceof HTMLInputElement && target.dataset.gridName !== undefined) {
+      store.patchEntity(target.dataset.gridName, { name: target.value });
+      return;
+    }
+
+    if (target instanceof HTMLInputElement && target.dataset.specTitle !== undefined) {
+      store.patchEntity(target.dataset.specTitle, { name: target.value });
+      return;
+    }
+
+    if (
+      (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) &&
+      target.dataset.fieldKey !== undefined
+    ) {
+      const entityId = target.dataset.fieldEntity ?? "";
+      const key = target.dataset.fieldKey ?? "";
+      const value = target instanceof HTMLInputElement && target.type === "checkbox"
+        ? target.checked
+        : coerceValue(target.value);
       if (key === "status") {
-        store.patchEntity(entityId, { fields: {}, name: undefined });
         const next = store.getState();
         store.setState({
           ...next,
-          entities: next.entities.map((entity) => entity.id === entityId ? { ...entity, status: String(value) as typeof entity.status } : entity),
+          entities: next.entities.map((entity) => (
+            entity.id === entityId ? { ...entity, status: String(value) as typeof entity.status } : entity
+          )),
         });
         return;
       }
       store.patchEntity(entityId, { fields: { [key]: value } });
-    });
+    }
   });
 
-  root.querySelectorAll<HTMLInputElement>("[data-spec-title]").forEach((input) => {
-    input.addEventListener("change", () => {
-      store.patchEntity(input.dataset.specTitle ?? "", { name: input.value });
-    });
-  });
-
-  root.querySelectorAll<HTMLTextAreaElement>("[data-spec-doc]").forEach((textarea) => {
-    textarea.addEventListener("input", () => {
+  root.addEventListener("input", (event) => {
+    const target = event.target;
+    if (target instanceof HTMLTextAreaElement && target.dataset.specDoc !== undefined) {
+      const id = target.dataset.specDoc;
+      const value = target.value;
       if (docTimer) window.clearTimeout(docTimer);
-      docTimer = window.setTimeout(() => {
-        store.patchEntity(textarea.dataset.specDoc ?? "", { doc: textarea.value });
-      }, 220);
-    });
+      docTimer = window.setTimeout(() => store.patchEntity(id, { doc: value }), 220);
+    }
   });
 
-  root.querySelector<HTMLFormElement>("[data-feedback-form]")?.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const selected = selectedEntity(state);
-    if (!selected) return;
-    const form = new FormData(event.currentTarget as HTMLFormElement);
-    store.addFeedback({
-      entityId: selected.id,
-      client: String(form.get("client") ?? "Unknown client"),
-      source: String(form.get("source") ?? "Meeting"),
-      text: String(form.get("text") ?? ""),
-      weight: Number(form.get("weight") ?? 3),
-    });
+  root.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+
+    if (form.matches("[data-feedback-form]")) {
+      event.preventDefault();
+      const selected = selectedEntity(store.getState());
+      if (!selected) return;
+      const data = new FormData(form);
+      store.addFeedback({
+        entityId: selected.id,
+        client: String(data.get("client") ?? "Unknown client"),
+        source: String(data.get("source") ?? "Meeting"),
+        text: String(data.get("text") ?? ""),
+        weight: Number(data.get("weight") ?? 3),
+      });
+      return;
+    }
+
+    if (form.matches("[data-connect-form]")) {
+      event.preventDefault();
+      const selected = selectedEntity(store.getState());
+      if (!selected) return;
+      const data = new FormData(form);
+      const targetId = String(data.get("targetId") ?? "");
+      const type = String(data.get("type") ?? "drives");
+      if (!targetId || targetId === selected.id) return;
+      store.linkEntities({
+        fromId: selected.id,
+        toId: targetId,
+        type,
+        label: type === "blocked-by" ? "blocked by" : type,
+      });
+    }
   });
 
-  root.querySelector<HTMLFormElement>("[data-connect-form]")?.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const selected = selectedEntity(state);
-    if (!selected) return;
-    const form = new FormData(event.currentTarget as HTMLFormElement);
-    const targetId = String(form.get("targetId") ?? "");
-    const type = String(form.get("type") ?? "drives");
-    if (!targetId || targetId === selected.id) return;
-    store.linkEntities({
-      fromId: selected.id,
-      toId: targetId,
-      type,
-      label: type === "blocked-by" ? "blocked by" : type,
-    });
+  root.addEventListener("pointerdown", (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) return;
+    const card = target.closest<HTMLElement>("[data-card-id]");
+    if (!card) return;
+    const id = card.dataset.cardId;
+    if (!id) return;
+    const surface = root.querySelector<HTMLElement>("[data-map-surface]");
+    if (target.closest("[data-connect-handle]")) {
+      event.preventDefault();
+      event.stopPropagation();
+      startConnect(root, store, surface, id, event);
+    } else {
+      startMove(store, card, id, event);
+    }
   });
-
-  root.querySelector<HTMLButtonElement>("[data-generate-survey]")?.addEventListener("click", () => {
-    const ids = checkedEntityIds(root, state);
-    const audience = root.querySelector<HTMLInputElement>("[data-survey-audience]")?.value ?? "External council";
-    writeUtility(root, `${window.location.origin}${window.location.pathname}vote.html?q=${store.createSurvey(ids, audience)}`);
-  });
-
-  root.querySelector<HTMLButtonElement>("[data-export-linear]")?.addEventListener("click", () => {
-    writeUtility(root, store.exportLinear(checkedEntityIds(root, state)));
-  });
-
-  root.querySelector<HTMLButtonElement>("[data-import-votes]")?.addEventListener("click", () => {
-    const raw = root.querySelector<HTMLTextAreaElement>("[data-vote-import]")?.value ?? "";
-    if (!raw.trim()) return;
-    store.importSurveyResponse(JSON.parse(raw));
-  });
-
-  wireMap(root, store);
 };
 
 const checkedEntityIds = (root: HTMLElement, state: SyncrelState): string[] => {
@@ -208,24 +296,6 @@ const coerceValue = (value: string): string | number => {
 // ---------------------------------------------------------------------------
 // Spatial map interactions: drag-to-arrange and drag-to-connect.
 // ---------------------------------------------------------------------------
-
-const wireMap = (root: HTMLElement, store: SyncrelStore): void => {
-  const surface = root.querySelector<HTMLElement>("[data-map-surface]");
-  root.querySelectorAll<HTMLElement>("[data-card-id]").forEach((card) => {
-    card.addEventListener("pointerdown", (event) => {
-      if (!(event.target instanceof HTMLElement)) return;
-      const id = card.dataset.cardId;
-      if (!id) return;
-      if (event.target.closest("[data-connect-handle]")) {
-        event.preventDefault();
-        event.stopPropagation();
-        startConnect(root, store, surface, id, event);
-      } else {
-        startMove(store, card, id, event);
-      }
-    });
-  });
-};
 
 const startMove = (store: SyncrelStore, card: HTMLElement, id: string, event: PointerEvent): void => {
   event.preventDefault();
@@ -336,66 +406,4 @@ const startConnect = (
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", finish);
   window.addEventListener("pointercancel", finish);
-};
-
-// ---------------------------------------------------------------------------
-// Focus preservation across full re-renders.
-// ---------------------------------------------------------------------------
-
-interface FocusSnapshot {
-  selector: string;
-  start: number | null;
-  end: number | null;
-  scrollTop: number;
-}
-
-const cssAttr = (value: string): string => value.replace(/["\\]/g, "\\$&");
-
-const focusSelector = (element: HTMLElement): string | null => {
-  const data = element.dataset;
-  if (data.specDoc !== undefined) return `[data-spec-doc="${cssAttr(data.specDoc)}"]`;
-  if (data.specTitle !== undefined) return `[data-spec-title="${cssAttr(data.specTitle)}"]`;
-  if (data.gridName !== undefined) return `[data-grid-name="${cssAttr(data.gridName)}"]`;
-  if (data.fieldKey !== undefined && data.fieldEntity !== undefined) {
-    return `[data-field-entity="${cssAttr(data.fieldEntity)}"][data-field-key="${cssAttr(data.fieldKey)}"]`;
-  }
-  if (data.surveyAudience !== undefined) return "[data-survey-audience]";
-  if (data.utilityOutput !== undefined) return "[data-utility-output]";
-  if (data.voteImport !== undefined) return "[data-vote-import]";
-  const named = element.getAttribute("name");
-  if (named) return `[name="${cssAttr(named)}"]`;
-  return null;
-};
-
-const captureFocus = (root: HTMLElement): FocusSnapshot | null => {
-  const active = document.activeElement;
-  if (!(active instanceof HTMLElement) || !root.contains(active)) return null;
-  const selector = focusSelector(active);
-  if (!selector) return null;
-  const snapshot: FocusSnapshot = { selector, start: null, end: null, scrollTop: 0 };
-  if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) {
-    try {
-      snapshot.start = active.selectionStart;
-      snapshot.end = active.selectionEnd;
-    } catch {
-      /* some input types disallow selection access */
-    }
-    snapshot.scrollTop = active.scrollTop;
-  }
-  return snapshot;
-};
-
-const restoreFocus = (root: HTMLElement, snapshot: FocusSnapshot | null): void => {
-  if (!snapshot) return;
-  const element = root.querySelector<HTMLElement>(snapshot.selector);
-  if (!element) return;
-  element.focus({ preventScroll: true });
-  if ((element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) && snapshot.start !== null) {
-    try {
-      element.setSelectionRange(snapshot.start, snapshot.end ?? snapshot.start);
-    } catch {
-      /* ignore */
-    }
-    element.scrollTop = snapshot.scrollTop;
-  }
 };

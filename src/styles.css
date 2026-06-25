@@ -1031,3 +1031,9 @@ textarea::-webkit-scrollbar-thumb {
     padding: 18px;
   }
 }
+
+/* Region wrappers are transparent to layout: their child panel becomes the
+   grid item, so incremental per-region repaints never disturb the grid. */
+.region {
+  display: contents;
+}

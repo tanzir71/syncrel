@@ -8,6 +8,7 @@ import type { FrameworkId, SyncrelState } from "../domain/types";
 import { addFeedback, linkEntities, moveEntity, patchEntity, selectEntity, type EntityPatch, type FeedbackInput, type RelationInput } from "./mutations";
 import { createSeedState } from "./seed";
 import { loadLatestSnapshot, saveSnapshot } from "./persistence";
+import { WebsocketSyncProvider } from "./websocket-sync";
 
 type Listener = (state: SyncrelState) => void;
 
@@ -18,15 +19,22 @@ export class SyncrelStore {
   private readonly root: Y.Map<unknown>;
   private readonly persistence: IndexeddbPersistence;
   private readonly webrtc: WebrtcProvider | null;
+  private readonly websocket: WebsocketSyncProvider | null;
   private readonly listeners = new Set<Listener>();
   private readonly frameworkManager = new FrameworkManager();
   private snapshotTimer: number | null = null;
 
-  private constructor(doc: Y.Doc, persistence: IndexeddbPersistence, webrtc: WebrtcProvider | null) {
+  private constructor(
+    doc: Y.Doc,
+    persistence: IndexeddbPersistence,
+    webrtc: WebrtcProvider | null,
+    websocket: WebsocketSyncProvider | null,
+  ) {
     this.doc = doc;
     this.root = this.doc.getMap("syncrel");
     this.persistence = persistence;
     this.webrtc = webrtc;
+    this.websocket = websocket;
     this.root.observe(() => this.emit());
   }
 
@@ -34,7 +42,8 @@ export class SyncrelStore {
     const doc = new Y.Doc();
     const persistence = new IndexeddbPersistence(`syncrel:${room}`, doc);
     const webrtc = createWebrtcProvider(room, doc);
-    const store = new SyncrelStore(doc, persistence, webrtc);
+    const websocket = createWebsocketProvider(room, doc);
+    const store = new SyncrelStore(doc, persistence, webrtc, websocket);
 
     await new Promise<void>((resolve) => {
       let resolved = false;
@@ -113,6 +122,7 @@ export class SyncrelStore {
     if (this.snapshotTimer) window.clearTimeout(this.snapshotTimer);
     this.persistence.destroy();
     this.webrtc?.destroy();
+    this.websocket?.destroy();
     this.doc.destroy();
     this.listeners.clear();
   }
@@ -148,6 +158,18 @@ const shouldEnableWebrtc = (): boolean => {
   if (p2p === "1") return true;
   if (p2p === "0") return false;
   return !["127.0.0.1", "localhost", "::1"].includes(window.location.hostname);
+};
+
+// Opt-in central-relay sync (Google-Docs-style) via ?wss=wss://host. Off by
+// default, so the static/local-first posture is preserved unless requested.
+const createWebsocketProvider = (room: string, doc: Y.Doc): WebsocketSyncProvider | null => {
+  try {
+    const url = new URL(window.location.href).searchParams.get("wss");
+    if (!url || !/^wss?:\/\//.test(url)) return null;
+    return new WebsocketSyncProvider(url, `syncrel:${room}`, doc);
+  } catch {
+    return null;
+  }
 };
 
 const roomFromUrl = (): string => {
