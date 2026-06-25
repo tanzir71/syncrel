@@ -138,6 +138,30 @@ describe("FrameworkManager", () => {
     ))).toHaveLength(5);
   });
 
+  it("keeps RICE starter notes spread out after score-based positioning", () => {
+    const manager = new FrameworkManager();
+    const next = manager.applyTemplate(state([]), "rice");
+    const starterNotes = next.entities.filter((entity) => (
+      entity.fields.frameworkStarterFramework === "rice"
+    ));
+
+    expect(starterNotes).toHaveLength(5);
+    const positions = starterNotes.map((entity) => `${Math.round(entity.position.x)}:${Math.round(entity.position.y)}`);
+    expect(new Set(positions).size).toBe(starterNotes.length);
+
+    for (let index = 0; index < starterNotes.length; index += 1) {
+      for (let otherIndex = index + 1; otherIndex < starterNotes.length; otherIndex += 1) {
+        const first = starterNotes[index];
+        const second = starterNotes[otherIndex];
+        const distance = Math.hypot(
+          first.position.x - second.position.x,
+          first.position.y - second.position.y,
+        );
+        expect(distance).toBeGreaterThanOrEqual(170);
+      }
+    }
+  });
+
   it("injects RICE fields and computes scores from reach, impact, confidence, and effort", () => {
     const manager = new FrameworkManager();
     const next = manager.applyTemplate(state([

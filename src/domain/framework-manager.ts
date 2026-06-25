@@ -1013,6 +1013,34 @@ interface StarterBlueprint {
   poll: string;
 }
 
+const starterRoleFields = (
+  template: FrameworkTemplate,
+  role: StarterRole,
+): Record<string, unknown> => {
+  if (template.id !== "rice") return {};
+  const riceFieldsByRole: Partial<Record<StarterRole, Record<string, unknown>>> = {
+    baseline: {
+      reach: 1800,
+      impact: 1,
+      confidence: 70,
+      effort: 4,
+    },
+    lever: {
+      reach: 5200,
+      impact: 2,
+      confidence: 75,
+      effort: 12,
+    },
+    bet: {
+      reach: 2400,
+      impact: 3,
+      confidence: 60,
+      effort: 24,
+    },
+  };
+  return riceFieldsByRole[role] ?? {};
+};
+
 const starterBlueprints = (template: FrameworkTemplate): StarterBlueprint[] => {
   if (template.id === "kano") return kanoStarterBlueprints();
 
@@ -1024,7 +1052,7 @@ const starterBlueprints = (template: FrameworkTemplate): StarterBlueprint[] => {
       type: "goal",
       name: `${lens} outcome to protect`,
       status: "active",
-      fields: {},
+      fields: starterRoleFields(template, "outcome"),
       position: { x: 150, y: 150 },
       why: `Define the outcome this ${template.label} canvas should improve before scoring any ideas.`,
       next: [
@@ -1039,7 +1067,7 @@ const starterBlueprints = (template: FrameworkTemplate): StarterBlueprint[] => {
       type: "actor",
       name: `${lens} customer segment`,
       status: "active",
-      fields: {},
+      fields: starterRoleFields(template, "segment"),
       position: { x: 420, y: 150 },
       why: "A framework is only useful when the customer, buyer, user, or stakeholder lens is explicit.",
       next: [
@@ -1054,7 +1082,7 @@ const starterBlueprints = (template: FrameworkTemplate): StarterBlueprint[] => {
       type: "feature",
       name: `${lens} baseline bet`,
       status: "active",
-      fields: {},
+      fields: starterRoleFields(template, "baseline"),
       position: { x: 150, y: 360 },
       why: "Start with the safest viable bet so the canvas has an anchor, not an empty brainstorming prompt.",
       next: [
@@ -1069,7 +1097,7 @@ const starterBlueprints = (template: FrameworkTemplate): StarterBlueprint[] => {
       type: "feature",
       name: `${lens} high-leverage alternative`,
       status: "active",
-      fields: {},
+      fields: starterRoleFields(template, "lever"),
       position: { x: 420, y: 360 },
       why: "A good starter canvas gives you a meaningful contrast immediately.",
       next: [
@@ -1084,7 +1112,7 @@ const starterBlueprints = (template: FrameworkTemplate): StarterBlueprint[] => {
       type: "deliverable",
       name: `${lens} decision memo`,
       status: "active",
-      fields: {},
+      fields: starterRoleFields(template, "bet"),
       position: { x: 690, y: 360 },
       why: "Turn the canvas into an actual decision artifact while the reasoning is fresh.",
       next: [
