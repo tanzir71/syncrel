@@ -8,6 +8,7 @@ export const renderUtilityDock = (state: SyncrelState): string => `
       <button type="button" data-export-linear>Export Linear</button>
     </div>
     <div class="utility-body">
+      <p class="dock-hint">Acts on <b>checked grid rows</b> (or the current selection).</p>
       <label>
         <span>Audience</span>
         <input data-survey-audience value="Saudi enterprise council" />
