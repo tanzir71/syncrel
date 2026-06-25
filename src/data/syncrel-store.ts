@@ -37,6 +37,12 @@ import { loadLatestSnapshot, saveSnapshot } from "./persistence";
 import { WebsocketSyncProvider } from "./websocket-sync";
 import { migrateLegacyFieldReferences } from "../domain/state-migrations";
 import { ensureWorkspaceShareKeys, workspaceShareKeysFromUrl } from "../domain/share";
+import {
+  loadRemoteRoomSnapshot,
+  remoteAccessFromUrl,
+  saveRemotePollVote,
+  saveRemoteRoomSnapshot,
+} from "./remote-persistence";
 
 type Listener = (state: SyncrelState) => void;
 type PresenceListener = (activeUserCount: number) => void;
@@ -49,6 +55,7 @@ interface SetStateOptions {
 }
 
 const ROOT_KEY = "state";
+const REMOTE_SNAPSHOT_DELAY = 8000;
 
 export class SyncrelStore {
   private readonly doc: Y.Doc;
@@ -63,6 +70,7 @@ export class SyncrelStore {
   private readonly presenceListeners = new Set<PresenceListener>();
   private readonly frameworkManager = new FrameworkManager();
   private snapshotTimer: number | null = null;
+  private remoteSnapshotTimer: number | null = null;
 
   private readonly onPresenceChange = (): void => this.emitPresence();
 
@@ -105,13 +113,16 @@ export class SyncrelStore {
     });
 
     const shareKeys = workspaceShareKeysFromUrl();
+    const remoteAccess = remoteAccessFromUrl();
+    const remoteSnapshot = await loadRemoteRoomSnapshot(room, remoteAccess);
     if (!store.root.has(ROOT_KEY)) {
-      const snapshot = await loadLatestSnapshot(room);
+      const localSnapshot = await loadLatestSnapshot(room);
+      const snapshot = newestSnapshot(remoteSnapshot, localSnapshot);
       const seed = createSeedState();
       store.commitState(ensureWorkspaceShareKeys(snapshot ?? { ...seed, workspace: { ...seed.workspace, room } }, shareKeys));
     } else {
       const state = store.getState();
-      const secured = ensureWorkspaceShareKeys(state, shareKeys);
+      const secured = ensureWorkspaceShareKeys(newestSnapshot(remoteSnapshot, state) ?? state, shareKeys);
       if (secured !== state) store.commitState(secured);
     }
     store.undoManager.clear();
@@ -225,6 +236,8 @@ export class SyncrelStore {
     this.setState(voteSpecPoll(this.getState(), entityId, pollId, optionId, viewerId), {
       allowReadOnlyWrite: true,
     });
+    const state = this.getState();
+    void saveRemotePollVote(state.workspace.room, { entityId, pollId, optionId, viewerId }, remoteAccessFromUrl());
   }
 
   addChatMessage(input: ChatMessageInput): void {
@@ -277,6 +290,7 @@ export class SyncrelStore {
 
   destroy(): void {
     if (this.snapshotTimer) window.clearTimeout(this.snapshotTimer);
+    if (this.remoteSnapshotTimer) window.clearTimeout(this.remoteSnapshotTimer);
     this.undoManager.destroy();
     this.awareness?.off("change", this.onPresenceChange);
     this.persistence.destroy();
@@ -303,8 +317,26 @@ export class SyncrelStore {
       const state = this.getState();
       void saveSnapshot(state.workspace.room, state);
     }, 400);
+    if (!this.readOnly) this.queueRemoteSnapshot();
+  }
+
+  private queueRemoteSnapshot(): void {
+    if (this.remoteSnapshotTimer) window.clearTimeout(this.remoteSnapshotTimer);
+    this.remoteSnapshotTimer = window.setTimeout(() => {
+      const state = this.getState();
+      void saveRemoteRoomSnapshot(state);
+    }, REMOTE_SNAPSHOT_DELAY);
   }
 }
+
+const newestSnapshot = (
+  first: SyncrelState | null | undefined,
+  second: SyncrelState | null | undefined,
+): SyncrelState | null => {
+  if (!first) return second ?? null;
+  if (!second) return first;
+  return first.workspace.updatedAt >= second.workspace.updatedAt ? first : second;
+};
 
 const createWebrtcProvider = (room: string, doc: Y.Doc): WebrtcProvider | null => {
   if (!shouldEnableWebrtc()) return null;
