@@ -32,10 +32,6 @@ export const renderSpecEditor = (state: SyncrelState): string => {
           <button type="button" data-spec-insert="bullet">List</button>
           <button type="button" data-spec-insert="decision">Decision</button>
           <button type="button" data-spec-insert="question">Question</button>
-          <div class="spec-mode-toggle" aria-label="Spec view mode">
-            <button type="button" class="is-active" data-spec-mode="write">Write</button>
-            <button type="button" data-spec-mode="preview">Preview</button>
-          </div>
         </div>
       </div>
       <div class="spec-workspace">
@@ -66,15 +62,6 @@ export const renderSpecEditor = (state: SyncrelState): string => {
             </div>
           </div>
         </section>
-        <aside class="spec-reading-pane" aria-label="Markdown preview">
-          <div class="spec-preview">
-            <div class="spec-preview__head">
-              <strong>Reading preview</strong>
-              <span>Markdown</span>
-            </div>
-            <div class="spec-preview__body">${renderMarkdownPreview(doc)}</div>
-          </div>
-        </aside>
       </div>
     </section>
   `;
@@ -113,46 +100,4 @@ const renderOutline = (doc: string): string => {
       ${escapeHtml(heading.title)}
     </button>
   `).join("");
-};
-
-const renderMarkdownPreview = (doc: string): string => {
-  const html: string[] = [];
-  let inList = false;
-  const closeList = () => {
-    if (!inList) return;
-    html.push("</ul>");
-    inList = false;
-  };
-
-  for (const rawLine of doc.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line) {
-      closeList();
-      continue;
-    }
-
-    const heading = line.match(/^(#{1,3})\s+(.+)$/);
-    if (heading) {
-      closeList();
-      const level = heading[1].length;
-      html.push(`<h${level}>${escapeHtml(heading[2].trim())}</h${level}>`);
-      continue;
-    }
-
-    const bullet = line.match(/^[-*]\s+(.+)$/);
-    if (bullet) {
-      if (!inList) {
-        html.push("<ul>");
-        inList = true;
-      }
-      html.push(`<li>${escapeHtml(bullet[1])}</li>`);
-      continue;
-    }
-
-    closeList();
-    html.push(`<p>${escapeHtml(line)}</p>`);
-  }
-
-  closeList();
-  return html.join("") || `<p class="spec-preview__empty">Start with a heading to shape the spec.</p>`;
 };

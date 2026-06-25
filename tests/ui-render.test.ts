@@ -315,17 +315,20 @@ describe("UI render contracts", () => {
     expect(html).toContain('class="spec-command-strip"');
     expect(html).toContain('class="spec-editor-pane"');
     expect(html).toContain('class="spec-writing-surface"');
-    expect(html).toContain('class="spec-reading-pane"');
+    expect(html).not.toContain('class="spec-reading-pane"');
     expect(html).toContain('data-spec-insert="heading"');
     expect(html).toContain('data-spec-insert="decision"');
     expect(html).toContain('placeholder="Write the spec');
-    expect(html).toContain('data-spec-mode="write"');
-    expect(html).toContain('data-spec-mode="preview"');
+    expect(html).not.toContain('data-spec-mode="write"');
+    expect(html).not.toContain('data-spec-mode="preview"');
     expect(html).toContain('class="spec-outline"');
     expect(html).toContain('class="spec-page"');
-    expect(html).toContain('class="spec-preview"');
+    expect(html).not.toContain('class="spec-preview"');
     expect(css).toContain(".tool-panel--spec {");
-    expect(css).toContain("inset: calc(var(--topbar-h) + 12px) 16px 72px;");
+    expect(css).toContain("left: 50vw;");
+    expect(css).toContain("right: 0;");
+    expect(css).toContain("box-shadow: none;");
+    expect(css).toContain("grid-template-columns: minmax(132px, 0.3fr) minmax(0, 1fr);");
     expect(css).toContain(".spec-writing-surface textarea");
   });
 

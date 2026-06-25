@@ -156,7 +156,6 @@ button:focus-visible,
 .feedback-list,
 .utility-body,
 .spec-page textarea,
-.spec-preview__body,
 .utility-body textarea {
   scrollbar-width: thin;
   scrollbar-color: #c4cad4 transparent;
@@ -167,7 +166,6 @@ button:focus-visible,
 .feedback-list::-webkit-scrollbar,
 .utility-body::-webkit-scrollbar,
 .spec-page textarea::-webkit-scrollbar,
-.spec-preview__body::-webkit-scrollbar,
 textarea::-webkit-scrollbar {
   width: 9px;
   height: 9px;
@@ -178,7 +176,6 @@ textarea::-webkit-scrollbar {
 .feedback-list::-webkit-scrollbar-thumb,
 .utility-body::-webkit-scrollbar-thumb,
 .spec-page textarea::-webkit-scrollbar-thumb,
-.spec-preview__body::-webkit-scrollbar-thumb,
 textarea::-webkit-scrollbar-thumb {
   background: #c4cad4;
   border: 2px solid #ffffff;
@@ -883,13 +880,17 @@ textarea::-webkit-scrollbar-thumb {
 
 .tool-panel--spec {
   position: fixed;
-  inset: calc(var(--topbar-h) + 12px) 16px 72px;
-  z-index: 23;
+  top: var(--topbar-h);
+  right: 0;
+  bottom: 0;
+  left: 50vw;
+  z-index: 20;
   width: auto;
   max-height: none;
   min-height: 0;
+  border-width: 0 0 0 1px;
   border-color: #111318;
-  box-shadow: 10px 10px 0 rgba(16, 17, 20, 0.15);
+  box-shadow: none;
 }
 
 .tool-panel[hidden] {
@@ -2052,15 +2053,15 @@ textarea::-webkit-scrollbar-thumb {
 
 .spec-workspace {
   display: grid;
-  grid-template-columns: minmax(148px, 0.26fr) minmax(520px, 1fr) minmax(340px, 0.62fr);
+  grid-template-columns: minmax(132px, 0.3fr) minmax(0, 1fr);
   min-height: 0;
-  background: #f3f5f8;
+  background: #ffffff;
 }
 
 .panel--spec-immersive {
-  grid-template-rows: 42px minmax(0, 1fr);
+  grid-template-rows: 40px minmax(0, 1fr);
   height: 100%;
-  background: #f3f5f8;
+  background: #ffffff;
 }
 
 .spec-command-strip {
@@ -2068,10 +2069,10 @@ textarea::-webkit-scrollbar-thumb {
   min-width: 0;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  border-bottom: 1px solid #d7dce4;
+  gap: 10px;
+  border-bottom: 1px solid var(--soft-line);
   background: #ffffff;
-  padding: 0 12px;
+  padding: 0 10px;
 }
 
 .spec-command-strip > div:first-child {
@@ -2100,16 +2101,16 @@ textarea::-webkit-scrollbar-thumb {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
 .spec-command-strip__tools > button {
-  min-height: 26px;
+  min-height: 24px;
   border-color: var(--line);
   background: #ffffff;
   color: var(--ink);
   font-size: var(--fs-meta);
-  padding: 0 8px;
+  padding: 0 7px;
 }
 
 .spec-command-strip__tools > button:hover {
@@ -2118,15 +2119,12 @@ textarea::-webkit-scrollbar-thumb {
 }
 
 .spec-outline,
-.spec-preview,
-.spec-editor-pane,
-.spec-reading-pane {
+.spec-editor-pane {
   min-width: 0;
   min-height: 0;
 }
 
-.spec-outline,
-.spec-preview {
+.spec-outline {
   background: #ffffff;
 }
 
@@ -2136,8 +2134,7 @@ textarea::-webkit-scrollbar-thumb {
   border-right: 1px solid var(--line);
 }
 
-.spec-outline > strong,
-.spec-preview__head {
+.spec-outline > strong {
   display: flex;
   min-width: 0;
   align-items: center;
@@ -2198,9 +2195,8 @@ textarea::-webkit-scrollbar-thumb {
   display: grid;
   min-width: 0;
   min-height: 0;
-  border-right: 1px solid var(--line);
-  background: #f7f8fb;
-  padding: 16px;
+  background: #ffffff;
+  padding: 0;
 }
 
 .spec-page__toolbar {
@@ -2208,9 +2204,9 @@ textarea::-webkit-scrollbar-thumb {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
   align-items: end;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--soft-line);
   background: #ffffff;
-  padding: 10px 12px;
+  padding: 9px 12px;
 }
 
 .spec-page__toolbar label,
@@ -2228,30 +2224,6 @@ textarea::-webkit-scrollbar-thumb {
   font-weight: 760;
   letter-spacing: 0.03em;
   text-transform: uppercase;
-}
-
-.spec-mode-toggle {
-  display: flex;
-  border: 1px solid var(--line);
-  background: #ffffff;
-}
-
-.spec-mode-toggle button {
-  min-height: var(--control-h-sm);
-  border: 0;
-  background: #ffffff;
-  color: var(--ink);
-  font-size: var(--fs-meta);
-  padding: 0 8px;
-}
-
-.spec-mode-toggle button + button {
-  border-left: 1px solid var(--line);
-}
-
-.spec-mode-toggle button.is-active {
-  background: var(--ink);
-  color: #ffffff;
 }
 
 .spec-writing-meta {
@@ -2280,7 +2252,7 @@ textarea::-webkit-scrollbar-thumb {
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 16px;
   line-height: 1.72;
-  padding: 30px clamp(24px, 6vw, 76px);
+  padding: 28px clamp(24px, 5vw, 58px);
   resize: none;
 }
 
@@ -2291,73 +2263,6 @@ textarea::-webkit-scrollbar-thumb {
 
 .spec-writing-surface textarea::placeholder {
   color: #9aa2b2;
-}
-
-.spec-reading-pane {
-  display: grid;
-  min-width: 0;
-  min-height: 0;
-  background: #ffffff;
-}
-
-.spec-preview {
-  display: grid;
-  grid-template-rows: 30px minmax(0, 1fr);
-  min-height: 0;
-}
-
-.spec-preview__head span {
-  color: var(--muted);
-  font-size: 9px;
-  font-weight: 760;
-  text-transform: uppercase;
-}
-
-.spec-preview__body {
-  overflow: auto;
-  padding: 28px clamp(20px, 4vw, 48px) 42px;
-}
-
-.spec-preview__body h1,
-.spec-preview__body h2,
-.spec-preview__body h3,
-.spec-preview__body p,
-.spec-preview__body ul {
-  margin-top: 0;
-}
-
-.spec-preview__body h1 {
-  margin-bottom: 16px;
-  font-size: 28px;
-  line-height: 1.15;
-}
-
-.spec-preview__body h2 {
-  margin-bottom: 10px;
-  border-top: 1px solid var(--soft-line);
-  padding-top: 18px;
-  font-size: 17px;
-  line-height: 1.25;
-}
-
-.spec-preview__body h3 {
-  margin-bottom: 8px;
-  font-size: 14px;
-}
-
-.spec-preview__body p,
-.spec-preview__body li {
-  color: #3f4653;
-  font-size: 14px;
-  line-height: 1.68;
-}
-
-.spec-preview__body ul {
-  padding-left: 18px;
-}
-
-.spec-preview__empty {
-  color: var(--muted);
 }
 
 .status-chip {
@@ -2760,6 +2665,7 @@ textarea::-webkit-scrollbar-thumb {
     inset: 8px 8px 70px;
     max-height: none;
     min-height: 0;
+    border-width: 1px;
   }
 
   .framework-popover {
@@ -2799,7 +2705,7 @@ textarea::-webkit-scrollbar-thumb {
 
   .spec-workspace {
     grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(260px, 1fr) minmax(170px, auto);
+    grid-template-rows: auto minmax(260px, 1fr);
     overflow: auto;
   }
 
@@ -2821,14 +2727,6 @@ textarea::-webkit-scrollbar-thumb {
   .spec-writing-surface textarea {
     font-size: 15px;
     padding: 20px 16px;
-  }
-
-  .spec-reading-pane {
-    border-top: 1px solid var(--line);
-  }
-
-  .spec-preview {
-    border-top: 1px solid var(--line);
   }
 
   .feedback-drawer {
