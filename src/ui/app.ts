@@ -1761,6 +1761,63 @@ interface TutorialStep {
   body: string;
 }
 
+interface TutorialRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  width: number;
+  height: number;
+}
+
+interface TutorialBox {
+  width: number;
+  height: number;
+}
+
+const clampNumber = (value: number, min: number, max: number): number => (
+  Math.min(Math.max(value, min), Math.max(min, max))
+);
+
+export const tutorialCardPosition = (
+  target: TutorialRect,
+  card: TutorialBox,
+  viewport: TutorialBox,
+  margin = 12,
+  gap = 14,
+): { left: number; top: number } => {
+  const maxLeft = Math.max(margin, viewport.width - card.width - margin);
+  const targetIsWide = target.width >= card.width + margin * 2;
+  const preferredLeft = targetIsWide
+    ? target.left + gap
+    : target.left + target.width / 2 - card.width / 2;
+  const left = clampNumber(preferredLeft, margin, maxLeft);
+
+  const maxTop = Math.max(margin, viewport.height - card.height - margin);
+  const below = target.bottom + gap;
+  const above = target.top - card.height - gap;
+  const hasBelow = below <= maxTop;
+  const hasAbove = above >= margin;
+
+  let preferredTop: number;
+  if (hasBelow && target.height < viewport.height * 0.55) {
+    preferredTop = below;
+  } else if (hasAbove) {
+    preferredTop = above;
+  } else if (hasBelow) {
+    preferredTop = below;
+  } else if (target.height > card.height + gap * 2) {
+    preferredTop = target.top + gap;
+  } else {
+    preferredTop = target.top + target.height / 2 - card.height / 2;
+  }
+
+  return {
+    left,
+    top: clampNumber(preferredTop, margin, maxTop),
+  };
+};
+
 const tutorialSteps: TutorialStep[] = [
   {
     target: "[data-new-workspace]",
@@ -1809,27 +1866,6 @@ const openTutorial = (root: HTMLElement, stepIndex: number): void => {
   const step = tutorialSteps[bounded];
   layer.hidden = false;
   layer.dataset.tutorialStep = String(bounded);
-  const target = root.querySelector<HTMLElement>(step.target);
-  target?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  const rect = target?.getBoundingClientRect();
-
-  if (rect) {
-    spotlight.hidden = false;
-    spotlight.style.left = `${Math.max(4, rect.left - 6)}px`;
-    spotlight.style.top = `${Math.max(4, rect.top - 6)}px`;
-    spotlight.style.width = `${rect.width + 12}px`;
-    spotlight.style.height = `${rect.height + 12}px`;
-    const placeBelow = rect.top < window.innerHeight * 0.58;
-    const cardTop = placeBelow ? rect.bottom + 14 : rect.top - 172;
-    const cardLeft = Math.min(Math.max(12, rect.left), window.innerWidth - 390);
-    card.style.left = `${cardLeft}px`;
-    card.style.top = `${Math.max(12, cardTop)}px`;
-  } else {
-    spotlight.hidden = true;
-    card.style.left = "64px";
-    card.style.top = "64px";
-  }
-
   card.innerHTML = `
     <div class="tutorial-card__meta">Step ${bounded + 1} of ${tutorialSteps.length}</div>
     <h2>${escapeHtml(step.title)}</h2>
@@ -1842,6 +1878,51 @@ const openTutorial = (root: HTMLElement, stepIndex: number): void => {
       </button>
     </div>
   `;
+  card.style.left = "0";
+  card.style.top = "0";
+
+  const target = root.querySelector<HTMLElement>(step.target);
+  target?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  const rect = target?.getBoundingClientRect();
+  const viewport = {
+    width: window.innerWidth || document.documentElement.clientWidth || 1,
+    height: window.innerHeight || document.documentElement.clientHeight || 1,
+  };
+
+  if (rect) {
+    spotlight.hidden = false;
+    const spotlightLeft = clampNumber(rect.left - 6, 4, viewport.width - 4);
+    const spotlightTop = clampNumber(rect.top - 6, 4, viewport.height - 4);
+    const spotlightRight = clampNumber(rect.right + 6, 4, viewport.width - 4);
+    const spotlightBottom = clampNumber(rect.bottom + 6, 4, viewport.height - 4);
+    spotlight.style.left = `${spotlightLeft}px`;
+    spotlight.style.top = `${spotlightTop}px`;
+    spotlight.style.width = `${Math.max(0, spotlightRight - spotlightLeft)}px`;
+    spotlight.style.height = `${Math.max(0, spotlightBottom - spotlightTop)}px`;
+
+    const cardPosition = tutorialCardPosition(
+      rect,
+      {
+        width: card.offsetWidth || Math.min(368, viewport.width - 24),
+        height: card.offsetHeight || 168,
+      },
+      viewport,
+    );
+    card.style.left = `${cardPosition.left}px`;
+    card.style.top = `${cardPosition.top}px`;
+  } else {
+    spotlight.hidden = true;
+    const fallbackPosition = tutorialCardPosition(
+      { left: 64, top: 64, right: 64, bottom: 64, width: 0, height: 0 },
+      {
+        width: card.offsetWidth || Math.min(368, viewport.width - 24),
+        height: card.offsetHeight || 168,
+      },
+      viewport,
+    );
+    card.style.left = `${fallbackPosition.left}px`;
+    card.style.top = `${fallbackPosition.top}px`;
+  }
 };
 
 const handleTutorialAction = (root: HTMLElement, action: string): void => {

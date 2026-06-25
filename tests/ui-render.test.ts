@@ -7,6 +7,7 @@ import {
   renderFrameworkWelcome,
   renderShell,
   shouldKeepToolPanelOnCanvasClick,
+  tutorialCardPosition,
 } from "../src/ui/app";
 import { renderFrameworkLibrary } from "../src/ui/framework-library";
 import { renderSettingsPanel } from "../src/ui/dialogs";
@@ -306,6 +307,28 @@ describe("UI render contracts", () => {
     expect(css).toContain("top: 8px;");
     expect(css).toContain("z-index: 6;");
     expect(css).toContain("max-width: min(620px, calc(100% - 20px));");
+  });
+
+  it("keeps tutorial cards inside the viewport for full-canvas targets", () => {
+    const canvasPosition = tutorialCardPosition(
+      { left: 0, top: 44, right: 390, bottom: 700, width: 390, height: 656 },
+      { width: 366, height: 164 },
+      { width: 390, height: 700 },
+    );
+    const toolbarPosition = tutorialCardPosition(
+      { left: 182, top: 650, right: 218, bottom: 686, width: 36, height: 36 },
+      { width: 320, height: 150 },
+      { width: 390, height: 700 },
+    );
+    const css = styles();
+
+    expect(canvasPosition.left).toBeGreaterThanOrEqual(12);
+    expect(canvasPosition.left + 366).toBeLessThanOrEqual(378);
+    expect(canvasPosition.top).toBeGreaterThanOrEqual(12);
+    expect(canvasPosition.top + 164).toBeLessThanOrEqual(688);
+    expect(toolbarPosition.top + 150).toBeLessThanOrEqual(688);
+    expect(css).toContain("max-height: calc(100vh - 24px);");
+    expect(css).toContain(".tutorial-card__actions {\n  display: flex;\n  flex-wrap: wrap;");
   });
 
   it("renders the spatial map as an infinite camera surface instead of a finite scroll frame", () => {

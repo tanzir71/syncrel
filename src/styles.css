@@ -918,9 +918,11 @@ textarea::-webkit-scrollbar-thumb {
   position: fixed;
   z-index: 41;
   width: min(368px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
   border: 1px solid #000000;
   background: #ffffff;
   box-shadow: 8px 8px 0 rgba(16, 17, 20, 0.18);
+  overflow: auto;
   padding: 12px;
   pointer-events: auto;
 }
@@ -947,6 +949,7 @@ textarea::-webkit-scrollbar-thumb {
 
 .tutorial-card__actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: end;
   gap: 6px;
   margin-top: 12px;
