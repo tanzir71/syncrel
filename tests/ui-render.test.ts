@@ -177,6 +177,20 @@ describe("UI render contracts", () => {
     expect(storeSource()).toContain("if (this.readOnly) return;");
   });
 
+  it("keeps top-left room and delete controls visually aligned", () => {
+    const css = styles();
+    const selectRule = cssRule(css, ".room-switcher select");
+    const chevronRule = cssRule(css, ".room-switcher::after");
+    const dangerRule = cssRule(css, ".workspace-icon-command--danger");
+
+    expect(selectRule).toContain("appearance: none;");
+    expect(selectRule).toContain("padding-right: 32px;");
+    expect(chevronRule).toContain("right: 10px;");
+    expect(chevronRule).toContain("pointer-events: none;");
+    expect(dangerRule).toContain("border-color: #000000;");
+    expect(css).not.toContain(".workspace-icon-command--danger svg");
+  });
+
   it("styles the bottom toolbar as an immersive overlay without reserving a grey layout row", () => {
     const css = styles();
 

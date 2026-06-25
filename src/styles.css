@@ -305,17 +305,32 @@ textarea::-webkit-scrollbar-thumb {
   flex: 1 1 150px;
   min-width: 84px;
   max-width: 170px;
+  position: relative;
 }
 
 .room-switcher select {
+  appearance: none;
   height: 28px;
   border-color: #000000;
   color: var(--ink);
   font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
   font-size: 11px;
   font-weight: 700;
-  padding-right: 24px;
+  padding-right: 32px;
   text-transform: lowercase;
+}
+
+.room-switcher::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid var(--ink);
+  border-bottom: 1.5px solid var(--ink);
+  pointer-events: none;
+  transform: translateY(-62%) rotate(45deg);
 }
 
 .workspace-icon-command {
@@ -342,16 +357,12 @@ textarea::-webkit-scrollbar-thumb {
 }
 
 .workspace-icon-command--danger {
-  border-color: var(--red);
+  border-color: #000000;
   color: var(--red);
 }
 
-.workspace-icon-command--danger svg {
-  width: 16.5px;
-  height: 16.5px;
-}
-
 .workspace-icon-command--danger:hover {
+  border-color: var(--red);
   background: var(--red);
   color: #ffffff;
 }
