@@ -318,7 +318,7 @@ textarea::-webkit-scrollbar-thumb {
   width: min(100%, 382px);
   height: 30px;
   align-items: center;
-  justify-content: center;
+  justify-content: stretch;
   justify-self: center;
   overflow: hidden;
   border: 1px solid #000000;
@@ -341,12 +341,13 @@ textarea::-webkit-scrollbar-thumb {
 
 .framework-topbar__tabs {
   display: grid;
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   grid-template-columns: repeat(var(--visible-framework-count, 3), minmax(72px, 1fr));
   min-width: 0;
 }
 
 .framework-topbar__tab {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }

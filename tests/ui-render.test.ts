@@ -218,6 +218,8 @@ describe("UI render contracts", () => {
     const css = styles();
 
     expect(css).toContain(".framework-topbar__tabs");
+    expect(css).toContain("justify-content: stretch;");
+    expect(css).toContain("flex: 1 1 auto;");
     expect(css).toContain("grid-template-columns: repeat(var(--visible-framework-count, 3), minmax(72px, 1fr));");
     expect(css).toContain("width: min(100%, 382px);");
     expect(css).toContain(".framework-tabs {");
