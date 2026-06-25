@@ -10,6 +10,7 @@ import {
   emptyCanvasClickEffect,
   shouldKeepToolPanelOnCanvasClick,
   tutorialCardPosition,
+  workspaceUrlForRoom,
   workspaceShareLink,
 } from "../src/ui/app";
 import { renderFrameworkLibrary } from "../src/ui/framework-library";
@@ -317,6 +318,23 @@ describe("UI render contracts", () => {
     expect(accessModeFromUrl(viewLink.replace("access=view", "access=edit"), shareState)).toBe("view");
     expect(workspaceShareLink("room-1", "edit", href)).toBe("https://example.com/app?room=room-1&p2p=1&access=edit");
     expect(workspaceShareLink("room-1", "view", href)).toBe("https://example.com/app?room=room-1&p2p=1&access=view");
+  });
+
+  it("clears share access params when opening a normal workspace room", () => {
+    const href = "https://example.com/app?room=old-room&p2p=1&access=view&share=view_secret";
+
+    expect(workspaceUrlForRoom("room-2", href))
+      .toBe("https://example.com/app?room=room-2&p2p=1");
+  });
+
+  it("hides edit share controls when the workspace is view-only", () => {
+    const source = appSource();
+
+    expect(renderShell()).toContain('data-share-edit-row hidden');
+    expect(styles()).toContain(".share-link-row[hidden]");
+    expect(styles()).toContain("display: none;");
+    expect(source).toContain('editRow.hidden = accessMode === "view"');
+    expect(source).toContain('if (accessMode === "view") editInput.value = ""');
   });
 
   it("creates fresh workspaces with unguessable room ids instead of timestamp slugs", () => {

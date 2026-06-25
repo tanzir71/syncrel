@@ -184,7 +184,7 @@ export const renderShell = (): string => `
         </button>
       </div>
       <div class="share-links">
-        <label class="share-link-row">
+        <label class="share-link-row" data-share-edit-row hidden>
           <span>Edit link</span>
           <input data-share-edit-link readonly aria-label="Edit link" />
           <button type="button" data-copy-share-link="edit">Copy</button>
@@ -1517,6 +1517,8 @@ const downloadTextFile = (filename: string, text: string, mimeType: string): voi
 export const workspaceUrlForRoom = (room: string, href = window.location.href): string => {
   const url = new URL(href);
   url.searchParams.set("room", room);
+  url.searchParams.delete("access");
+  url.searchParams.delete("share");
   return url.toString();
 };
 
@@ -1531,7 +1533,8 @@ const openShareModal = (root: HTMLElement, store: SyncrelStore): void => {
   const modal = root.querySelector<HTMLElement>("[data-share-modal]");
   if (!modal) return;
   modal.hidden = false;
-  window.setTimeout(() => root.querySelector<HTMLInputElement>("[data-share-edit-link]")?.select(), 0);
+  const focusSelector = getAccessMode(root) === "view" ? "[data-share-view-link]" : "[data-share-edit-link]";
+  window.setTimeout(() => root.querySelector<HTMLInputElement>(focusSelector)?.select(), 0);
 };
 
 const closeShareModal = (root: HTMLElement): boolean => {
@@ -1544,15 +1547,25 @@ const closeShareModal = (root: HTMLElement): boolean => {
 const populateShareLinks = (root: HTMLElement, store: SyncrelStore): void => {
   const workspace = store.getState().workspace;
   const keys = workspace.share;
+  const accessMode = getAccessMode(root);
   const editLink = workspaceShareLink(workspace.room, "edit", window.location.href, keys);
   const viewLink = workspaceShareLink(workspace.room, "view", window.location.href, keys);
+  const editRow = root.querySelector<HTMLElement>("[data-share-edit-row]");
   const editInput = root.querySelector<HTMLInputElement>("[data-share-edit-link]");
   const viewInput = root.querySelector<HTMLInputElement>("[data-share-view-link]");
-  if (editInput) editInput.value = editLink;
+  if (editRow) editRow.hidden = accessMode === "view";
+  if (editInput) {
+    if (accessMode === "view") editInput.value = "";
+    else editInput.value = editLink;
+  }
   if (viewInput) viewInput.value = viewLink;
 };
 
 const copyShareLink = (root: HTMLElement, store: SyncrelStore, access: ShareAccess): void => {
+  if (access === "edit" && getAccessMode(root) === "view") {
+    showShareToast(root, "View-only users cannot copy edit links");
+    return;
+  }
   populateShareLinks(root, store);
   const selector = access === "view" ? "[data-share-view-link]" : "[data-share-edit-link]";
   const input = root.querySelector<HTMLInputElement>(selector);

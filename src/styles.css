@@ -1855,6 +1855,10 @@ body[data-route="landing"] #app {
   gap: 6px;
 }
 
+.share-link-row[hidden] {
+  display: none;
+}
+
 .share-link-row > span {
   color: #4f5968;
   font-size: var(--fs-meta);
