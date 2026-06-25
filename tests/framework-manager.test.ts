@@ -80,6 +80,34 @@ describe("FrameworkManager", () => {
     );
   });
 
+  it("seeds generic starter notes once when a framework is newly added", () => {
+    const manager = new FrameworkManager();
+    const next = manager.enableTemplate(state(), "kano");
+    const starterNotes = next.entities.filter((entity) => (
+      entity.type === "note" && entity.fields.frameworkStarterFramework === "kano"
+    ));
+
+    expect(starterNotes.map((entity) => entity.name)).toEqual([
+      "Kano context",
+      "Kano ideas",
+      "Kano questions",
+    ]);
+    expect(starterNotes.map((entity) => entity.fields.frameworkStarterRole)).toEqual([
+      "context",
+      "ideas",
+      "questions",
+    ]);
+    expect(starterNotes.every((entity) => entity.status === "active")).toBe(true);
+    expect(starterNotes[0].doc).toContain("Use this note with any product, service, workflow, or decision.");
+    expect(starterNotes[1].position.y).toBe(starterNotes[0].position.y);
+    expect(starterNotes[2].position.x).toBeGreaterThan(starterNotes[1].position.x);
+
+    const reapplied = manager.enableTemplate(next, "kano");
+    expect(reapplied.entities.filter((entity) => (
+      entity.type === "note" && entity.fields.frameworkStarterFramework === "kano"
+    ))).toHaveLength(3);
+  });
+
   it("injects RICE fields and computes scores from reach, impact, confidence, and effort", () => {
     const manager = new FrameworkManager();
     const next = manager.applyTemplate(state([

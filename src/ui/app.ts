@@ -2022,7 +2022,7 @@ const executeCommand = (root: HTMLElement, store: SyncrelStore, action: string):
   } else if (action.startsWith("framework:")) {
     const frameworkId = action.slice("framework:".length) as FrameworkId;
     prepareFrameworkWelcome(root, store, frameworkId);
-    store.applyFramework(frameworkId);
+    store.enableFramework(frameworkId);
   }
   closeCommandPalette(root);
 };

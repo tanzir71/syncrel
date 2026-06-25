@@ -511,7 +511,9 @@ export class FrameworkManager {
   }
 
   enableTemplate(state: SyncrelState, templateId: FrameworkId): SyncrelState {
-    return this.applyTemplate(state, templateId);
+    const wasEnabled = frameworkIsEnabled(state, templateId);
+    const next = this.applyTemplate(state, templateId);
+    return wasEnabled ? next : withStarterNotes(next, frameworkTemplate(templateId));
   }
 
   removeTemplate(state: SyncrelState, templateId: FrameworkId): SyncrelState {
@@ -918,3 +920,120 @@ const uniqueFrameworkIds = (ids: FrameworkId[]): FrameworkId[] => {
   const valid = ids.filter((id) => frameworkById.has(id));
   return Array.from(new Set(valid));
 };
+
+const frameworkIsEnabled = (state: SyncrelState, templateId: FrameworkId): boolean => {
+  const ids = state.workspace.enabledFrameworks?.length
+    ? state.workspace.enabledFrameworks
+    : state.workspace.activeFramework
+      ? [state.workspace.activeFramework]
+      : [];
+  return ids.includes(templateId);
+};
+
+const starterNotePrompts = [
+  {
+    role: "context",
+    label: "context",
+    prompts: [
+      "What situation are we exploring?",
+      "Who is affected?",
+      "What outcome would make this worth doing?",
+    ],
+  },
+  {
+    role: "ideas",
+    label: "ideas",
+    prompts: [
+      "What options could we try?",
+      "What is the smallest useful version?",
+      "What can we combine, remove, or change?",
+    ],
+  },
+  {
+    role: "questions",
+    label: "questions",
+    prompts: [
+      "What is still unknown?",
+      "What evidence would change our mind?",
+      "What risk should we test first?",
+    ],
+  },
+] as const;
+
+const withStarterNotes = (state: SyncrelState, template: FrameworkTemplate): SyncrelState => {
+  const hasStarterNotes = state.entities.some((entity) => (
+    entity.type === "note" && entity.fields.frameworkStarterFramework === template.id
+  ));
+  if (hasStarterNotes) return state;
+
+  const now = Date.now();
+  const usedIds = new Set(state.entities.map((entity) => entity.id));
+  const anchor = starterNoteAnchor(state.entities);
+  const notes = starterNotePrompts.map((prompt, index): SyncrelEntity => {
+    const name = `${template.shortLabel} ${prompt.label}`;
+    return {
+      id: uniqueStarterNoteId(usedIds, template.id, prompt.role),
+      type: "note",
+      name,
+      status: "active",
+      fields: {
+        ...defaultFields(template.id, index),
+        frameworkStarterFramework: template.id,
+        frameworkStarterRole: prompt.role,
+      },
+      doc: starterNoteDoc(template, prompt.label, prompt.prompts),
+      position: {
+        x: anchor.x + index * 228,
+        y: anchor.y,
+      },
+      createdAt: now,
+      updatedAt: now,
+    };
+  });
+
+  return {
+    ...state,
+    entities: [...state.entities, ...notes],
+    workspace: {
+      ...state.workspace,
+      updatedAt: now,
+    },
+  };
+};
+
+const starterNoteAnchor = (entities: SyncrelEntity[]): { x: number; y: number } => {
+  if (entities.length === 0) return { x: 160, y: 170 };
+  const minX = Math.min(...entities.map((entity) => entity.position.x));
+  const maxY = Math.max(...entities.map((entity) => entity.position.y));
+  return {
+    x: Math.max(80, minX),
+    y: Math.max(160, maxY + 150),
+  };
+};
+
+const uniqueStarterNoteId = (
+  usedIds: Set<string>,
+  frameworkId: FrameworkId,
+  role: typeof starterNotePrompts[number]["role"],
+): string => {
+  const seed = `note-${frameworkId}-${role}`;
+  if (!usedIds.has(seed)) {
+    usedIds.add(seed);
+    return seed;
+  }
+  let index = 2;
+  while (usedIds.has(`${seed}-${index}`)) index += 1;
+  const id = `${seed}-${index}`;
+  usedIds.add(id);
+  return id;
+};
+
+const starterNoteDoc = (
+  template: FrameworkTemplate,
+  label: string,
+  prompts: readonly string[],
+): string => (
+  `# ${template.shortLabel} ${label}\n\n` +
+  "Use this note with any product, service, workflow, or decision.\n\n" +
+  prompts.map((prompt) => `- ${prompt}`).join("\n")
+);
