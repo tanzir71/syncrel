@@ -1,5 +1,12 @@
-import type { FieldType, SchemaField, SyncrelState } from "../domain/types";
+import type { FieldType, SchemaField, SyncrelEntity, SyncrelState } from "../domain/types";
 import { escapeHtml, readField } from "./render-utils";
+
+export type GridSortDirection = "asc" | "desc";
+
+export interface GridSort {
+  key: string;
+  direction: GridSortDirection;
+}
 
 const baseColumns: SchemaField[] = [
   { key: "name", label: "Entity", type: "text" },
@@ -18,10 +25,15 @@ const fieldTypeOptions: FieldType[] = [
   "computed",
 ];
 
-export const renderStructuralGrid = (state: SyncrelState): string => {
-  const fields = [...baseColumns, ...state.schema.fields].filter((field, index, all) => (
+const gridFields = (state: SyncrelState): SchemaField[] => (
+  [...baseColumns, ...state.schema.fields].filter((field, index, all) => (
     all.findIndex((item) => item.key === field.key) === index
-  ));
+  ))
+);
+
+export const renderStructuralGrid = (state: SyncrelState, sort: GridSort | null = null): string => {
+  const fields = gridFields(state);
+  const rows = sortGridEntities(state, sort);
   return `
     <section class="panel panel--grid">
       <div class="panel-head">
@@ -45,7 +57,7 @@ export const renderStructuralGrid = (state: SyncrelState): string => {
                     <input type="checkbox" data-export-check-all aria-label="Select all rows for row actions" />
                   </label>
                 </th>
-                ${fields.map((field) => `<th>${escapeHtml(field.label)}</th>`).join("")}
+                ${fields.map((field) => renderSortableHeader(field, sort)).join("")}
                 <th class="grid-row-actions">Actions</th>
               </tr>
             </thead>
@@ -60,7 +72,7 @@ export const renderStructuralGrid = (state: SyncrelState): string => {
                     </div>
                   </td>
                 </tr>
-              ` : state.entities.map((entity) => `
+              ` : rows.map((entity) => `
                 <tr data-row-id="${escapeHtml(entity.id)}" class="${entity.id === state.workspace.selectedEntityId ? "is-selected" : ""}">
                   <td class="grid-check">
                     <label class="grid-check__box" title="Select row for exports, surveys, Linear, or delete">
@@ -99,6 +111,68 @@ export const renderStructuralGrid = (state: SyncrelState): string => {
       </div>
     </section>
   `;
+};
+
+export const sortGridEntities = (state: SyncrelState, sort: GridSort | null = null): SyncrelEntity[] => {
+  if (!sort) return state.entities;
+  const field = gridFields(state).find((item) => item.key === sort.key);
+  if (!field) return state.entities;
+
+  const direction = sort.direction === "desc" ? -1 : 1;
+  return [...state.entities].sort((a, b) => {
+    const compared = compareGridValues(gridSortValue(a, field), gridSortValue(b, field));
+    if (compared !== 0) return compared * direction;
+    return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })
+      || a.id.localeCompare(b.id, undefined, { numeric: true, sensitivity: "base" });
+  });
+};
+
+const renderSortableHeader = (field: SchemaField, sort: GridSort | null): string => {
+  const active = sort?.key === field.key;
+  const nextDirection = active && sort?.direction === "asc" ? "desc" : "asc";
+  const ariaSort = active
+    ? sort?.direction === "desc" ? "descending" : "ascending"
+    : "none";
+  const indicator = active ? sort?.direction.toUpperCase() : "";
+
+  return `
+    <th aria-sort="${ariaSort}">
+      <button
+        type="button"
+        class="grid-sort-button ${active ? "is-active" : ""}"
+        data-grid-sort-key="${escapeHtml(field.key)}"
+        data-grid-sort-next="${nextDirection}"
+        aria-label="Sort by ${escapeHtml(field.label)} ${nextDirection === "asc" ? "ascending" : "descending"}"
+      >
+        <span>${escapeHtml(field.label)}</span>
+        <span class="grid-sort-indicator" aria-hidden="true">${escapeHtml(indicator)}</span>
+      </button>
+    </th>
+  `;
+};
+
+const gridSortValue = (entity: SyncrelEntity, field: SchemaField): unknown => {
+  if (field.key === "name") return entity.name;
+  if (field.key === "status") return entity.status;
+  if (field.key === "type") return entity.type;
+  return readField(entity, field.key);
+};
+
+const compareGridValues = (a: unknown, b: unknown): number => {
+  const aEmpty = a === null || a === undefined || a === "";
+  const bEmpty = b === null || b === undefined || b === "";
+  if (aEmpty && bEmpty) return 0;
+  if (aEmpty) return 1;
+  if (bEmpty) return -1;
+
+  if (typeof a === "number" && typeof b === "number") return a - b;
+  if (typeof a === "boolean" && typeof b === "boolean") return Number(a) - Number(b);
+
+  const aNumber = typeof a === "string" && a.trim() !== "" ? Number(a) : NaN;
+  const bNumber = typeof b === "string" && b.trim() !== "" ? Number(b) : NaN;
+  if (Number.isFinite(aNumber) && Number.isFinite(bNumber)) return aNumber - bNumber;
+
+  return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
 };
 
 const renderSchemaBuilder = (state: SyncrelState): string => `

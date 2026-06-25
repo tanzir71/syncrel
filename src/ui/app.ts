@@ -5,7 +5,7 @@ import { renderFeedbackPanel } from "./feedback-panel";
 import { renderFrameworkLibrary } from "./framework-library";
 import { renderSpatialMap, CARD_ANCHOR_X, CARD_ANCHOR_Y, MAP_WORLD_HEIGHT, MAP_WORLD_WIDTH } from "./spatial-map";
 import { renderSpecEditor } from "./spec-editor";
-import { renderStructuralGrid } from "./structural-grid";
+import { renderStructuralGrid, type GridSort } from "./structural-grid";
 import { renderSettingsPanel, renderSurveyPanel } from "./dialogs";
 import { escapeHtml, selectedEntity } from "./render-utils";
 
@@ -60,7 +60,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
     );
     paint(regions.frameworks, "frameworks", renderFrameworkLibrary(state), signature);
     paint(regions.map, "map", renderSpatialMap(state), signature);
-    paint(regions.grid, "grid", renderStructuralGrid(state), signature);
+    paint(regions.grid, "grid", renderStructuralGrid(state, getGridSort(root)), signature);
     paint(regions.spec, "spec", renderSpecEditor(state, isSpecOutlineExpanded(root)), signature);
     paint(regions.survey, "survey", renderSurveyPanel(state), signature);
     paint(regions.settings, "settings", renderSettingsPanel(state), signature);
@@ -70,7 +70,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
     applyToolPanelState(root);
   };
 
-  wireEvents(root, store);
+  wireEvents(root, store, () => render(store.getState()));
   store.subscribe(render);
   window.setTimeout(() => {
     if (localStorage.getItem(TUTORIAL_KEY) !== "1") openTutorial(root, 0);
@@ -500,7 +500,7 @@ const iconSvg = (icon: ToolbarIcon): string => {
 // repaints, so we never re-bind handlers after a render.
 // ---------------------------------------------------------------------------
 
-const wireEvents = (root: HTMLElement, store: SyncrelStore): void => {
+const wireEvents = (root: HTMLElement, store: SyncrelStore, requestRender: () => void): void => {
   root.addEventListener("click", (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
@@ -634,6 +634,13 @@ const wireEvents = (root: HTMLElement, store: SyncrelStore): void => {
       for (const entityId of checkedGridEntityIds(root)) {
         store.removeEntity(entityId);
       }
+      return;
+    }
+
+    const gridSort = target.closest<HTMLElement>("button[data-grid-sort-key]");
+    if (gridSort) {
+      setGridSort(root, gridSort.dataset.gridSortKey ?? "");
+      requestRender();
       return;
     }
 
@@ -1073,8 +1080,22 @@ const openToolPanel = (root: HTMLElement, name: string): void => {
 };
 
 export const shouldKeepToolPanelOnCanvasClick = (openPanel: string | null | undefined): boolean => (
-  openPanel === "spec"
+  openPanel === "spec" || openPanel === "grid"
 );
+
+const getGridSort = (root: HTMLElement): GridSort | null => {
+  const key = root.dataset.gridSortActiveKey;
+  const direction = root.dataset.gridSortActiveDirection;
+  if (!key || (direction !== "asc" && direction !== "desc")) return null;
+  return { key, direction };
+};
+
+const setGridSort = (root: HTMLElement, key: string): void => {
+  if (!key) return;
+  const current = getGridSort(root);
+  root.dataset.gridSortActiveKey = key;
+  root.dataset.gridSortActiveDirection = current?.key === key && current.direction === "asc" ? "desc" : "asc";
+};
 
 const setToolPanel = (root: HTMLElement, name: string, forceOpen?: boolean): void => {
   const panel = root.querySelector<HTMLElement>(`[data-tool-panel="${cssEscape(name)}"]`);

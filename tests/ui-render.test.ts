@@ -11,11 +11,12 @@ import {
 import { renderFrameworkLibrary } from "../src/ui/framework-library";
 import { renderSettingsPanel, renderSurveyPanel } from "../src/ui/dialogs";
 import { renderSpatialMap } from "../src/ui/spatial-map";
-import { renderStructuralGrid } from "../src/ui/structural-grid";
+import { renderStructuralGrid, sortGridEntities } from "../src/ui/structural-grid";
 import { renderSpecEditor } from "../src/ui/spec-editor";
 import type { SyncrelState } from "../src/domain/types";
 
 const styles = (): string => readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+const appSource = (): string => readFileSync(new URL("../src/ui/app.ts", import.meta.url), "utf8");
 const cssRule = (css: string, selector: string): string => {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return css.match(new RegExp(`${escaped}\\s*\\{[\\s\\S]*?\\n\\}`))?.[0] ?? "";
@@ -298,7 +299,7 @@ describe("UI render contracts", () => {
   });
 
   it("renders a schema builder in the Fields panel instead of only row editing", () => {
-    const html = renderStructuralGrid(state());
+    const html = renderStructuralGrid(state(), { key: "name", direction: "asc" });
     const css = styles();
 
     expect(html).toContain("Schema builder");
@@ -313,17 +314,54 @@ describe("UI render contracts", () => {
     expect(html).toContain('data-add-entity');
     expect(html).toContain('data-delete-checked-entities');
     expect(html).toContain('data-export-check-all');
+    expect(html).toContain('data-grid-sort-key="name"');
+    expect(html).toContain('aria-sort="ascending"');
+    expect(html).toContain('class="grid-sort-button is-active"');
+    expect(html).toContain('data-grid-sort-key="status"');
     expect(html).toContain('aria-label="Select all rows for row actions"');
     expect(html).toContain('title="Select row for exports, surveys, Linear, or delete"');
     expect(html).toContain('data-delete-entity="feature-1"');
     expect(html).toContain('class="grid-row-actions"');
     expect(css).toContain(".grid-check__box {");
     expect(css).toContain(".strategy-grid input[type=\"checkbox\"]");
+    expect(css).toContain(".grid-sort-button");
+    expect(css).toContain(".grid-sort-indicator");
   });
 
-  it("renders bottom panels with close buttons, keeping only active Fields immersive", () => {
+  it("sorts Fields rows by base and framework columns", () => {
+    const gridState = state();
+    gridState.schema.fields = [{ key: "score", label: "Score", type: "number" }];
+    gridState.entities = [
+      { ...gridState.entities[0], id: "low", name: "Beta", fields: { score: 2 } },
+      { ...gridState.entities[0], id: "high", name: "Alpha", fields: { score: 9 } },
+      { ...gridState.entities[0], id: "mid", name: "Gamma", fields: { score: 5 } },
+    ];
+
+    expect(sortGridEntities(gridState, { key: "name", direction: "asc" }).map((entity) => entity.id))
+      .toEqual(["high", "low", "mid"]);
+    expect(sortGridEntities(gridState, { key: "score", direction: "desc" }).map((entity) => entity.id))
+      .toEqual(["high", "mid", "low"]);
+
+    const html = renderStructuralGrid(gridState, { key: "score", direction: "desc" });
+    expect(html.indexOf('data-row-id="high"')).toBeLessThan(html.indexOf('data-row-id="mid"'));
+    expect(html.indexOf('data-row-id="mid"')).toBeLessThan(html.indexOf('data-row-id="low"'));
+  });
+
+  it("keeps Fields sort root state separate from sortable header buttons", () => {
+    const source = appSource();
+
+    expect(source).toContain('target.closest<HTMLElement>("button[data-grid-sort-key]")');
+    expect(source).toContain("root.dataset.gridSortActiveKey");
+    expect(source).toContain("root.dataset.gridSortActiveDirection");
+    expect(source).not.toContain("root.dataset.gridSortKey");
+    expect(source).not.toContain("root.dataset.gridSortDirection");
+  });
+
+  it("renders Fields as a pinned landscape workspace surface with close controls", () => {
     const html = renderShell();
     const css = styles();
+    const gridStackRule = cssRule(css, '#app[data-open-tool-panel="grid"] .tool-panel-stack');
+    const gridPanelRule = cssRule(css, '#app[data-open-tool-panel="grid"] .tool-panel--grid');
 
     expect(html).toContain('data-close-panel="frameworks"');
     expect(html).toContain('data-close-panel="grid"');
@@ -332,15 +370,20 @@ describe("UI render contracts", () => {
     expect(html).toContain('class="tool-panel tool-panel--spec"');
     expect(html).toContain('data-spec-dock');
     expect(html).toContain('class="tool-panel__chrome"');
-    expect(css).toContain('#app[data-open-tool-panel="grid"] .tool-panel-stack');
-    expect(css).toContain('#app[data-open-tool-panel="grid"] .tool-panel--grid');
-    expect(css).toContain("width: calc(100vw - 24px);");
-    expect(css).toContain("width: 100%;");
+    expect(gridStackRule).toContain("left: 0;");
+    expect(gridStackRule).toContain("right: 0;");
+    expect(gridStackRule).toContain("bottom: 0;");
+    expect(gridStackRule).toContain("width: 100vw;");
+    expect(gridStackRule).toContain("transform: none;");
+    expect(gridPanelRule).toContain("width: 100%;");
+    expect(gridPanelRule).toContain("height: min(48vh, calc(100vh - var(--topbar-h)));");
+    expect(gridPanelRule).toContain("box-shadow: none;");
+    expect(gridPanelRule).toContain("border-width: 1px 0 0;");
   });
 
-  it("keeps the spec doc pinned when the empty canvas is clicked", () => {
+  it("keeps workspace panels pinned when the empty canvas is clicked", () => {
     expect(shouldKeepToolPanelOnCanvasClick("spec")).toBe(true);
-    expect(shouldKeepToolPanelOnCanvasClick("grid")).toBe(false);
+    expect(shouldKeepToolPanelOnCanvasClick("grid")).toBe(true);
     expect(shouldKeepToolPanelOnCanvasClick("settings")).toBe(false);
     expect(shouldKeepToolPanelOnCanvasClick("")).toBe(false);
   });
