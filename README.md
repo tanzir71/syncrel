@@ -2,7 +2,7 @@
 
 Syncrel is a lightweight, local-first product strategy workspace for product teams. It connects ideation, prioritization, inline reader polls, and PRD/spec handoff through one relational entity graph.
 
-The first screen is the usable app, not a landing page:
+The root URL is a lightweight landing page. Any URL with a `room` query opens the usable app:
 
 - **Spatial Map** for semantic product strategy cards and relations.
 - **Structural Grid** for framework fields, scoring, and metadata edits.

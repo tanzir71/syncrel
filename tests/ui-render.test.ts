@@ -11,6 +11,7 @@ import {
   workspaceShareLink,
 } from "../src/ui/app";
 import { renderFrameworkLibrary } from "../src/ui/framework-library";
+import { landingWorkspaceUrl, renderLandingPage } from "../src/ui/landing";
 import { renderSettingsPanel } from "../src/ui/dialogs";
 import { renderSpatialMap } from "../src/ui/spatial-map";
 import { renderStructuralGrid, sortGridEntities } from "../src/ui/structural-grid";
@@ -19,6 +20,7 @@ import type { SyncrelState } from "../src/domain/types";
 
 const styles = (): string => readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
 const appSource = (): string => readFileSync(new URL("../src/ui/app.ts", import.meta.url), "utf8");
+const indexSource = (): string => readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const mainSource = (): string => readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
 const storeSource = (): string => readFileSync(new URL("../src/data/syncrel-store.ts", import.meta.url), "utf8");
 const cssRule = (css: string, selector: string): string => {
@@ -59,6 +61,71 @@ const state = (): SyncrelState => ({
 });
 
 describe("UI render contracts", () => {
+  it("renders a landing access point while keeping app room links explicit", () => {
+    const html = renderLandingPage();
+
+    expect(html).toContain('class="landing-shell"');
+    expect(html).toContain('<h1 id="landing-title">Syncrel</h1>');
+    expect(html).toContain("Canvas ideation linked to frameworks, fields, specs, and polls.");
+    expect(html).toContain('data-landing-app-link');
+    expect(html).toContain(landingWorkspaceUrl("syncrel-demo", "edit"));
+    expect(html).toContain(landingWorkspaceUrl("syncrel-demo", "view"));
+    expect(html).toContain('class="landing-product-preview"');
+    expect(html.indexOf('class="landing-product-preview"')).toBeLessThan(html.indexOf('id="system"'));
+    expect(html).toContain("Framework Library");
+    expect(html).toContain("Spec document");
+    expect(html).toContain("Inline polls");
+    expect(html).toContain("Fields table");
+    expect(html).toContain("Starter notes");
+  });
+
+  it("renders SEO comparison sections around Syncrel's differentiated workflow", () => {
+    const html = renderLandingPage();
+
+    expect(html).toContain('id="compare"');
+    expect(html).toContain("Syncrel vs Miro and FigJam");
+    expect(html).toContain("Syncrel vs Eraser");
+    expect(html).toContain("Syncrel vs Fibery and Notion");
+    expect(html).toContain("Syncrel vs spreadsheets and forms");
+    expect(html).toContain("What Syncrel deliberately is not");
+    expect(html).toContain("not another generic whiteboard");
+    expect(html).toContain("not a survey product");
+    expect(html).toContain("technical product thinking");
+  });
+
+  it("routes the root URL to landing and room URLs to the workspace app", () => {
+    const source = mainSource();
+
+    expect(source).toContain('import { renderLandingPage } from "./ui/landing"');
+    expect(source).toContain("const shouldRenderLandingPage");
+    expect(source).toContain('!url.searchParams.has("room")');
+    expect(source).toContain('document.body.dataset.route = "landing"');
+    expect(source).toContain('document.body.dataset.route = "app"');
+    expect(source).toContain('root.innerHTML = renderLandingPage()');
+    expect(source).toContain("SyncrelStore.create");
+  });
+
+  it("styles and describes the landing page as a crawlable product entry point", () => {
+    const css = styles();
+    const landingBodyRule = cssRule(css, 'body[data-route="landing"]');
+    const heroRule = cssRule(css, ".landing-hero");
+    const index = indexSource();
+
+    expect(landingBodyRule).toContain("overflow: auto;");
+    expect(css).toContain(".landing-shell");
+    expect(heroRule).toContain("grid-template-columns:");
+    expect(css).toContain(".landing-product-preview");
+    expect(css).toContain(".landing-comparison");
+    expect(css).toContain(".landing-shell .landing-button--primary");
+    expect(css).toContain(".landing-shell .landing-header__cta");
+    expect(css).toContain("@media (max-width: 760px)");
+    expect(index).toContain("<title>Syncrel - Canvas ideation linked to structured product frameworks</title>");
+    expect(index).toContain('name="description"');
+    expect(index).toContain("canvas-first product strategy workspace");
+    expect(index).toContain('property="og:title"');
+    expect(index).toContain('name="twitter:card"');
+  });
+
   it("renders the canvas as the persistent workspace and moves tools into bottom panels", () => {
     const html = renderShell();
     const frameworkIndex = html.indexOf('data-tool-panel="frameworks"');
