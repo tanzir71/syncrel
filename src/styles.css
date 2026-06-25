@@ -221,10 +221,9 @@ body[data-route="landing"] #app {
 .landing-shell {
   min-height: 100vh;
   background:
-    linear-gradient(#f0f2f6 1px, transparent 1px),
-    linear-gradient(90deg, #f0f2f6 1px, transparent 1px),
+    radial-gradient(circle at 1px 1px, rgba(9, 10, 13, 0.08) 1px, transparent 1.4px),
     #ffffff;
-  background-size: 28px 28px;
+  background-size: 34px 34px;
   color: #090a0d;
 }
 

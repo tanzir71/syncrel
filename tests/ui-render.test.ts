@@ -140,6 +140,7 @@ describe("UI render contracts", () => {
   it("styles and describes the landing page as a crawlable product entry point", () => {
     const css = styles();
     const landingBodyRule = cssRule(css, 'body[data-route="landing"]');
+    const landingShellRule = cssRule(css, ".landing-shell");
     const headerRule = cssRule(css, ".landing-header");
     const heroRule = cssRule(css, ".landing-hero");
     const heroHeadingRule = cssRule(css, ".landing-hero h1");
@@ -147,7 +148,9 @@ describe("UI render contracts", () => {
     const index = indexSource();
 
     expect(landingBodyRule).toContain("overflow: auto;");
-    expect(css).toContain(".landing-shell");
+    expect(landingShellRule).toContain("radial-gradient(circle");
+    expect(landingShellRule).toContain("background-size: 34px 34px;");
+    expect(landingShellRule).not.toContain("linear-gradient");
     expect(headerRule).toContain("padding: 0 clamp(40px, 8vw, 132px);");
     expect(heroRule).toContain("grid-template-columns:");
     expect(heroRule).toContain("padding: clamp(42px, 6vw, 76px) clamp(40px, 8vw, 132px) 52px;");
