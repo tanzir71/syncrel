@@ -759,6 +759,7 @@ const wireEvents = (root: HTMLElement, store: SyncrelStore): void => {
       event instanceof MouseEvent &&
       !target.closest("[data-card-id], [data-relation-id], input, textarea, select, button, form")
     ) {
+      if (shouldKeepToolPanelOnCanvasClick(root.dataset.openToolPanel)) return;
       closeToolPanels(root);
       if (surface.dataset.justPanned !== "1") store.select(null);
     }
@@ -1070,6 +1071,10 @@ const toggleToolPanel = (root: HTMLElement, name: string): void => {
 const openToolPanel = (root: HTMLElement, name: string): void => {
   setToolPanel(root, name, true);
 };
+
+export const shouldKeepToolPanelOnCanvasClick = (openPanel: string | null | undefined): boolean => (
+  openPanel === "spec"
+);
 
 const setToolPanel = (root: HTMLElement, name: string, forceOpen?: boolean): void => {
   const panel = root.querySelector<HTMLElement>(`[data-tool-panel="${cssEscape(name)}"]`);

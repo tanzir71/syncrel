@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error This browser app does not ship Node types; Vitest still runs this contract in Node.
 import { readFileSync } from "node:fs";
-import { renderBottomToolbar, renderCommandBar, renderFrameworkWelcome, renderShell } from "../src/ui/app";
+import {
+  renderBottomToolbar,
+  renderCommandBar,
+  renderFrameworkWelcome,
+  renderShell,
+  shouldKeepToolPanelOnCanvasClick,
+} from "../src/ui/app";
 import { renderFrameworkLibrary } from "../src/ui/framework-library";
 import { renderSettingsPanel, renderSurveyPanel } from "../src/ui/dialogs";
 import { renderSpatialMap } from "../src/ui/spatial-map";
@@ -330,6 +336,13 @@ describe("UI render contracts", () => {
     expect(css).toContain('#app[data-open-tool-panel="grid"] .tool-panel--grid');
     expect(css).toContain("width: calc(100vw - 24px);");
     expect(css).toContain("width: 100%;");
+  });
+
+  it("keeps the spec doc pinned when the empty canvas is clicked", () => {
+    expect(shouldKeepToolPanelOnCanvasClick("spec")).toBe(true);
+    expect(shouldKeepToolPanelOnCanvasClick("grid")).toBe(false);
+    expect(shouldKeepToolPanelOnCanvasClick("settings")).toBe(false);
+    expect(shouldKeepToolPanelOnCanvasClick("")).toBe(false);
   });
 
   it("renders the spec as an Eraser-style technical doc editor", () => {
