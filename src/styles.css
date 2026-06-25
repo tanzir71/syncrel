@@ -515,7 +515,30 @@ textarea::-webkit-scrollbar-thumb {
 .command-actions {
   display: flex;
   flex: 0 0 auto;
+  align-items: center;
   gap: 4px;
+}
+
+.active-users-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #4f5968;
+  font-size: 10px;
+  font-weight: 760;
+  line-height: 1;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.selection-readout .active-users-indicator {
+  text-transform: none;
+}
+
+.active-users-indicator span {
+  width: 5px;
+  height: 5px;
+  background: #1f9d55;
 }
 
 .command-actions button {

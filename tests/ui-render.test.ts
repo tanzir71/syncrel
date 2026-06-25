@@ -80,7 +80,7 @@ describe("UI render contracts", () => {
     const top = renderCommandBar(state(), [
       { room: "room-1", name: "Acme", savedAt: 20 },
       { room: "discovery-room", name: "Discovery", savedAt: 10 },
-    ]);
+    ], 3);
     const bottom = renderBottomToolbar(state(), "node");
 
     expect(top).toContain("Sync Rel");
@@ -99,6 +99,9 @@ describe("UI render contracts", () => {
     expect(top).toContain('data-framework="rice"');
     expect(top).toContain('data-framework="story-map"');
     expect(top).toContain('data-tool-toggle="frameworks"');
+    expect(top).toContain('data-active-users="3"');
+    expect(top).toContain("3 active");
+    expect(top).toContain('title="Room chat - 3 active"');
     expect(top).toContain('data-toggle-chat');
     expect(top).toContain('data-share-workspace');
     expect(top).toContain('data-start-tutorial');

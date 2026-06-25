@@ -1,6 +1,6 @@
 import * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
-import { WebrtcProvider } from "y-webrtc";
+import { WebrtcProvider, type Awareness } from "y-webrtc";
 import { FrameworkManager } from "../domain/framework-manager";
 import { exportLinearIssues } from "../domain/linear-exporter";
 import { exportGridCsv, importGridCsv } from "../domain/csv";
@@ -36,6 +36,7 @@ import { loadLatestSnapshot, saveSnapshot } from "./persistence";
 import { WebsocketSyncProvider } from "./websocket-sync";
 
 type Listener = (state: SyncrelState) => void;
+type PresenceListener = (activeUserCount: number) => void;
 
 const ROOT_KEY = "state";
 
@@ -44,11 +45,15 @@ export class SyncrelStore {
   private readonly root: Y.Map<unknown>;
   private readonly persistence: IndexeddbPersistence;
   private readonly webrtc: WebrtcProvider | null;
+  private readonly awareness: Awareness | null;
   private readonly websocket: WebsocketSyncProvider | null;
   private readonly undoManager: Y.UndoManager;
   private readonly listeners = new Set<Listener>();
+  private readonly presenceListeners = new Set<PresenceListener>();
   private readonly frameworkManager = new FrameworkManager();
   private snapshotTimer: number | null = null;
+
+  private readonly onPresenceChange = (): void => this.emitPresence();
 
   private constructor(
     doc: Y.Doc,
@@ -60,9 +65,12 @@ export class SyncrelStore {
     this.root = this.doc.getMap("syncrel");
     this.persistence = persistence;
     this.webrtc = webrtc;
+    this.awareness = webrtc?.awareness ?? null;
     this.websocket = websocket;
     this.undoManager = new Y.UndoManager(this.root, { captureTimeout: 0 });
     this.root.observe(() => this.emit());
+    this.awareness?.setLocalStateField("syncrel", { active: true, joinedAt: Date.now() });
+    this.awareness?.on("change", this.onPresenceChange);
   }
 
   static async create(room = roomFromUrl()): Promise<SyncrelStore> {
@@ -103,6 +111,16 @@ export class SyncrelStore {
     this.listeners.add(listener);
     listener(this.getState());
     return () => this.listeners.delete(listener);
+  }
+
+  activeUserCount(): number {
+    return Math.max(1, this.awareness?.getStates().size ?? 1);
+  }
+
+  subscribePresence(listener: PresenceListener): () => void {
+    this.presenceListeners.add(listener);
+    listener(this.activeUserCount());
+    return () => this.presenceListeners.delete(listener);
   }
 
   setState(state: SyncrelState): void {
@@ -223,16 +241,23 @@ export class SyncrelStore {
   destroy(): void {
     if (this.snapshotTimer) window.clearTimeout(this.snapshotTimer);
     this.undoManager.destroy();
+    this.awareness?.off("change", this.onPresenceChange);
     this.persistence.destroy();
     this.webrtc?.destroy();
     this.websocket?.destroy();
     this.doc.destroy();
     this.listeners.clear();
+    this.presenceListeners.clear();
   }
 
   private emit(): void {
     const state = this.getState();
     for (const listener of this.listeners) listener(state);
+  }
+
+  private emitPresence(): void {
+    const count = this.activeUserCount();
+    for (const listener of this.presenceListeners) listener(count);
   }
 
   private queueSnapshot(): void {

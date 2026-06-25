@@ -33,6 +33,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
   root.dataset.activeTool = DEFAULT_CANVAS_TOOL;
   let roomRecords: WorkspaceRoomRecord[] = [];
   let latestState: SyncrelState | null = null;
+  let activeUserCount = store.activeUserCount();
 
   const region = (name: string): HTMLElement => {
     const el = root.querySelector<HTMLElement>(`[data-region="${name}"]`);
@@ -54,7 +55,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
 
   const render = (state: SyncrelState) => {
     latestState = state;
-    paint(regions.commandBar, "commandBar", renderCommandBar(state, roomRecords), signature);
+    paint(regions.commandBar, "commandBar", renderCommandBar(state, roomRecords, activeUserCount), signature);
     paint(regions.bottomToolbar, "bottomToolbar", renderBottomToolbar(state, getActiveTool(root)), signature);
     paint(
       regions.frameworkWelcome,
@@ -82,13 +83,20 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
   };
 
   wireEvents(root, store, () => render(store.getState()), refreshRooms);
+  const unsubscribePresence = store.subscribePresence((count) => {
+    activeUserCount = count;
+    if (latestState) render(latestState);
+  });
   store.subscribe(render);
   refreshRooms();
   window.setTimeout(() => {
     if (localStorage.getItem(TUTORIAL_KEY) !== "1") openTutorial(root, 0);
   }, 120);
 
-  window.addEventListener("beforeunload", () => store.destroy(), { once: true });
+  window.addEventListener("beforeunload", () => {
+    unsubscribePresence();
+    store.destroy();
+  }, { once: true });
 };
 
 // Only a *text-editing* control holding focus blocks a repaint, so a caret is
@@ -220,7 +228,11 @@ const renderSpecPanelShell = (): string => `
   </section>
 `;
 
-export const renderCommandBar = (state: SyncrelState, rooms: WorkspaceRoomRecord[] = []): string => {
+export const renderCommandBar = (
+  state: SyncrelState,
+  rooms: WorkspaceRoomRecord[] = [],
+  activeUserCount = 1,
+): string => {
   const selected = state.workspace.selectedEntityId
     ? state.entities.find((entity) => entity.id === state.workspace.selectedEntityId) ?? null
     : null;
@@ -232,6 +244,9 @@ export const renderCommandBar = (state: SyncrelState, rooms: WorkspaceRoomRecord
   const hasPreviousFramework = activeFrameworkIndex > 0;
   const hasNextFramework = activeFrameworkIndex >= 0 && activeFrameworkIndex < frameworkTabs.length - 1;
   const roomOptions = workspaceRoomOptions(state, rooms);
+  const activeUsers = Math.max(1, Math.round(activeUserCount));
+  const activeUserText = `${activeUsers} active`;
+  const activeUserTitle = `${activeUsers} active ${activeUsers === 1 ? "user" : "users"} in this workspace`;
   return `
     <div class="workspace-title">
       <strong>Sync Rel</strong>
@@ -305,7 +320,15 @@ export const renderCommandBar = (state: SyncrelState, rooms: WorkspaceRoomRecord
       <span>${escapeHtml(activeFramework?.label ?? selectedRelation?.type ?? selected?.type ?? "base")}</span>
       <strong>${escapeHtml(selectedRelation?.label ?? selected?.name ?? "No selection")}</strong>
       <div class="command-actions">
-        <button type="button" data-toggle-chat aria-expanded="false" title="Room chat" aria-label="Room chat">
+        <span
+          class="active-users-indicator"
+          data-active-users="${activeUsers}"
+          title="${escapeHtml(activeUserTitle)}"
+          aria-label="${escapeHtml(activeUserTitle)}"
+        >
+          <span aria-hidden="true"></span>${escapeHtml(activeUserText)}
+        </span>
+        <button type="button" data-toggle-chat aria-expanded="false" title="Room chat - ${escapeHtml(activeUserText)}" aria-label="Room chat - ${escapeHtml(activeUserText)}">
           ${iconSvg("chat")}
           ${(state.chat?.length ?? 0) > 0 ? `<span class="command-badge">${Math.min(state.chat?.length ?? 0, 99)}</span>` : ""}
         </button>

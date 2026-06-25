@@ -11,9 +11,16 @@ declare module "y-indexeddb" {
 declare module "y-webrtc" {
   import type * as Y from "yjs";
 
+  export interface Awareness {
+    getStates(): Map<number, unknown>;
+    setLocalStateField(field: string, value: unknown): void;
+    on(eventName: "change", callback: () => void): void;
+    off(eventName: "change", callback: () => void): void;
+  }
+
   export class WebrtcProvider {
     constructor(roomName: string, doc: Y.Doc, options?: Record<string, unknown>);
     destroy(): void;
-    awareness: unknown;
+    awareness: Awareness;
   }
 }
