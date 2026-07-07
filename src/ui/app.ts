@@ -4,6 +4,7 @@ import type { EntityStatus, EntityType, FieldType, FrameworkId, SyncrelState } f
 import { visibleFrameworkEntities } from "../domain/framework-scope";
 import { enabledFrameworks, frameworkCatalog, frameworkTemplate } from "../domain/framework-manager";
 import { deriveSyncStatus, type SyncStatusView } from "../domain/sync-status";
+import type { PresenceUser } from "../domain/presence";
 import {
   accessModeFromUrl,
   createShareToken,
@@ -83,6 +84,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
   let latestState: SyncrelState | null = null;
   let activeUserCount = store.activeUserCount();
   let syncStatus = store.syncStatus();
+  let presenceUsers = store.presenceUsers();
 
   const region = (name: string): HTMLElement => {
     const el = root.querySelector<HTMLElement>(`[data-region="${name}"]`);
@@ -110,7 +112,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
     paint(
       regions.commandBar,
       "commandBar",
-      renderCommandBar(state, roomRecords, activeUserCount, getAccessMode(root), syncStatus),
+      renderCommandBar(state, roomRecords, activeUserCount, getAccessMode(root), syncStatus, presenceUsers),
       signature,
     );
     paint(regions.bottomToolbar, "bottomToolbar", renderBottomToolbar(state, getActiveTool(root)), signature);
@@ -121,7 +123,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
       signature,
     );
     paint(regions.frameworks, "frameworks", renderFrameworkLibrary(state), signature);
-    paint(regions.map, "map", renderSpatialMap(state, getMapLayoutMode(root)), signature);
+    paint(regions.map, "map", renderSpatialMap(state, getMapLayoutMode(root), presenceUsers), signature);
     paint(regions.relation, "relation", renderRelationInspector(state), signature);
     paint(regions.grid, "grid", renderStructuralGrid(state, getGridSort(root)), signature);
     paint(regions.roadmap, "roadmap", renderRoadmapLens(state), signature);
@@ -157,6 +159,10 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
     syncStatus = status;
     if (latestState) render(latestState);
   });
+  const unsubscribePresenceUsers = store.subscribePresenceUsers((users) => {
+    presenceUsers = users;
+    if (latestState) render(latestState);
+  });
   store.subscribe(render);
   refreshRooms();
   window.setTimeout(() => {
@@ -166,6 +172,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
   window.addEventListener("beforeunload", () => {
     unsubscribePresence();
     unsubscribeSyncStatus();
+    unsubscribePresenceUsers();
     store.destroy();
   }, { once: true });
 };
@@ -400,6 +407,7 @@ export const renderCommandBar = (
   activeUserCount = 1,
   accessMode: ShareAccess = "edit",
   syncStatus: SyncStatusView = DEFAULT_SYNC_STATUS,
+  presenceUsers: PresenceUser[] = [],
 ): string => {
   const selected = state.workspace.selectedEntityId
     ? state.entities.find((entity) => entity.id === state.workspace.selectedEntityId) ?? null
@@ -512,6 +520,7 @@ export const renderCommandBar = (
         >
           <span aria-hidden="true"></span>${escapeHtml(syncStatusText)}
         </button>
+        ${renderPresenceChips(presenceUsers)}
         <button type="button" data-toggle-chat aria-expanded="false" title="Room chat - ${escapeHtml(activeUserText)}" aria-label="Room chat - ${escapeHtml(activeUserText)}">
           ${iconSvg("chat")}
           ${(state.chat?.length ?? 0) > 0 ? `<span class="command-badge">${Math.min(state.chat?.length ?? 0, 99)}</span>` : ""}
@@ -523,6 +532,33 @@ export const renderCommandBar = (
     </div>
   `;
 };
+
+const renderPresenceChips = (users: PresenceUser[]): string => {
+  const peers = users.filter((user) => !user.local).slice(0, 3);
+  if (peers.length === 0) return "";
+  return `
+    <div class="presence-chips" data-presence-chips aria-label="Online collaborators">
+      ${peers.map((user) => `
+        <span class="presence-chip" style="--presence-color:${escapeHtml(presenceColor(user.color))}" title="${escapeHtml(user.name)}">
+          <span class="presence-chip__dot" aria-hidden="true"></span>
+          ${escapeHtml(presenceInitials(user.name))}
+        </span>
+      `).join("")}
+    </div>
+  `;
+};
+
+const presenceInitials = (name: string): string => {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const initials = parts.length > 1
+    ? `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`
+    : (parts[0] ?? "?").slice(0, 2);
+  return initials.toUpperCase();
+};
+
+const presenceColor = (color: string): string => (
+  /^#[0-9a-fA-F]{6}$/.test(color) ? color : "var(--blue)"
+);
 
 export const renderChatMessages = (state: SyncrelState): string => {
   const messages = state.chat ?? [];

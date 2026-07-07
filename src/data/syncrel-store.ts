@@ -37,6 +37,7 @@ import { createSeedState } from "./seed";
 import { loadLatestSnapshot, saveSnapshot } from "./persistence";
 import { WebsocketSyncProvider, type WebsocketSyncStatus } from "./websocket-sync";
 import { migrateLegacyFieldReferences } from "../domain/state-migrations";
+import type { PresenceUser } from "../domain/presence";
 import {
   createWorkspaceTemplateState,
   workspaceTemplateIdFromUrl,
@@ -52,6 +53,7 @@ import {
 
 type Listener = (state: SyncrelState) => void;
 type PresenceListener = (activeUserCount: number) => void;
+type PresenceUsersListener = (users: PresenceUser[]) => void;
 type SyncStatusListener = (status: SyncStatusView) => void;
 type WebrtcStatusEvent = { connected: boolean };
 interface WebrtcEventSource {
@@ -85,17 +87,21 @@ export class SyncrelStore {
   private readOnly: boolean;
   private readonly listeners = new Set<Listener>();
   private readonly presenceListeners = new Set<PresenceListener>();
+  private readonly presenceUserListeners = new Set<PresenceUsersListener>();
   private readonly syncStatusListeners = new Set<SyncStatusListener>();
   private readonly frameworkManager = new FrameworkManager();
+  private readonly localPresence = createLocalPresence();
   private snapshotTimer: number | null = null;
   private remoteSnapshotTimer: number | null = null;
   private browserOnline = typeof navigator === "undefined" ? true : navigator.onLine;
   private webrtcConnected = false;
   private websocketStatus: WebsocketSyncStatus = "closed";
   private unsubscribeWebsocketStatus: (() => void) | null = null;
+  private unsubscribeWebsocketPresence: (() => void) | null = null;
 
   private readonly onPresenceChange = (): void => {
     this.emitPresence();
+    this.emitPresenceUsers();
     this.emitSyncStatus();
   };
 
@@ -129,13 +135,21 @@ export class SyncrelStore {
     this.webrtcConnected = eventedWebrtc?.connected ?? false;
     this.websocketStatus = websocket?.getStatus() ?? "closed";
     this.undoManager = new Y.UndoManager(this.root, { captureTimeout: 0 });
-    this.root.observe(() => this.emit());
-    this.awareness?.setLocalStateField("syncrel", { active: true, joinedAt: Date.now() });
+    this.root.observe(() => {
+      this.updateLocalPresence();
+      this.emit();
+    });
+    this.updateLocalPresence();
     this.awareness?.on("change", this.onPresenceChange);
     eventedWebrtc?.on("status", this.onWebrtcStatus);
     eventedWebrtc?.on("peers", this.onWebrtcPeers);
     this.unsubscribeWebsocketStatus = this.websocket?.subscribeStatus((status) => {
       this.websocketStatus = status;
+      this.emitSyncStatus();
+    }) ?? null;
+    this.unsubscribeWebsocketPresence = this.websocket?.subscribePresence(() => {
+      this.emitPresence();
+      this.emitPresenceUsers();
       this.emitSyncStatus();
     }) ?? null;
     if (typeof window.addEventListener === "function") {
@@ -198,13 +212,24 @@ export class SyncrelStore {
   }
 
   activeUserCount(): number {
+    if (this.websocket) return Math.max(1, this.websocket.presenceUsers().length);
     return Math.max(1, this.awareness?.getStates().size ?? 1);
+  }
+
+  presenceUsers(): PresenceUser[] {
+    return this.websocket?.presenceUsers() ?? [];
   }
 
   subscribePresence(listener: PresenceListener): () => void {
     this.presenceListeners.add(listener);
     listener(this.activeUserCount());
     return () => this.presenceListeners.delete(listener);
+  }
+
+  subscribePresenceUsers(listener: PresenceUsersListener): () => void {
+    this.presenceUserListeners.add(listener);
+    listener(this.presenceUsers());
+    return () => this.presenceUserListeners.delete(listener);
   }
 
   syncStatus(): SyncStatusView {
@@ -373,6 +398,7 @@ export class SyncrelStore {
     eventedWebrtc?.off("status", this.onWebrtcStatus);
     eventedWebrtc?.off("peers", this.onWebrtcPeers);
     this.unsubscribeWebsocketStatus?.();
+    this.unsubscribeWebsocketPresence?.();
     if (typeof window.removeEventListener === "function") {
       window.removeEventListener("online", this.onOnlineChange);
       window.removeEventListener("offline", this.onOnlineChange);
@@ -383,6 +409,7 @@ export class SyncrelStore {
     this.doc.destroy();
     this.listeners.clear();
     this.presenceListeners.clear();
+    this.presenceUserListeners.clear();
     this.syncStatusListeners.clear();
   }
 
@@ -396,9 +423,26 @@ export class SyncrelStore {
     for (const listener of this.presenceListeners) listener(count);
   }
 
+  private emitPresenceUsers(): void {
+    const users = this.presenceUsers();
+    for (const listener of this.presenceUserListeners) listener(users);
+  }
+
   private emitSyncStatus(): void {
     const status = this.syncStatus();
     for (const listener of this.syncStatusListeners) listener(status);
+  }
+
+  private updateLocalPresence(): void {
+    const raw = this.root.get(ROOT_KEY) as SyncrelState | undefined;
+    const selectedEntityId = raw?.workspace?.selectedEntityId ?? null;
+    const presence: PresenceUser = {
+      ...this.localPresence,
+      selectedEntityId,
+      updatedAt: Date.now(),
+    };
+    this.awareness?.setLocalStateField("syncrel", presence);
+    this.websocket?.setLocalPresence(presence);
   }
 
   private queueSnapshot(): void {
@@ -427,6 +471,77 @@ const newestSnapshot = (
   if (!second) return first;
   return first.workspace.updatedAt >= second.workspace.updatedAt ? first : second;
 };
+
+interface PresenceProfile {
+  id: string;
+  name: string;
+  color: string;
+}
+
+const PRESENCE_PROFILE_KEY = "syncrel:presence-profile";
+const PRESENCE_COLORS = ["#2563eb", "#059669", "#d97706", "#dc2626", "#7c3aed", "#0891b2"];
+
+const createLocalPresence = (): PresenceUser => {
+  const stored = readPresenceProfile();
+  const profileId = stored?.id ?? createPresenceId();
+  const profile: PresenceProfile = {
+    id: profileId,
+    name: stored?.name ?? `Guest ${profileId.slice(-4).toUpperCase()}`,
+    color: stored?.color ?? presenceColor(profileId),
+  };
+  writePresenceProfile(profile);
+  return {
+    ...profile,
+    id: createPresenceId(),
+    selectedEntityId: null,
+    updatedAt: Date.now(),
+    local: true,
+  };
+};
+
+const readPresenceProfile = (): PresenceProfile | null => {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    const raw = localStorage.getItem(PRESENCE_PROFILE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PresenceProfile>;
+    if (
+      typeof parsed.id === "string" &&
+      typeof parsed.name === "string" &&
+      typeof parsed.color === "string" &&
+      isPresenceColor(parsed.color)
+    ) {
+      return { id: parsed.id, name: parsed.name, color: parsed.color };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+};
+
+const writePresenceProfile = (profile: PresenceProfile): void => {
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(PRESENCE_PROFILE_KEY, JSON.stringify(profile));
+    }
+  } catch {
+    // Presence identity is cosmetic; storage failures should never block a room.
+  }
+};
+
+const createPresenceId = (): string => {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `p-${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36).slice(-4)}`;
+};
+
+const presenceColor = (id: string): string => {
+  const hash = Array.from(id).reduce((total, char) => total + char.charCodeAt(0), 0);
+  return PRESENCE_COLORS[hash % PRESENCE_COLORS.length];
+};
+
+const isPresenceColor = (color: string): boolean => /^#[0-9a-fA-F]{6}$/.test(color);
 
 const createWebrtcProvider = (room: string, doc: Y.Doc): WebrtcProvider | null => {
   if (!shouldEnableWebrtc()) return null;

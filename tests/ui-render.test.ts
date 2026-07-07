@@ -456,6 +456,43 @@ describe("UI render contracts", () => {
     expect(top).toContain('aria-expanded="false"');
   });
 
+  it("renders websocket presence chips and remote card editing outlines", () => {
+    const presenceUsers = [
+      {
+        id: "peer-a",
+        name: "Ada Lovelace",
+        color: "#2563eb",
+        selectedEntityId: "feature-1",
+        updatedAt: 10,
+      },
+    ];
+    const syncStatus = {
+      kind: "live" as const,
+      label: "Live Â· 2 online",
+      title: "Live sync active",
+      description: "Changes are saved locally first, then shared with connected peers for this room.",
+      activeUserCount: 2,
+    };
+    const top = renderCommandBar(state(), [], 2, "edit", syncStatus, presenceUsers);
+    const map = renderSpatialMap(state(), "manual", presenceUsers);
+    const css = styles();
+    const store = storeSource();
+    const websocket = websocketSyncSource();
+
+    expect(top).toContain('data-presence-chips');
+    expect(top).toContain("Ada Lovelace");
+    expect(top).toContain("AL");
+    expect(map).toContain("is-remote-active");
+    expect(map).toContain("Ada Lovelace is editing");
+    expect(map).toContain('class="map-card__presence"');
+    expect(css).toContain(".presence-chips");
+    expect(css).toContain(".map-card.is-remote-active");
+    expect(store).toContain("subscribePresenceUsers");
+    expect(store).toContain("createLocalPresence");
+    expect(websocket).toContain("syncrel-awareness-v1");
+    expect(websocket).toContain("subscribePresence");
+  });
+
   it("renders a dedicated share dialog with separate edit and view links", () => {
     const html = renderShell();
     const source = appSource();

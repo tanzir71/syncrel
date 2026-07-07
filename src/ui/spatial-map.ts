@@ -1,4 +1,5 @@
 import type { FrameworkId, SchemaField, SyncrelEntity, SyncrelState } from "../domain/types";
+import type { PresenceUser } from "../domain/presence";
 import { activeFrameworkFields } from "../domain/framework-fields";
 import { frameworkViewState } from "../domain/framework-scope";
 import { currencyFormat, escapeHtml, numberFormat } from "./render-utils";
@@ -72,13 +73,18 @@ export const layoutMapEntities = (
     }));
 };
 
-export const renderSpatialMap = (state: SyncrelState, layoutMode: MapLayoutMode = "manual"): string => {
+export const renderSpatialMap = (
+  state: SyncrelState,
+  layoutMode: MapLayoutMode = "manual",
+  presenceUsers: PresenceUser[] = [],
+): string => {
   const view = frameworkViewState(state);
   const activeLayoutMode = layoutMode === "score" && activeFrameworkScoreDescriptor(view) ? "score" : "manual";
   const mapView = {
     ...view,
     entities: layoutMapEntities(view, activeLayoutMode),
   };
+  const remotePresenceByEntity = remotePresenceMap(presenceUsers);
   const selectedId = view.workspace.selectedEntityId;
   const selectedEntity = selectedId ? mapView.entities.find((entity) => entity.id === selectedId) ?? null : null;
   const relations = mapView.relations.map((relation) => {
@@ -152,7 +158,14 @@ export const renderSpatialMap = (state: SyncrelState, layoutMode: MapLayoutMode 
           </defs>
           ${relations}
         </svg>
-        ${mapView.entities.map((entity) => renderCard(entity, entity.id === selectedId, view.workspace.activeFramework)).join("")}
+        ${mapView.entities.map((entity) => (
+          renderCard(
+            entity,
+            entity.id === selectedId,
+            view.workspace.activeFramework,
+            remotePresenceByEntity.get(entity.id) ?? null,
+          )
+        )).join("")}
         ${mapView.entities.length === 0 ? renderMapEmptyState() : ""}
           </div>
         </div>
@@ -181,7 +194,12 @@ const renderMapLayoutControl = (state: SyncrelState, activeLayoutMode: MapLayout
   `;
 };
 
-const renderCard = (entity: SyncrelEntity, selected: boolean, activeFramework: FrameworkId | null): string => {
+const renderCard = (
+  entity: SyncrelEntity,
+  selected: boolean,
+  activeFramework: FrameworkId | null,
+  remoteUser: PresenceUser | null = null,
+): string => {
   const impact = typeof entity.fields.impactScore === "number" ? entity.fields.impactScore : 0;
   const scoreBadge = frameworkScoreBadge(entity, activeFramework);
   const revenue = typeof entity.fields.weightedPipelineValue === "number"
@@ -192,8 +210,8 @@ const renderCard = (entity: SyncrelEntity, selected: boolean, activeFramework: F
   const scale = Math.min(1, impact / 8);
   return `
     <article
-      class="map-card ${colorByType[entity.type] ?? "map-card--feature"} ${selected ? "is-selected" : ""}"
-      style="left:${entity.position.x}px; top:${entity.position.y}px; --weight:${scale};"
+      class="map-card ${colorByType[entity.type] ?? "map-card--feature"} ${selected ? "is-selected" : ""}${remoteUser ? " is-remote-active" : ""}"
+      style="left:${entity.position.x}px; top:${entity.position.y}px; --weight:${scale};${remoteUser ? ` --presence-color:${escapeHtml(presenceColor(remoteUser.color))};` : ""}"
       data-card-id="${escapeHtml(entity.id)}"
     >
       <div class="map-card__head">
@@ -202,6 +220,7 @@ const renderCard = (entity: SyncrelEntity, selected: boolean, activeFramework: F
           <span class="map-card__score" data-framework-score-badge="${escapeHtml(activeFramework ?? "")}" title="${escapeHtml(scoreBadge.title)}"><b>${escapeHtml(scoreBadge.label)}</b><span>${escapeHtml(scoreBadge.value)}</span></span>
         `}
       </div>
+      ${remoteUser ? `<span class="map-card__presence" title="${escapeHtml(`${remoteUser.name} is editing`)}">${escapeHtml(presenceInitials(remoteUser.name))}</span>` : ""}
       ${selected
         ? `<input class="map-card__title-input" data-inline-title="${escapeHtml(entity.id)}" aria-label="Rename ${escapeHtml(entity.name)}" title="${escapeHtml(entity.name)}" value="${escapeHtml(entity.name)}" />`
         : `<h3 class="map-card__title" title="${escapeHtml(entity.name)}">${escapeHtml(entity.name)}</h3>`}
@@ -217,6 +236,27 @@ const renderCard = (entity: SyncrelEntity, selected: boolean, activeFramework: F
     </article>
   `;
 };
+
+const remotePresenceMap = (users: PresenceUser[]): Map<string, PresenceUser> => {
+  const byEntity = new Map<string, PresenceUser>();
+  for (const user of users) {
+    if (user.local || !user.selectedEntityId || byEntity.has(user.selectedEntityId)) continue;
+    byEntity.set(user.selectedEntityId, user);
+  }
+  return byEntity;
+};
+
+const presenceInitials = (name: string): string => {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const initials = parts.length > 1
+    ? `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`
+    : (parts[0] ?? "?").slice(0, 2);
+  return initials.toUpperCase();
+};
+
+const presenceColor = (color: string): string => (
+  /^#[0-9a-fA-F]{6}$/.test(color) ? color : "var(--blue)"
+);
 
 const frameworkScoreBadge = (
   entity: SyncrelEntity,
