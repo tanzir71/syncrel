@@ -23,9 +23,10 @@ _Prepared 2026-07-07. This file is the execution contract for an autonomous codi
 **STATUS**
 
 ```
-Last completed task: V.2 Bundle budget check (e31f19a)
-Current phase: Verification harness
+Last completed task: V.3 Screenshot baseline (ce48ee3)
+Current phase: Complete
 Blocked tasks: (none)
+Final summary: Phases 1-5 and V.1-V.3 are complete; global gate is green; Vercel build and local preview smoke were verified during Phase 5.
 ```
 
 ---
@@ -179,7 +180,7 @@ Goal: anyone (including a beginner) deploys Syncrel to Vercel free tier in < 10 
 
 - [x] **V.1 Playwright smoke suite.** Add `@playwright/test` (dev dep) + `tests/e2e/smoke.spec.ts`: (a) landing renders, primary CTA navigates to a room; (b) app boots seeded room, add a card via UI, card appears in grid; (c) 360px landing has no horizontal scroll; (d) 375px app route shows the mobile gate. Script: `"test:e2e": "playwright test"`. Run in the loop **only when a task touches UI** (it's slower than vitest). _Accept: suite green locally against `npm run preview`._ — 6ad95e6
 - [x] **V.2 Bundle budget check.** Add `scripts/check-bundle.mjs` (plain Node, no deps) that fails if `dist/assets/app-*.js` exceeds 350 kB; wire as `npm run check:bundle` and call it after build in the loop gate. _Accept: script fails when threshold lowered artificially, passes at current size._ — e31f19a
-- [ ] **V.3 Screenshot baseline.** Playwright captures `landing.png` + `workspace.png` into `tests/e2e/__screenshots__/` for manual eyeballing after visual tasks (no pixel-diff assertion — too flaky for a loop; the artifact is for the human). _Accept: screenshots regenerate with `npm run test:e2e`._
+- [x] **V.3 Screenshot baseline.** Playwright captures `landing.png` + `workspace.png` into `tests/e2e/__screenshots__/` for manual eyeballing after visual tasks (no pixel-diff assertion — too flaky for a loop; the artifact is for the human). _Accept: screenshots regenerate with `npm run test:e2e`._ — ce48ee3
 
 **Global gate for every iteration:** `npm test && npm run build && npm run check:bundle` (+ `npm run test:e2e` when UI files changed).
 
