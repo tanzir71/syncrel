@@ -34,9 +34,10 @@ import {
 } from "./mutations";
 import { createSeedState } from "./seed";
 import { loadLatestSnapshot, saveSnapshot } from "./persistence";
-import { WebsocketSyncProvider } from "./websocket-sync";
+import { WebsocketSyncProvider, type WebsocketSyncStatus } from "./websocket-sync";
 import { migrateLegacyFieldReferences } from "../domain/state-migrations";
 import { ensureWorkspaceShareKeys, workspaceShareKeysFromUrl } from "../domain/share";
+import { deriveSyncStatus, type SyncStatusView } from "../domain/sync-status";
 import {
   loadRemoteRoomSnapshot,
   remoteAccessFromUrl,
@@ -46,6 +47,15 @@ import {
 
 type Listener = (state: SyncrelState) => void;
 type PresenceListener = (activeUserCount: number) => void;
+type SyncStatusListener = (status: SyncStatusView) => void;
+type WebrtcStatusEvent = { connected: boolean };
+interface WebrtcEventSource {
+  connected: boolean;
+  on(event: "status", listener: (event: WebrtcStatusEvent) => void): void;
+  on(event: "peers", listener: () => void): void;
+  off(event: "status", listener: (event: WebrtcStatusEvent) => void): void;
+  off(event: "peers", listener: () => void): void;
+}
 interface SyncrelStoreOptions {
   readOnly?: boolean;
 }
@@ -56,6 +66,8 @@ interface SetStateOptions {
 
 const ROOT_KEY = "state";
 const REMOTE_SNAPSHOT_DELAY = 8000;
+const asWebrtcEventSource = (provider: WebrtcProvider | null): WebrtcEventSource | null =>
+  provider as unknown as WebrtcEventSource | null;
 
 export class SyncrelStore {
   private readonly doc: Y.Doc;
@@ -68,11 +80,31 @@ export class SyncrelStore {
   private readOnly: boolean;
   private readonly listeners = new Set<Listener>();
   private readonly presenceListeners = new Set<PresenceListener>();
+  private readonly syncStatusListeners = new Set<SyncStatusListener>();
   private readonly frameworkManager = new FrameworkManager();
   private snapshotTimer: number | null = null;
   private remoteSnapshotTimer: number | null = null;
+  private browserOnline = typeof navigator === "undefined" ? true : navigator.onLine;
+  private webrtcConnected = false;
+  private websocketStatus: WebsocketSyncStatus = "closed";
+  private unsubscribeWebsocketStatus: (() => void) | null = null;
 
-  private readonly onPresenceChange = (): void => this.emitPresence();
+  private readonly onPresenceChange = (): void => {
+    this.emitPresence();
+    this.emitSyncStatus();
+  };
+
+  private readonly onWebrtcStatus = (event: WebrtcStatusEvent): void => {
+    this.webrtcConnected = event.connected;
+    this.emitSyncStatus();
+  };
+
+  private readonly onWebrtcPeers = (): void => this.emitSyncStatus();
+
+  private readonly onOnlineChange = (): void => {
+    this.browserOnline = typeof navigator === "undefined" ? true : navigator.onLine;
+    this.emitSyncStatus();
+  };
 
   private constructor(
     doc: Y.Doc,
@@ -88,10 +120,23 @@ export class SyncrelStore {
     this.awareness = webrtc?.awareness ?? null;
     this.websocket = websocket;
     this.readOnly = options.readOnly === true;
+    const eventedWebrtc = asWebrtcEventSource(webrtc);
+    this.webrtcConnected = eventedWebrtc?.connected ?? false;
+    this.websocketStatus = websocket?.getStatus() ?? "closed";
     this.undoManager = new Y.UndoManager(this.root, { captureTimeout: 0 });
     this.root.observe(() => this.emit());
     this.awareness?.setLocalStateField("syncrel", { active: true, joinedAt: Date.now() });
     this.awareness?.on("change", this.onPresenceChange);
+    eventedWebrtc?.on("status", this.onWebrtcStatus);
+    eventedWebrtc?.on("peers", this.onWebrtcPeers);
+    this.unsubscribeWebsocketStatus = this.websocket?.subscribeStatus((status) => {
+      this.websocketStatus = status;
+      this.emitSyncStatus();
+    }) ?? null;
+    if (typeof window.addEventListener === "function") {
+      window.addEventListener("online", this.onOnlineChange);
+      window.addEventListener("offline", this.onOnlineChange);
+    }
   }
 
   static async create(room = roomFromUrl(), options: SyncrelStoreOptions = {}): Promise<SyncrelStore> {
@@ -154,6 +199,27 @@ export class SyncrelStore {
     this.presenceListeners.add(listener);
     listener(this.activeUserCount());
     return () => this.presenceListeners.delete(listener);
+  }
+
+  syncStatus(): SyncStatusView {
+    const transportEnabled = this.webrtc !== null || this.websocket !== null;
+    const connected = this.webrtcConnected || this.websocketStatus === "open";
+    const connecting = transportEnabled && !connected && (
+      this.webrtc !== null || this.websocketStatus === "connecting"
+    );
+    return deriveSyncStatus({
+      transportEnabled,
+      online: this.browserOnline,
+      connected,
+      connecting,
+      activeUserCount: this.activeUserCount(),
+    });
+  }
+
+  subscribeSyncStatus(listener: SyncStatusListener): () => void {
+    this.syncStatusListeners.add(listener);
+    listener(this.syncStatus());
+    return () => this.syncStatusListeners.delete(listener);
   }
 
   setState(state: SyncrelState, options: SetStateOptions = {}): void {
@@ -293,12 +359,21 @@ export class SyncrelStore {
     if (this.remoteSnapshotTimer) window.clearTimeout(this.remoteSnapshotTimer);
     this.undoManager.destroy();
     this.awareness?.off("change", this.onPresenceChange);
+    const eventedWebrtc = asWebrtcEventSource(this.webrtc);
+    eventedWebrtc?.off("status", this.onWebrtcStatus);
+    eventedWebrtc?.off("peers", this.onWebrtcPeers);
+    this.unsubscribeWebsocketStatus?.();
+    if (typeof window.removeEventListener === "function") {
+      window.removeEventListener("online", this.onOnlineChange);
+      window.removeEventListener("offline", this.onOnlineChange);
+    }
     this.persistence.destroy();
     this.webrtc?.destroy();
     this.websocket?.destroy();
     this.doc.destroy();
     this.listeners.clear();
     this.presenceListeners.clear();
+    this.syncStatusListeners.clear();
   }
 
   private emit(): void {
@@ -309,6 +384,11 @@ export class SyncrelStore {
   private emitPresence(): void {
     const count = this.activeUserCount();
     for (const listener of this.presenceListeners) listener(count);
+  }
+
+  private emitSyncStatus(): void {
+    const status = this.syncStatus();
+    for (const listener of this.syncStatusListeners) listener(status);
   }
 
   private queueSnapshot(): void {

@@ -3,6 +3,7 @@ import { deleteWorkspaceRoom, listWorkspaceRooms, saveSnapshot, type WorkspaceRo
 import type { EntityStatus, EntityType, FieldType, FrameworkId, SyncrelState } from "../domain/types";
 import { visibleFrameworkEntities } from "../domain/framework-scope";
 import { enabledFrameworks, frameworkCatalog, frameworkTemplate } from "../domain/framework-manager";
+import { deriveSyncStatus, type SyncStatusView } from "../domain/sync-status";
 import {
   accessModeFromUrl,
   createShareToken,
@@ -46,6 +47,13 @@ const MAP_ZOOM_MAX = 2.5;
 const MAP_ZOOM_STEP = 0.15;
 const MAP_GRID_BASE_SIZE = 22;
 const FRAMEWORK_TOPBAR_LIMIT = 3;
+const DEFAULT_SYNC_STATUS = deriveSyncStatus({
+  transportEnabled: false,
+  online: true,
+  connected: false,
+  connecting: false,
+  activeUserCount: 1,
+});
 
 export type CanvasTool = "select" | "hand" | "node" | "connector" | "note";
 
@@ -61,6 +69,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
   let roomRecords: WorkspaceRoomRecord[] = [];
   let latestState: SyncrelState | null = null;
   let activeUserCount = store.activeUserCount();
+  let syncStatus = store.syncStatus();
 
   const region = (name: string): HTMLElement => {
     const el = root.querySelector<HTMLElement>(`[data-region="${name}"]`);
@@ -82,7 +91,12 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
 
   const render = (state: SyncrelState) => {
     latestState = state;
-    paint(regions.commandBar, "commandBar", renderCommandBar(state, roomRecords, activeUserCount, getAccessMode(root)), signature);
+    paint(
+      regions.commandBar,
+      "commandBar",
+      renderCommandBar(state, roomRecords, activeUserCount, getAccessMode(root), syncStatus),
+      signature,
+    );
     paint(regions.bottomToolbar, "bottomToolbar", renderBottomToolbar(state, getActiveTool(root)), signature);
     paint(
       regions.frameworkWelcome,
@@ -101,6 +115,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
     );
     paint(regions.settings, "settings", renderSettingsPanel(state), signature);
     paint(regions.chat, "chat", renderChatMessages(state), signature);
+    applySyncStatusPopoverState(root);
     applyMapZoom(root, getMapZoom(root));
     applyCanvasTool(root, getActiveTool(root));
     applyToolPanelState(root);
@@ -119,6 +134,10 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
     activeUserCount = count;
     if (latestState) render(latestState);
   });
+  const unsubscribeSyncStatus = store.subscribeSyncStatus((status) => {
+    syncStatus = status;
+    if (latestState) render(latestState);
+  });
   store.subscribe(render);
   refreshRooms();
   window.setTimeout(() => {
@@ -127,6 +146,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
 
   window.addEventListener("beforeunload", () => {
     unsubscribePresence();
+    unsubscribeSyncStatus();
     store.destroy();
   }, { once: true });
 };
@@ -153,6 +173,7 @@ export const renderShell = (): string => `
   <main class="app-shell">
     <section class="main-stage">
       <header class="command-bar" data-region="commandBar"></header>
+      ${renderSyncStatusPopoverShell()}
       ${renderFrameworkPopoverShell()}
       ${renderChatPopoverShell()}
       <div class="workbench">
@@ -252,6 +273,13 @@ const renderChatPopoverShell = (): string => `
   </section>
 `;
 
+const renderSyncStatusPopoverShell = (): string => `
+  <section class="sync-status-popover" data-sync-status-popover hidden>
+    <strong data-sync-status-title>Local-first workspace</strong>
+    <p data-sync-status-description>This workspace is saved in this browser.</p>
+  </section>
+`;
+
 const renderFrameworkPopoverShell = (): string => `
   <section class="framework-popover" data-tool-panel="frameworks" hidden>
     <div class="tool-panel__chrome">
@@ -316,6 +344,7 @@ export const renderCommandBar = (
   rooms: WorkspaceRoomRecord[] = [],
   activeUserCount = 1,
   accessMode: ShareAccess = "edit",
+  syncStatus: SyncStatusView = DEFAULT_SYNC_STATUS,
 ): string => {
   const selected = state.workspace.selectedEntityId
     ? state.entities.find((entity) => entity.id === state.workspace.selectedEntityId) ?? null
@@ -331,6 +360,8 @@ export const renderCommandBar = (
   const activeUsers = Math.max(1, Math.round(activeUserCount));
   const activeUserText = `${activeUsers} active`;
   const activeUserTitle = `${activeUsers} active ${activeUsers === 1 ? "user" : "users"} in this workspace`;
+  const syncStatusText = syncStatus.label;
+  const syncStatusTitle = `${syncStatus.title}: ${syncStatus.description}`;
   const isViewOnly = accessMode === "view";
   return `
     <div class="workspace-title" data-access-mode="${accessMode}">
@@ -411,14 +442,20 @@ export const renderCommandBar = (
       <span>${escapeHtml(activeFramework?.label ?? selectedRelation?.type ?? selected?.type ?? "base")}</span>
       <strong>${escapeHtml(selectedRelation?.label ?? selected?.name ?? "No selection")}</strong>
       <div class="command-actions">
-        <span
-          class="active-users-indicator"
+        <button
+          type="button"
+          class="sync-status-chip sync-status-chip--${syncStatus.kind}"
+          data-toggle-sync-status
+          data-sync-kind="${syncStatus.kind}"
           data-active-users="${activeUsers}"
-          title="${escapeHtml(activeUserTitle)}"
-          aria-label="${escapeHtml(activeUserTitle)}"
+          data-sync-title="${escapeHtml(syncStatus.title)}"
+          data-sync-description="${escapeHtml(syncStatus.description)}"
+          aria-expanded="false"
+          title="${escapeHtml(syncStatusTitle)}"
+          aria-label="${escapeHtml(syncStatusTitle)}"
         >
-          <span aria-hidden="true"></span>${escapeHtml(activeUserText)}
-        </span>
+          <span aria-hidden="true"></span>${escapeHtml(syncStatusText)}
+        </button>
         <button type="button" data-toggle-chat aria-expanded="false" title="Room chat - ${escapeHtml(activeUserText)}" aria-label="Room chat - ${escapeHtml(activeUserText)}">
           ${iconSvg("chat")}
           ${(state.chat?.length ?? 0) > 0 ? `<span class="command-badge">${Math.min(state.chat?.length ?? 0, 99)}</span>` : ""}
@@ -779,6 +816,11 @@ const wireEvents = (
 
     if (target.closest("[data-close-chat]")) {
       closeChatPanel(root);
+      return;
+    }
+
+    if (target.closest("[data-toggle-sync-status]")) {
+      toggleSyncStatusPopover(root);
       return;
     }
 
@@ -1599,6 +1641,7 @@ const showShareToast = (root: HTMLElement, message: string): void => {
 };
 
 const toggleChatPanel = (root: HTMLElement): void => {
+  closeSyncStatusPopover(root);
   if (root.dataset.chatOpen === "true") {
     closeChatPanel(root);
   } else {
@@ -1627,6 +1670,37 @@ const applyChatPanelState = (root: HTMLElement): void => {
     button.classList.toggle("is-active", open);
     button.setAttribute("aria-expanded", open ? "true" : "false");
   });
+};
+
+const toggleSyncStatusPopover = (root: HTMLElement): void => {
+  closeChatPanel(root);
+  root.dataset.syncStatusOpen = root.dataset.syncStatusOpen === "true" ? "false" : "true";
+  applySyncStatusPopoverState(root);
+};
+
+const closeSyncStatusPopover = (root: HTMLElement): boolean => {
+  const wasOpen = root.dataset.syncStatusOpen === "true";
+  delete root.dataset.syncStatusOpen;
+  applySyncStatusPopoverState(root);
+  return wasOpen;
+};
+
+const applySyncStatusPopoverState = (root: HTMLElement): void => {
+  const open = root.dataset.syncStatusOpen === "true";
+  const button = root.querySelector<HTMLButtonElement>("[data-toggle-sync-status]");
+  const panel = root.querySelector<HTMLElement>("[data-sync-status-popover]");
+  if (button) {
+    button.classList.toggle("is-active", open);
+    button.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  if (!panel) return;
+  panel.hidden = !open;
+  const title = button?.dataset.syncTitle ?? "Local-first workspace";
+  const description = button?.dataset.syncDescription ?? "This workspace is saved in this browser.";
+  const titleNode = panel.querySelector<HTMLElement>("[data-sync-status-title]");
+  const descriptionNode = panel.querySelector<HTMLElement>("[data-sync-status-description]");
+  if (titleNode) titleNode.textContent = title;
+  if (descriptionNode) descriptionNode.textContent = description;
 };
 
 const focusChatInput = (root: HTMLElement): void => {

@@ -1,5 +1,8 @@
 import * as Y from "yjs";
 
+export type WebsocketSyncStatus = "connecting" | "open" | "closed";
+type WebsocketStatusListener = (status: WebsocketSyncStatus) => void;
+
 /**
  * Minimal central-relay sync provider (Google-Docs-style transport).
  *
@@ -20,6 +23,8 @@ export class WebsocketSyncProvider {
   private subscribed = false;
   private reconnectTimer: number | null = null;
   private disposed = false;
+  private status: WebsocketSyncStatus = "connecting";
+  private readonly statusListeners = new Set<WebsocketStatusListener>();
 
   private readonly onDocUpdate = (update: Uint8Array, origin: unknown): void => {
     if (origin === this) return; // don't send back what we just received
@@ -37,8 +42,19 @@ export class WebsocketSyncProvider {
     this.connect();
   }
 
+  getStatus(): WebsocketSyncStatus {
+    return this.status;
+  }
+
+  subscribeStatus(listener: WebsocketStatusListener): () => void {
+    this.statusListeners.add(listener);
+    listener(this.status);
+    return () => this.statusListeners.delete(listener);
+  }
+
   private connect(): void {
     if (this.disposed) return;
+    this.setStatus("connecting");
     try {
       const separator = this.url.includes("?") ? "&" : "?";
       const socket = new WebSocket(`${this.url}${separator}room=${encodeURIComponent(this.room)}`);
@@ -46,6 +62,7 @@ export class WebsocketSyncProvider {
       this.socket = socket;
 
       socket.onopen = () => {
+        this.setStatus("open");
         socket.send(Y.encodeStateAsUpdate(this.doc));
         if (!this.subscribed) {
           this.doc.on("update", this.onDocUpdate);
@@ -60,6 +77,7 @@ export class WebsocketSyncProvider {
 
       socket.onclose = () => {
         this.teardownSocket();
+        this.setStatus("closed");
         this.scheduleReconnect();
       };
 
@@ -68,6 +86,7 @@ export class WebsocketSyncProvider {
       };
     } catch {
       this.socket = null;
+      this.setStatus("closed");
       this.scheduleReconnect();
     }
   }
@@ -87,6 +106,12 @@ export class WebsocketSyncProvider {
     }
   }
 
+  private setStatus(status: WebsocketSyncStatus): void {
+    if (this.status === status) return;
+    this.status = status;
+    for (const listener of this.statusListeners) listener(status);
+  }
+
   destroy(): void {
     this.disposed = true;
     if (this.reconnectTimer !== null) {
@@ -99,5 +124,7 @@ export class WebsocketSyncProvider {
       this.socket.close();
       this.socket = null;
     }
+    this.setStatus("closed");
+    this.statusListeners.clear();
   }
 }

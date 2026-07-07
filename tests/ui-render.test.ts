@@ -61,6 +61,7 @@ const faviconBrandParts = (): string[] => Array.from(
 );
 const mainSource = (): string => sourceText("../src/main.ts");
 const storeSource = (): string => sourceText("../src/data/syncrel-store.ts");
+const websocketSyncSource = (): string => sourceText("../src/data/websocket-sync.ts");
 const cssRule = (css: string, selector: string): string => {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return css.match(new RegExp(`${escaped}\\s*\\{[\\s\\S]*?\\n\\}`))?.[0] ?? "";
@@ -319,6 +320,7 @@ describe("UI render contracts", () => {
     expect(html).toContain('data-region="bottomToolbar"');
     expect(html).toContain('data-tool-panel="frameworks"');
     expect(html).toContain('class="framework-popover"');
+    expect(html).toContain('data-sync-status-popover hidden');
     expect(frameworkIndex).toBeLessThan(stackIndex);
     expect(html).toContain('data-tool-panel="grid"');
     expect(html).toContain('data-tool-panel="spec"');
@@ -359,6 +361,9 @@ describe("UI render contracts", () => {
     expect(top).toContain('data-framework="story-map"');
     expect(top).toContain('data-tool-toggle="frameworks"');
     expect(top).toContain('data-active-users="3"');
+    expect(top).toContain('data-toggle-sync-status');
+    expect(top).toContain('data-sync-kind="local"');
+    expect(top).toContain("Local only");
     expect(top).toContain("3 active");
     expect(top).toContain('title="Room chat - 3 active"');
     expect(top).toContain('data-toggle-chat');
@@ -394,6 +399,23 @@ describe("UI render contracts", () => {
     expect(bottom).not.toContain('data-share-workspace');
     expect(bottom).not.toContain('data-start-tutorial');
     expect(bottom).not.toContain('data-open-command');
+  });
+
+  it("renders live sync status as an explanatory command-bar chip", () => {
+    const top = renderCommandBar(state(), [], 3, "edit", {
+      kind: "live",
+      label: "Live · 3 online",
+      title: "Live sync active",
+      description: "Changes are saved locally first, then shared with connected peers for this room.",
+      activeUserCount: 3,
+    });
+
+    expect(top).toContain('class="sync-status-chip sync-status-chip--live"');
+    expect(top).toContain('data-sync-kind="live"');
+    expect(top).toContain("Live · 3 online");
+    expect(top).toContain('data-sync-title="Live sync active"');
+    expect(top).toContain("connected peers");
+    expect(top).toContain('aria-expanded="false"');
   });
 
   it("renders a dedicated share dialog with separate edit and view links", () => {
@@ -483,6 +505,21 @@ describe("UI render contracts", () => {
     expect(storeSource()).toContain("allowReadOnlyWrite");
     expect(storeSource()).toContain("if (this.readOnly && !options.allowReadOnlyWrite) return;");
     expect(storeSource()).toContain("allowReadOnlyWrite: true");
+  });
+
+  it("derives sync status from provider and browser events", () => {
+    const source = storeSource();
+
+    expect(source).toContain("deriveSyncStatus");
+    expect(source).toContain("subscribeSyncStatus");
+    expect(source).toContain("asWebrtcEventSource");
+    expect(source).toContain('eventedWebrtc?.on("status", this.onWebrtcStatus)');
+    expect(source).toContain('eventedWebrtc?.on("peers", this.onWebrtcPeers)');
+    expect(source).toContain('window.addEventListener("online", this.onOnlineChange)');
+    expect(source).toContain('window.addEventListener("offline", this.onOnlineChange)');
+    expect(source).toContain("this.websocket?.subscribeStatus");
+    expect(websocketSyncSource()).toContain("subscribeStatus");
+    expect(websocketSyncSource()).toContain('this.setStatus("open")');
   });
 
   it("uses a starter workspace instead of demo language for first-run defaults", () => {
