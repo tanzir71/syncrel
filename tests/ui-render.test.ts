@@ -487,6 +487,25 @@ describe("UI render contracts", () => {
     expect(css).toContain('[data-confirm-pending="true"]');
   });
 
+  it("renders keyboard shortcuts and visible focus outlines", () => {
+    const html = renderShell();
+    const source = appSource();
+    const css = styles();
+
+    expect(html).toContain('data-shortcuts-modal');
+    expect(html).toContain('aria-label="Keyboard shortcuts"');
+    expect(html).toContain('data-close-shortcuts');
+    expect((html.match(/data-shortcut-key=/g) ?? []).length).toBeGreaterThanOrEqual(5);
+    expect(html).toContain("Command palette");
+    expect(html).toContain("Close topmost panel");
+    expect(source).toContain('event.key === "?"');
+    expect(source).toContain("closeTopmostSurface");
+    expect(source).toContain("closeShortcutsOverlay(root)");
+    expect(css).toContain(":focus-visible");
+    expect(css).toContain("outline: 2px solid var(--blue);");
+    expect(css).toContain("outline-offset: 1px;");
+  });
+
   it("builds explicit edit and view share links for the current room", () => {
     const href = "https://example.com/app?room=old-room&p2p=1&access=view";
     const keys = { editKey: "edit_secret_123", viewKey: "view_secret_456" };

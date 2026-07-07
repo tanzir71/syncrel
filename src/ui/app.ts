@@ -246,6 +246,25 @@ export const renderShell = (): string => `
       <p class="workspace-import-dialog__note">Import never replaces an existing room automatically.</p>
     </section>
   </div>
+  <div class="shortcuts-modal" data-shortcuts-modal hidden>
+    <section class="shortcuts-dialog" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
+      <div class="shortcuts-dialog__head">
+        <strong>Keyboard shortcuts</strong>
+        <button type="button" class="tool-panel__close" data-close-shortcuts title="Close shortcuts" aria-label="Close shortcuts">
+          ${iconSvg("close")}
+        </button>
+      </div>
+      <div class="shortcuts-list">
+        <div data-shortcut-key="mod-k"><kbd>Cmd/Ctrl K</kbd><span>Command palette</span></div>
+        <div data-shortcut-key="question"><kbd>?</kbd><span>Keyboard shortcuts</span></div>
+        <div data-shortcut-key="escape"><kbd>Esc</kbd><span>Close topmost panel</span></div>
+        <div data-shortcut-key="arrows"><kbd>Up/Down</kbd><span>Move through command results</span></div>
+        <div data-shortcut-key="enter"><kbd>Enter</kbd><span>Run highlighted command</span></div>
+        <div data-shortcut-key="undo"><kbd>Cmd/Ctrl Z</kbd><span>Undo</span></div>
+        <div data-shortcut-key="redo"><kbd>Shift Cmd/Ctrl Z</kbd><span>Redo</span></div>
+      </div>
+    </section>
+  </div>
   <div class="share-toast" data-share-toast role="status" aria-live="polite" hidden></div>
   <div class="tutorial-layer" data-tutorial-layer hidden>
     <div class="tutorial-spotlight" data-tutorial-spotlight></div>
@@ -754,6 +773,25 @@ const wireEvents = (
   refreshRooms: () => void,
 ): void => {
   let pendingWorkspaceImport: WorkspaceExportFile | null = null;
+  const closeTopmostSurface = (): boolean => {
+    if (closeShortcutsOverlay(root)) return true;
+    if (closeCommandPalette(root)) return true;
+    if (closeShareModal(root)) return true;
+    if (closeWorkspaceImportModal(root)) {
+      pendingWorkspaceImport = null;
+      return true;
+    }
+    if (closeChatPanel(root)) return true;
+    if (isTextEditingActive()) return false;
+    if (closeToolPanels(root)) return true;
+    const state = store.getState();
+    if (state.workspace.selectedEntityId || state.workspace.selectedRelationId) {
+      store.select(null);
+      return true;
+    }
+    setActiveTool(root, "select");
+    return true;
+  };
 
   root.addEventListener("click", (event) => {
     const target = event.target;
@@ -772,6 +810,11 @@ const wireEvents = (
     if (target.closest("[data-workspace-import-modal]") === target) {
       closeWorkspaceImportModal(root);
       pendingWorkspaceImport = null;
+      return;
+    }
+
+    if (target.closest("[data-shortcuts-modal]") === target) {
+      closeShortcutsOverlay(root);
       return;
     }
 
@@ -810,6 +853,11 @@ const wireEvents = (
     const copyShare = target.closest<HTMLElement>("[data-copy-share-link]");
     if (copyShare) {
       copyShareLink(root, store, copyShare.dataset.copyShareLink === "view" ? "view" : "edit");
+      return;
+    }
+
+    if (target.closest("[data-close-shortcuts]")) {
+      closeShortcutsOverlay(root);
       return;
     }
 
@@ -1396,6 +1444,7 @@ const wireEvents = (
     if (!palette || palette.hidden) return;
     if (event.key === "Escape") {
       event.preventDefault();
+      event.stopPropagation();
       closeCommandPalette(root);
       return;
     }
@@ -1444,23 +1493,18 @@ const wireEvents = (
     }
   });
 
-    window.addEventListener("keydown", (event) => {
+  window.addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase();
     const mod = event.metaKey || event.ctrlKey;
-    if (event.key === "Escape" && !isTextEditingActive()) {
-      if (closeShareModal(root)) return;
-      if (closeWorkspaceImportModal(root)) {
-        pendingWorkspaceImport = null;
-        return;
+    if (event.key === "Escape") {
+      if (closeTopmostSurface()) {
+        event.preventDefault();
       }
-      if (closeChatPanel(root)) return;
-      if (closeToolPanels(root)) return;
-      const state = store.getState();
-      if (state.workspace.selectedEntityId || state.workspace.selectedRelationId) {
-        store.select(null);
-        return;
-      }
-      setActiveTool(root, "select");
+      return;
+    }
+    if ((event.key === "?" || (event.key === "/" && event.shiftKey)) && !mod && !isTextEditingActive()) {
+      event.preventDefault();
+      openShortcutsOverlay(root);
       return;
     }
     if (mod && key === "k") {
@@ -1646,6 +1690,20 @@ const openShareModal = (root: HTMLElement, store: SyncrelStore): void => {
 
 const closeShareModal = (root: HTMLElement): boolean => {
   const modal = root.querySelector<HTMLElement>("[data-share-modal]");
+  const wasOpen = Boolean(modal && !modal.hidden);
+  if (modal) modal.hidden = true;
+  return wasOpen;
+};
+
+const openShortcutsOverlay = (root: HTMLElement): void => {
+  const modal = root.querySelector<HTMLElement>("[data-shortcuts-modal]");
+  if (!modal) return;
+  modal.hidden = false;
+  window.setTimeout(() => root.querySelector<HTMLButtonElement>("[data-close-shortcuts]")?.focus(), 0);
+};
+
+const closeShortcutsOverlay = (root: HTMLElement): boolean => {
+  const modal = root.querySelector<HTMLElement>("[data-shortcuts-modal]");
   const wasOpen = Boolean(modal && !modal.hidden);
   if (modal) modal.hidden = true;
   return wasOpen;
@@ -2443,9 +2501,11 @@ const openCommandPalette = (root: HTMLElement, store: SyncrelStore): void => {
   window.setTimeout(() => input.focus(), 0);
 };
 
-const closeCommandPalette = (root: HTMLElement): void => {
+const closeCommandPalette = (root: HTMLElement): boolean => {
   const palette = root.querySelector<HTMLElement>("[data-command-palette]");
+  const wasOpen = Boolean(palette && !palette.hidden);
   if (palette) palette.hidden = true;
+  return wasOpen;
 };
 
 const renderCommandItems = (root: HTMLElement, store: SyncrelStore, query: string): void => {
