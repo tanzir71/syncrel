@@ -28,6 +28,9 @@ const styles = (): string => sourceText("../src/styles.css");
 const appSource = (): string => sourceText("../src/ui/app.ts");
 const landingSource = (): string => sourceText("../src/ui/landing.ts");
 const indexSource = (): string => sourceText("../index.html");
+const packageSource = (): { version: string } => JSON.parse(sourceText("../package.json")) as { version: string };
+const viteSource = (): string => sourceText("../vite.config.ts");
+const vitestSource = (): string => sourceText("../vitest.config.ts");
 const faviconSource = (): string => sourceText("../public/favicon.svg");
 const visibleWords = (html: string): string[] =>
   html
@@ -160,12 +163,20 @@ describe("UI render contracts", () => {
 
   it("renders creator support links in the landing footer", () => {
     const html = renderLandingPage();
+    const version = packageSource().version;
 
     expect(html).toContain("built by");
+    expect(html).toContain(`<footer class="landing-footer" id="changelog">`);
+    expect(html).toContain(`<small>v${version}</small>`);
+    expect(html).toContain('<a href="#changelog">changelog</a>');
     expect(html).toContain('<a href="https://tanziro.com/"');
     expect(html).toContain(">tanziro.com</a>");
     expect(html).toContain('<a href="https://buymeacoffee.com/tanzir"');
     expect(html).toContain(">buy me a coffee</a>");
+    expect(styles()).toContain(".landing-footer small");
+    expect(viteSource()).toContain('import packageJson from "./package.json";');
+    expect(viteSource()).toContain("__APP_VERSION__: JSON.stringify(packageJson.version)");
+    expect(vitestSource()).toContain("__APP_VERSION__: JSON.stringify(packageJson.version)");
   });
 
   it("demonstrates the product workflow immediately after the landing hero", () => {

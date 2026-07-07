@@ -41,6 +41,7 @@ const compareRows = [
 ];
 
 const brandMark = renderBrandMark("landing-brand__mark");
+const appVersion = __APP_VERSION__;
 
 export const landingWorkspaceUrl = (room = STARTER_ROOM, access: LandingAccess = "edit"): string => {
   const encodedRoom = encodeURIComponent(room);
@@ -230,10 +231,11 @@ ${brandMark}
       </div>
     </section>
 
-    <footer class="landing-footer">
-      <span>Syncrel</span>
+    <footer class="landing-footer" id="changelog">
+      <span>Syncrel <small>v${appVersion}</small></span>
       <p>
         built by <a href="https://tanziro.com/" target="_blank" rel="noreferrer">tanziro.com</a>
+        &middot; <a href="#changelog">changelog</a>
         &middot; <a href="https://buymeacoffee.com/tanzir" target="_blank" rel="noreferrer">buy me a coffee</a>
       </p>
     </footer>
