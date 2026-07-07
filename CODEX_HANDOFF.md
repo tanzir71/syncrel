@@ -23,7 +23,7 @@ _Prepared 2026-07-07. This file is the execution contract for an autonomous codi
 **STATUS**
 
 ```
-Last completed task: 1.3 OG/social image (d4c6aff)
+Last completed task: 1.4 Hero rewrite (ec47a97)
 Current phase: 1
 Blocked tasks: (none)
 ```
@@ -106,7 +106,7 @@ Goal: a visitor decides "this is a real, working tool" within 10 seconds.
 - [x] **1.1 Real product preview.** Remove the fake CSS mock (`landing-preview-*` markup in `landing.ts` and its CSS). Replace with a real screenshot: run the app with the seed room, capture at 2× (Playwright: `page.screenshot()` of `/?room=demo-preview` after seeding), save as `public/screenshots/workspace.png` (light, < 300 kB, WebP preferred with PNG fallback). Frame it in a plain 1px-border container with an "actual product" caption. _Accept: landing shows a genuine screenshot; no fake metric strings remain in `landing.ts`._ — 91bdba6
 - [x] **1.2 Live demo CTA.** Change the primary CTA to "Try it now — no signup" linking to a **fresh random room** pre-seeded with the starter workspace (already the behavior of `createWorkspaceRoomId()` + seed). Change the secondary CTA from the shared `syncrel-start` view-only room to a **read-only snapshot demo room** whose content is seeded deterministically on load and never syncs P2P (append `&p2p=0`). _Accept: secondary CTA always shows clean seeded content regardless of what strangers did._ — 2f741cd
 - [x] **1.3 OG/social image.** Create `public/og-image.png` (1200×630) from the 1.1 screenshot with title overlay; add `og:image`, `og:url`, `twitter:image` meta to `index.html`. _Accept: all `og:*`/`twitter:*` tags present and pointing at real files._ — d4c6aff
-- [ ] **1.4 Hero rewrite.** H1 becomes a value statement, not the brand name (brand is already in the header). Suggested: "Product strategy that stays connected." Lede ≤ 20 words. Add the trust line: "Local-first · No account · Free · Your data stays in your browser." _Accept: no marketing claim on the page that the product can't demonstrate._
+- [x] **1.4 Hero rewrite.** H1 becomes a value statement, not the brand name (brand is already in the header). Suggested: "Product strategy that stays connected." Lede ≤ 20 words. Add the trust line: "Local-first · No account · Free · Your data stays in your browser." _Accept: no marketing claim on the page that the product can't demonstrate._ — ec47a97
 - [ ] **1.5 Landing responsiveness.** Audit `landing-*` CSS at 360px, 768px, 1024px: nav collapses to a single CTA on mobile, preview stacks, framework chips wrap, no horizontal scroll. _Accept: no horizontal overflow at 360px (verify via Playwright viewport test)._
 - [ ] **1.6 "How it works" honesty pass.** The workflow/system/compare sections are long text walls. Cut total landing copy by ~40%; each compare row max 2 sentences; delete the "SYS 01/02" labels if they read as filler. Keep the "What Syncrel is not" section (it builds trust). _Accept: landing renders under 2 screens of scroll at 1440×900 above the footer._
 - [ ] **1.7 Footer + meta trust signals.** Add version stamp (read from `package.json` at build via Vite `define`), link to GitHub repo (if public) or changelog anchor, keep tanziro.com + coffee links. _Accept: version visible in footer and matches `package.json`._
