@@ -3523,6 +3523,15 @@ button[data-confirm-pending="true"]:hover {
   background: #ffffff;
 }
 
+.grid-window-notice {
+  margin: 0;
+  border-bottom: 1px solid var(--soft-line);
+  background: #f8fafc;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  padding: 6px 10px;
+}
+
 .strategy-grid {
   width: max(100%, 880px);
   border-collapse: collapse;
@@ -3583,7 +3592,7 @@ button[data-confirm-pending="true"]:hover {
 
 .grid-sort-indicator {
   color: var(--muted);
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 800;
 }
 
@@ -3591,11 +3600,36 @@ button[data-confirm-pending="true"]:hover {
   height: 28px;
 }
 
+.grid-score-column {
+  position: sticky;
+  left: 34px;
+  z-index: 1;
+  background: #ffffff;
+  box-shadow: 1px 0 0 var(--soft-line);
+}
+
+.strategy-grid thead .grid-score-column {
+  z-index: 3;
+  background: #eef5ff;
+}
+
+.strategy-grid tbody tr:hover {
+  background: #f8fbff;
+}
+
 .strategy-grid tbody tr:hover td {
-  background: #f7f9fc;
+  background: #f8fbff;
+}
+
+.strategy-grid tbody tr:hover .grid-score-column {
+  background: #f8fbff;
 }
 
 .strategy-grid tr.is-selected td {
+  background: var(--blue-soft);
+}
+
+.strategy-grid tr.is-selected .grid-score-column {
   background: var(--blue-soft);
 }
 
@@ -3618,9 +3652,18 @@ button[data-confirm-pending="true"]:hover {
 }
 
 .grid-check {
+  position: sticky;
+  left: 0;
+  z-index: 2;
   width: 34px;
+  background: #ffffff;
   text-align: center;
   vertical-align: middle;
+}
+
+.strategy-grid thead .grid-check {
+  z-index: 4;
+  background: #f5f7fa;
 }
 
 .grid-check__box {

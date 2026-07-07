@@ -1,4 +1,4 @@
-import type { FieldType, SchemaField, SyncrelEntity, SyncrelState } from "../domain/types";
+import type { FieldType, FrameworkId, SchemaField, SyncrelEntity, SyncrelState } from "../domain/types";
 import { activeFrameworkFields } from "../domain/framework-fields";
 import { frameworkViewState } from "../domain/framework-scope";
 import { migrateLegacyFieldReferences } from "../domain/state-migrations";
@@ -17,6 +17,20 @@ const baseColumns: SchemaField[] = [
   { key: "type", label: "Type", type: "select", options: ["goal", "actor", "impact", "feature", "deliverable", "note"] },
 ];
 
+const frameworkScoreFieldById: Partial<Record<FrameworkId, string>> = {
+  rice: "riceScore",
+  ice: "iceScore",
+  "weighted-scoring": "weightedScore",
+  wsjf: "wsjfScore",
+  "cost-of-delay": "cd3Score",
+  "opportunity-scoring": "opportunityGap",
+  "pie-pxl": "pieScore",
+  revenue: "weightedPipelineValue",
+};
+
+const GRID_VIRTUALIZE_THRESHOLD = 200;
+const GRID_ROW_WINDOW_SIZE = 250;
+
 const fieldTypeOptions: FieldType[] = [
   "text",
   "number",
@@ -28,17 +42,27 @@ const fieldTypeOptions: FieldType[] = [
   "computed",
 ];
 
-const gridFields = (state: SyncrelState): SchemaField[] => (
-  [...baseColumns, ...activeFrameworkFields(state)].filter((field, index, all) => (
+const gridFields = (state: SyncrelState): SchemaField[] => {
+  const frameworkFields = activeFrameworkFields(state);
+  const scoreFieldKey = activeFrameworkScoreFieldKey(state);
+  const scoreField = scoreFieldKey ? frameworkFields.find((field) => field.key === scoreFieldKey) ?? null : null;
+  const fields = scoreField
+    ? [scoreField, ...baseColumns, ...frameworkFields.filter((field) => field.key !== scoreField.key)]
+    : [...baseColumns, ...frameworkFields];
+
+  return fields.filter((field, index, all) => (
     all.findIndex((item) => item.key === field.key) === index
-  ))
-);
+  ));
+};
 
 export const renderStructuralGrid = (state: SyncrelState, sort: GridSort | null = null): string => {
   const cleanState = migrateLegacyFieldReferences(state);
   const view = frameworkViewState(cleanState);
   const fields = gridFields(view);
-  const rows = sortGridEntities(view, sort);
+  const scoreFieldKey = activeFrameworkScoreFieldKey(view);
+  const sortedRows = sortGridEntities(view, sort);
+  const shouldWindowRows = sortedRows.length > GRID_VIRTUALIZE_THRESHOLD;
+  const rows = shouldWindowRows ? sortedRows.slice(0, GRID_ROW_WINDOW_SIZE) : sortedRows;
   return `
     <section class="panel panel--grid">
       <div class="panel-head">
@@ -53,6 +77,7 @@ export const renderStructuralGrid = (state: SyncrelState, sort: GridSort | null 
       </div>
       <div class="schema-workbench">
         ${renderSchemaBuilder(cleanState)}
+        ${shouldWindowRows ? `<p class="grid-window-notice" data-grid-window-notice>Showing ${rows.length} of ${sortedRows.length} rows</p>` : ""}
         <div class="grid-scroll">
           <table class="strategy-grid">
             <thead>
@@ -62,7 +87,7 @@ export const renderStructuralGrid = (state: SyncrelState, sort: GridSort | null 
                     <input type="checkbox" data-export-check-all aria-label="Select all rows for row actions" />
                   </label>
                 </th>
-                ${fields.map((field) => renderSortableHeader(field, sort)).join("")}
+                ${fields.map((field) => renderSortableHeader(field, sort, scoreFieldKey, view.workspace.activeFramework)).join("")}
                 <th class="grid-row-actions">Actions</th>
               </tr>
             </thead>
@@ -82,24 +107,24 @@ export const renderStructuralGrid = (state: SyncrelState, sort: GridSort | null 
                   </td>
                   ${fields.map((field) => {
                     if (field.key === "name") {
-                      return `<td><input data-grid-name="${escapeHtml(entity.id)}" value="${escapeHtml(entity.name)}" /></td>`;
+                      return `<td${gridCellAttributes(field, scoreFieldKey, view.workspace.activeFramework)}><input data-grid-name="${escapeHtml(entity.id)}" value="${escapeHtml(entity.name)}" /></td>`;
                     }
                     if (field.key === "status") {
-                      return `<td>${selectCell(entity.id, "status", entity.status, ["active", "planned", "done", "archived"])}</td>`;
+                      return `<td${gridCellAttributes(field, scoreFieldKey, view.workspace.activeFramework)}>${selectCell(entity.id, "status", entity.status, ["active", "planned", "done", "archived"])}</td>`;
                     }
                     if (field.key === "type") {
-                      return `<td><span class="type-mark">${escapeHtml(entity.type)}</span></td>`;
+                      return `<td${gridCellAttributes(field, scoreFieldKey, view.workspace.activeFramework)}><span class="type-mark">${escapeHtml(entity.type)}</span></td>`;
                     }
                     if (field.readonly || field.type === "computed") {
-                      return `<td class="readonly-cell">${escapeHtml(readField(entity, field.key))}</td>`;
+                      return `<td${gridCellAttributes(field, scoreFieldKey, view.workspace.activeFramework, "readonly-cell")}>${escapeHtml(readField(entity, field.key))}</td>`;
                     }
                     if (field.type === "boolean") {
-                      return `<td><label class="grid-boolean-cell"><input type="checkbox" data-field-key="${escapeHtml(field.key)}" data-field-entity="${escapeHtml(entity.id)}" ${readField(entity, field.key) === true ? "checked" : ""} /></label></td>`;
+                      return `<td${gridCellAttributes(field, scoreFieldKey, view.workspace.activeFramework)}><label class="grid-boolean-cell"><input type="checkbox" data-field-key="${escapeHtml(field.key)}" data-field-entity="${escapeHtml(entity.id)}" ${readField(entity, field.key) === true ? "checked" : ""} /></label></td>`;
                     }
                     if (field.options) {
-                      return `<td>${selectCell(entity.id, field.key, String(readField(entity, field.key)), field.options)}</td>`;
+                      return `<td${gridCellAttributes(field, scoreFieldKey, view.workspace.activeFramework)}>${selectCell(entity.id, field.key, String(readField(entity, field.key)), field.options)}</td>`;
                     }
-                    return `<td><input data-field-key="${escapeHtml(field.key)}" data-field-entity="${escapeHtml(entity.id)}" value="${escapeHtml(readField(entity, field.key))}" /></td>`;
+                    return `<td${gridCellAttributes(field, scoreFieldKey, view.workspace.activeFramework)}><input data-field-key="${escapeHtml(field.key)}" data-field-entity="${escapeHtml(entity.id)}" value="${escapeHtml(readField(entity, field.key))}" /></td>`;
                   }).join("")}
                   <td class="grid-row-actions">
                     <button type="button" data-delete-entity="${escapeHtml(entity.id)}" data-confirm-text="Confirm delete" title="Delete ${escapeHtml(entity.name)}" aria-label="Delete ${escapeHtml(entity.name)}">Delete</button>
@@ -121,24 +146,31 @@ export const sortGridEntities = (state: SyncrelState, sort: GridSort | null = nu
   if (!field) return view.entities;
 
   const direction = sort.direction === "desc" ? -1 : 1;
-  return [...view.entities].sort((a, b) => {
-    const compared = compareGridValues(gridSortValue(a, field), gridSortValue(b, field));
-    if (compared !== 0) return compared * direction;
-    return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })
-      || a.id.localeCompare(b.id, undefined, { numeric: true, sensitivity: "base" });
-  });
+  return view.entities
+    .map((entity, index) => ({ entity, index }))
+    .sort((a, b) => {
+      const compared = compareGridValues(gridSortValue(a.entity, field), gridSortValue(b.entity, field));
+      if (compared !== 0) return compared * direction;
+      return a.index - b.index;
+    })
+    .map((item) => item.entity);
 };
 
-const renderSortableHeader = (field: SchemaField, sort: GridSort | null): string => {
+const renderSortableHeader = (
+  field: SchemaField,
+  sort: GridSort | null,
+  scoreFieldKey: string | null,
+  activeFramework: FrameworkId | null,
+): string => {
   const active = sort?.key === field.key;
   const nextDirection = active && sort?.direction === "asc" ? "desc" : "asc";
   const ariaSort = active
     ? sort?.direction === "desc" ? "descending" : "ascending"
     : "none";
-  const indicator = active ? sort?.direction.toUpperCase() : "";
+  const indicator = active ? sort?.direction === "desc" ? "&darr;" : "&uarr;" : "";
 
   return `
-    <th aria-sort="${ariaSort}">
+    <th${gridCellAttributes(field, scoreFieldKey, activeFramework)} aria-sort="${ariaSort}">
       <button
         type="button"
         class="grid-sort-button ${active ? "is-active" : ""}"
@@ -147,10 +179,28 @@ const renderSortableHeader = (field: SchemaField, sort: GridSort | null): string
         aria-label="Sort by ${escapeHtml(field.label)} ${nextDirection === "asc" ? "ascending" : "descending"}"
       >
         <span>${escapeHtml(field.label)}</span>
-        <span class="grid-sort-indicator" aria-hidden="true">${escapeHtml(indicator)}</span>
+        <span class="grid-sort-indicator" aria-hidden="true">${indicator}</span>
       </button>
     </th>
   `;
+};
+
+const activeFrameworkScoreFieldKey = (state: SyncrelState): string | null => (
+  state.workspace.activeFramework ? frameworkScoreFieldById[state.workspace.activeFramework] ?? null : null
+);
+
+const gridCellAttributes = (
+  field: SchemaField,
+  scoreFieldKey: string | null,
+  activeFramework: FrameworkId | null,
+  className = "",
+): string => {
+  const scoreColumn = Boolean(activeFramework && scoreFieldKey && field.key === scoreFieldKey);
+  const classes = [className, scoreColumn ? "grid-score-column" : ""].filter(Boolean).join(" ");
+  return [
+    classes ? ` class="${escapeHtml(classes)}"` : "",
+    scoreColumn ? ` data-grid-score-column="${escapeHtml(activeFramework ?? "")}"` : "",
+  ].join("");
 };
 
 const gridSortValue = (entity: SyncrelEntity, field: SchemaField): unknown => {

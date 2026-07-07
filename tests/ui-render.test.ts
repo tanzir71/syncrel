@@ -1209,6 +1209,55 @@ describe("UI render contracts", () => {
     const html = renderStructuralGrid(gridState, { key: "score", direction: "desc" });
     expect(html.indexOf('data-row-id="high"')).toBeLessThan(html.indexOf('data-row-id="mid"'));
     expect(html.indexOf('data-row-id="mid"')).toBeLessThan(html.indexOf('data-row-id="low"'));
+
+    gridState.entities = [
+      { ...gridState.entities[0], id: "first-tie", name: "Zulu", fields: { score: 5 } },
+      { ...gridState.entities[0], id: "second-tie", name: "Alpha", fields: { score: 5 } },
+      { ...gridState.entities[0], id: "winner", name: "Bravo", fields: { score: 9 } },
+    ];
+    expect(sortGridEntities(gridState, { key: "score", direction: "desc" }).map((entity) => entity.id))
+      .toEqual(["winner", "first-tie", "second-tie"]);
+  });
+
+  it("pins active framework score columns and windows large Fields tables", () => {
+    const gridState = createSeedState();
+    const html = renderStructuralGrid(gridState, { key: "riceScore", direction: "desc" });
+    const css = styles();
+    const scoreColumnRule = cssRule(css, ".grid-score-column");
+    const rowHoverRule = cssRule(css, ".strategy-grid tbody tr:hover");
+    const headerRule = cssRule(css, ".strategy-grid thead th");
+    const scoreIndex = html.indexOf('data-grid-score-column="rice"');
+    const nameIndex = html.indexOf('data-grid-sort-key="name"');
+
+    expect(scoreIndex).toBeGreaterThan(-1);
+    expect(scoreIndex).toBeLessThan(nameIndex);
+    expect(html).toContain('<span class="grid-sort-indicator" aria-hidden="true">&darr;</span>');
+    expect(headerRule).toContain("position: sticky;");
+    expect(rowHoverRule).toContain("background: #f8fbff;");
+    expect(scoreColumnRule).toContain("position: sticky;");
+    expect(scoreColumnRule).toContain("left: 34px;");
+
+    const bulkState = createSeedState();
+    bulkState.relations = [];
+    bulkState.workspace.selectedEntityId = null;
+    bulkState.entities = Array.from({ length: 500 }, (_, index) => ({
+      ...bulkState.entities[index % bulkState.entities.length],
+      id: `bulk-${index}`,
+      name: `Bulk feature ${index}`,
+      fields: {
+        ...bulkState.entities[index % bulkState.entities.length].fields,
+        frameworkCanvas: "rice",
+        riceScore: index,
+      },
+      position: { x: 20 + (index % 20) * 16, y: 40 + Math.floor(index / 20) * 16 },
+    }));
+
+    const bulkHtml = renderStructuralGrid(bulkState, { key: "riceScore", direction: "desc" });
+    expect(bulkHtml).toContain('data-grid-window-notice');
+    expect(bulkHtml).toContain("Showing 250 of 500 rows");
+    expect((bulkHtml.match(/data-row-id=/g) ?? []).length).toBe(250);
+    expect(bulkHtml).toContain("Bulk feature 499");
+    expect(bulkHtml).not.toContain("Bulk feature 0");
   });
 
   it("keeps Fields sort root state separate from sortable header buttons", () => {
