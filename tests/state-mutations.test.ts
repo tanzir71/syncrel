@@ -173,15 +173,15 @@ describe("state mutations", () => {
     const editedThird = patchSpecPollOption(withThird, "feature-1", pollId, thirdOptionId, "Invoice preview first", 240);
     const withoutSecond = removeSpecPollOption(editedThird, "feature-1", pollId, secondOptionId, 250);
     const firstVote = voteSpecPoll(withoutSecond, "feature-1", pollId, firstOptionId, "viewer-1", 260);
-    const changedVote = voteSpecPoll(firstVote, "feature-1", pollId, thirdOptionId, "viewer-1", 270);
+    const blockedSecondVote = voteSpecPoll(firstVote, "feature-1", pollId, thirdOptionId, "viewer-1", 270);
 
-    const poll = changedVote.entities.find((entity) => entity.id === "feature-1")?.polls?.[0];
+    const poll = blockedSecondVote.entities.find((entity) => entity.id === "feature-1")?.polls?.[0];
     expect(poll?.question).toBe("Which launch shape is clearer?");
     expect(poll?.options.map((option) => option.label)).toEqual(["Meter events first", "Invoice preview first"]);
     expect(poll?.votes).toEqual([
-      { viewerId: "viewer-1", optionId: thirdOptionId, votedAt: 270 },
+      { viewerId: "viewer-1", optionId: firstOptionId, votedAt: 260 },
     ]);
-    expect(changedVote.workspace.updatedAt).toBe(270);
+    expect(blockedSecondVote.workspace.updatedAt).toBe(260);
   });
 
   it("adds a planned feature at a canvas position and selects it", () => {

@@ -4035,6 +4035,11 @@ button[data-confirm-pending="true"]:hover {
   padding: 10px;
 }
 
+.spec-poll--voted {
+  border-color: rgba(21, 93, 252, 0.35);
+  background: #fbfdff;
+}
+
 .spec-poll__head,
 .spec-poll__foot {
   display: flex;
@@ -4116,6 +4121,10 @@ button[data-confirm-pending="true"]:hover {
   box-shadow: inset 0 0 0 1px var(--blue);
 }
 
+.spec-poll-option__vote[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
 .spec-poll-option__bar {
   position: absolute;
   inset: 0 auto 0 0;
@@ -4132,6 +4141,23 @@ button[data-confirm-pending="true"]:hover {
 
 .spec-poll-option__vote strong {
   font-size: var(--fs-meta);
+}
+
+.spec-poll-option__meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+
+.spec-poll__voted-state {
+  margin: 0;
+  border-top: 1px solid var(--soft-line);
+  color: var(--blue);
+  font-size: var(--fs-meta);
+  font-weight: 760;
+  padding-top: 8px;
 }
 
 .status-chip {

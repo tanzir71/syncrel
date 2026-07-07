@@ -153,8 +153,12 @@ const renderSpecPolls = (entity: SyncrelEntity, viewerId: string, canEdit: boole
 
 const renderSpecPoll = (entityId: string, poll: SpecPoll, viewerId: string, canEdit: boolean): string => {
   const totalVotes = poll.votes.length;
+  const totalVoters = new Set(poll.votes.map((vote) => vote.viewerId)).size;
+  const viewerVote = viewerId ? poll.votes.find((vote) => vote.viewerId === viewerId) ?? null : null;
+  const voted = Boolean(viewerVote);
+  const pollClass = ["spec-poll", voted ? "spec-poll--voted" : ""].filter(Boolean).join(" ");
   return `
-    <article class="spec-poll" data-spec-poll="${escapeHtml(poll.id)}">
+    <article class="${pollClass}" data-spec-poll="${escapeHtml(poll.id)}" data-spec-poll-voted="${voted ? "true" : "false"}" data-spec-poll-total-voters="${totalVoters}">
       <div class="spec-poll__head">
         <span>Poll</span>
         ${canEdit ? `<button
@@ -177,7 +181,7 @@ const renderSpecPoll = (entityId: string, poll: SpecPoll, viewerId: string, canE
         ${poll.options.map((option) => {
           const count = poll.votes.filter((vote) => vote.optionId === option.id).length;
           const percent = totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
-          const selected = poll.votes.some((vote) => vote.viewerId === viewerId && vote.optionId === option.id);
+          const selected = viewerVote?.optionId === option.id;
           return `
             <div class="spec-poll-option ${canEdit ? "" : "spec-poll-option--vote-only"}">
               <button
@@ -187,10 +191,14 @@ const renderSpecPoll = (entityId: string, poll: SpecPoll, viewerId: string, canE
                 data-spec-poll-entity="${escapeHtml(entityId)}"
                 data-spec-poll-option="${escapeHtml(option.id)}"
                 aria-pressed="${selected ? "true" : "false"}"
+                aria-disabled="${voted ? "true" : "false"}"
               >
                 <span class="spec-poll-option__bar" style="width:${percent}%"></span>
                 <span data-spec-poll-option-display="${escapeHtml(option.id)}">${escapeHtml(option.label)}</span>
-                <strong>${percent}%</strong>
+                <span class="spec-poll-option__meta">
+                  <strong>${percent}%</strong>
+                  <span data-spec-poll-option-count="${escapeHtml(option.id)}">${voteLabel(count)}</span>
+                </span>
               </button>
               ${canEdit ? `<input
                   data-spec-poll-option-label="${escapeHtml(poll.id)}"
@@ -213,16 +221,19 @@ const renderSpecPoll = (entityId: string, poll: SpecPoll, viewerId: string, canE
         }).join("")}
       </div>
       <div class="spec-poll__foot">
-        <span>${totalVotes} ${totalVotes === 1 ? "vote" : "votes"}</span>
+        <span>${voteLabel(totalVotes)} · ${totalVoters} ${totalVoters === 1 ? "voter" : "voters"}</span>
         ${canEdit ? `<button
             type="button"
             data-add-spec-poll-option="${escapeHtml(poll.id)}"
             data-spec-poll-entity="${escapeHtml(entityId)}"
           >Add option</button>` : ""}
       </div>
+      ${voted ? `<p class="spec-poll__voted-state" data-spec-poll-voted-state>You voted; this browser cannot vote again.</p>` : ""}
     </article>
   `;
 };
+
+const voteLabel = (count: number): string => `${count} ${count === 1 ? "vote" : "votes"}`;
 
 const defaultSpec = (entity: SyncrelEntity): string => `# ${entity.name}
 

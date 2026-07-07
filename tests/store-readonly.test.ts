@@ -93,7 +93,7 @@ describe("SyncrelStore read-only access", () => {
     expect(votes).toHaveLength(1);
     expect(votes[0]).toMatchObject({
       viewerId: "viewer-a",
-      optionId: secondOptionId,
+      optionId: firstOptionId,
     });
 
     store.destroy();

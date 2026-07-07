@@ -395,10 +395,11 @@ export const voteSpecPoll = (
   if (!poll.options.some((option) => option.id === optionId)) return poll;
   const safeViewerId = viewerId.trim();
   if (!safeViewerId) return poll;
+  if (poll.votes.some((vote) => vote.viewerId === safeViewerId)) return poll;
   return {
     ...poll,
     votes: [
-      ...poll.votes.filter((vote) => vote.viewerId !== safeViewerId),
+      ...poll.votes,
       { viewerId: safeViewerId, optionId, votedAt: now },
     ],
     updatedAt: now,
@@ -436,12 +437,17 @@ const updateSpecPoll = (
   next.entities = next.entities.map((entity) => {
     if (entity.id !== entityId) return entity;
     const polls = entity.polls ?? [];
+    let entityChanged = false;
     const nextPolls = polls.map((poll) => {
       if (poll.id !== pollId) return poll;
-      changed = true;
-      return update(poll);
+      const nextPoll = update(poll);
+      if (nextPoll !== poll) {
+        changed = true;
+        entityChanged = true;
+      }
+      return nextPoll;
     });
-    return changed ? { ...entity, polls: nextPolls, updatedAt: now } : entity;
+    return entityChanged ? { ...entity, polls: nextPolls, updatedAt: now } : entity;
   });
   if (changed) next.workspace.updatedAt = now;
   return next;

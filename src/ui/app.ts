@@ -1009,12 +1009,20 @@ const wireEvents = (
     const specPollVote = target.closest<HTMLElement>("[data-spec-poll-vote]");
     if (specPollVote) {
       blurActiveTextControl();
+      const entityId = specPollVote.dataset.specPollEntity ?? "";
+      const pollId = specPollVote.dataset.specPollVote ?? "";
+      const viewerId = specViewerId();
+      if (viewerAlreadyVotedSpecPoll(store.getState(), entityId, pollId, viewerId)) {
+        showToast(root, "You already voted in this poll", "warning");
+        return;
+      }
       store.voteSpecPoll(
-        specPollVote.dataset.specPollEntity ?? "",
-        specPollVote.dataset.specPollVote ?? "",
+        entityId,
+        pollId,
         specPollVote.dataset.specPollOption ?? "",
-        specViewerId(),
+        viewerId,
       );
+      showToast(root, "Vote recorded", "success");
       return;
     }
 
@@ -2764,6 +2772,18 @@ const blurActiveTextControl = (): void => {
   ) {
     active.blur();
   }
+};
+
+const viewerAlreadyVotedSpecPoll = (
+  state: SyncrelState,
+  entityId: string,
+  pollId: string,
+  viewerId: string,
+): boolean => {
+  const poll = state.entities
+    .find((entity) => entity.id === entityId)
+    ?.polls?.find((item) => item.id === pollId);
+  return Boolean(poll?.votes.some((vote) => vote.viewerId === viewerId));
 };
 
 const updateSpecPollOptionDisplay = (root: HTMLElement, optionId: string, label: string): void => {

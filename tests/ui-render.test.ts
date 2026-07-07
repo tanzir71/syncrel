@@ -1427,18 +1427,31 @@ describe("UI render contracts", () => {
     const html = renderSpecEditor(pollState, false, "viewer-c");
     const css = styles();
 
-    expect(html).toContain('class="spec-poll"');
+    expect(html).toContain('class="spec-poll spec-poll--voted"');
     expect(html).toContain('data-spec-poll="poll-1"');
+    expect(html).toContain('data-spec-poll-voted="true"');
+    expect(html).toContain('data-spec-poll-total-voters="3"');
     expect(html).toContain('data-spec-poll-question="poll-1"');
     expect(html).toContain('data-add-spec-poll-option="poll-1"');
     expect(html).toContain('data-spec-poll-vote="poll-1"');
     expect(html).toContain('data-spec-poll-option="option-2"');
     expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain('aria-disabled="true"');
     expect(html).toContain("Which billing launch shape is clearer?");
     expect(html).toContain("67%");
+    expect(html).toContain('data-spec-poll-option-count="option-1"');
+    expect(html).toContain('data-spec-poll-option-count="option-2"');
+    expect(html).toContain(">2 votes<");
+    expect(html).toContain(">1 vote<");
     expect(html).toContain("3 votes");
+    expect(html).toContain("You voted");
     expect(css).toContain(".spec-poll");
+    expect(css).toContain(".spec-poll--voted");
+    expect(css).toContain(".spec-poll__voted-state");
     expect(css).toContain(".spec-poll-option__bar");
+    expect(css).toContain(".spec-poll-option__meta");
+    expect(appSource()).toContain("viewerAlreadyVotedSpecPoll(");
+    expect(appSource()).toContain("You already voted in this poll");
   });
 
   it("renders view-only specs as vote-only documents", () => {
