@@ -94,58 +94,18 @@ ${brandMark}
       </div>
 
       <section class="landing-product-preview" aria-label="Syncrel product preview">
-        <div class="landing-preview-tabs" aria-label="Framework views">
-          <span>RICE</span>
-          <span>Story Map</span>
-          <span>Revenue</span>
-          <span>+</span>
-        </div>
-        <div class="landing-preview-canvas">
-          <div class="landing-preview-rail" aria-hidden="true">
-            <span>S</span>
-            <span></span>
-            <span></span>
-          </div>
-          <article class="landing-preview-card landing-preview-card--blue">
-            <small>Feature</small>
-            <strong>Offline client voting pack</strong>
-            <span>RICE 367.5</span>
-          </article>
-          <article class="landing-preview-card landing-preview-card--green">
-            <small>Spec</small>
-            <strong>Usage-based billing</strong>
-            <span>Priority High</span>
-          </article>
-          <article class="landing-preview-card landing-preview-card--red">
-            <small>Entity</small>
-            <strong>Billing plan</strong>
-            <span>Starter notes</span>
-          </article>
-          <article class="landing-preview-card landing-preview-card--amber">
-            <small>Poll</small>
-            <strong>Adopt usage-based pricing?</strong>
-            <span>57 votes</span>
-          </article>
-        </div>
-        <aside class="landing-preview-spec" aria-label="Spec document preview">
-          <small>Spec document</small>
-          <h2>Usage-based billing</h2>
-          <p>Write the PRD beside the canvas, add inline polls, and keep decisions connected to the entity map.</p>
-          <ul>
-            <li>Inline polls</li>
-            <li>Framework values</li>
-            <li>Engineering handoff</li>
-          </ul>
-        </aside>
-        <div class="landing-preview-fields" aria-label="Fields table preview">
-          <strong>Fields table</strong>
-          <span>Name</span>
-          <span>Status</span>
-          <span>Framework Library</span>
-          <span>Usage billing</span>
-          <span>In progress</span>
-          <span>Revenue</span>
-        </div>
+        <picture class="landing-product-preview__media">
+          <source srcset="/screenshots/workspace.webp" type="image/webp" />
+          <img
+            src="/screenshots/workspace.png"
+            width="1440"
+            height="960"
+            alt="Actual Syncrel workspace showing the Map, Fields table, Spec document, Inline polls, and Starter notes"
+          />
+        </picture>
+        <p class="landing-product-preview__caption">
+          Actual Syncrel workspace: Map, Fields table, Spec document, Inline polls, and Starter notes.
+        </p>
       </section>
     </section>
 

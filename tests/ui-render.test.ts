@@ -26,6 +26,7 @@ const sourceText = (path: string): string =>
   readFileSync(new URL(path, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const styles = (): string => sourceText("../src/styles.css");
 const appSource = (): string => sourceText("../src/ui/app.ts");
+const landingSource = (): string => sourceText("../src/ui/landing.ts");
 const indexSource = (): string => sourceText("../index.html");
 const faviconSource = (): string => sourceText("../public/favicon.svg");
 const faviconBrandParts = (): string[] => Array.from(
@@ -95,6 +96,15 @@ describe("UI render contracts", () => {
     expect(html).toContain(">Start workspace</a>");
     expect(html).not.toMatch(/demo/i);
     expect(html).toContain('class="landing-product-preview"');
+    expect(html).toContain('class="landing-product-preview__media"');
+    expect(html).toContain('srcset="/screenshots/workspace.webp"');
+    expect(html).toContain('src="/screenshots/workspace.png"');
+    expect(html).toContain("Actual Syncrel workspace");
+    expect(html).not.toContain("RICE 367.5");
+    expect(html).not.toContain("57 votes");
+    expect(html).not.toContain("landing-preview-card");
+    expect(landingSource()).not.toContain("landing-preview-");
+    expect(readFileSync(new URL("../public/screenshots/workspace.png", import.meta.url)).byteLength).toBeLessThan(300_000);
     expect(html.indexOf('class="landing-product-preview"')).toBeLessThan(html.indexOf('id="system"'));
     expect(html).toContain("Framework Library");
     expect(html).toContain("Spec document");
