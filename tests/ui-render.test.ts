@@ -550,13 +550,23 @@ describe("UI render contracts", () => {
   });
 
   it("renders view access as read-only in the command bar", () => {
+    const source = appSource();
+    const css = styles();
     const top = renderCommandBar(state(), [], 1, "view");
 
     expect(top).toContain('data-access-mode="view"');
-    expect(top).toContain("View only");
-    expect(top).not.toContain('data-rename-workspace');
-    expect(top).not.toContain('data-new-workspace');
-    expect(top).not.toContain('data-delete-workspace');
+    expect(top).toContain("Viewing");
+    expect(top).toContain("Request edit link");
+    expect(top).toContain('data-view-only-badge');
+    expect(top).toContain('data-request-edit-hint');
+    expect(top).toContain('data-rename-workspace');
+    expect(top).toContain('data-new-workspace');
+    expect(top).toContain('data-delete-workspace');
+    expect(top).toContain('data-view-only-disabled="true"');
+    expect(top).toContain("disabled");
+    expect(source).toContain("applyReadOnlyControls(root)");
+    expect(source).toContain("guardReadOnlyAction(root)");
+    expect(css).toContain('[data-view-only-disabled="true"]');
   });
 
   it("initializes view share links with a read-only store", () => {

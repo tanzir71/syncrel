@@ -122,6 +122,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
     applyCanvasTool(root, getActiveTool(root));
     applyToolPanelState(root);
     applyChatPanelState(root);
+    applyReadOnlyControls(root);
   };
 
   const refreshRooms = (): void => {
@@ -399,6 +400,7 @@ export const renderCommandBar = (
   const syncStatusText = syncStatus.label;
   const syncStatusTitle = `${syncStatus.title}: ${syncStatus.description}`;
   const isViewOnly = accessMode === "view";
+  const viewOnlyDisabled = isViewOnly ? 'disabled aria-disabled="true" data-view-only-disabled="true"' : "";
   return `
     <div class="workspace-title" data-access-mode="${accessMode}">
       ${renderBrandMark("workspace-brand__mark")}
@@ -413,13 +415,13 @@ export const renderCommandBar = (
           `).join("")}
         </select>
       </label>
-      ${isViewOnly
-        ? `<span class="access-mode-badge" data-view-only-badge>View only</span>`
-        : `
-          <button type="button" class="workspace-icon-command" data-rename-workspace title="Rename workspace" aria-label="Rename workspace">${iconSvg("rename")}</button>
-          <button type="button" class="workspace-icon-command" data-new-workspace title="New room" aria-label="New room">${iconSvg("new")}</button>
-          <button type="button" class="workspace-icon-command workspace-icon-command--danger" data-delete-workspace data-confirm-text="Confirm delete" title="Delete room" aria-label="Delete room">${iconSvg("trash")}</button>
-        `}
+      ${isViewOnly ? `
+        <span class="access-mode-badge" data-view-only-badge>Viewing</span>
+        <span class="access-mode-hint" data-request-edit-hint>Request edit link</span>
+      ` : ""}
+      <button type="button" class="workspace-icon-command" data-rename-workspace title="Rename workspace" aria-label="Rename workspace" ${viewOnlyDisabled}>${iconSvg("rename")}</button>
+      <button type="button" class="workspace-icon-command" data-new-workspace title="New room" aria-label="New room" ${viewOnlyDisabled}>${iconSvg("new")}</button>
+      <button type="button" class="workspace-icon-command workspace-icon-command--danger" data-delete-workspace data-confirm-text="Confirm delete" title="Delete room" aria-label="Delete room" ${viewOnlyDisabled}>${iconSvg("trash")}</button>
     </div>
     <nav class="framework-topbar" data-framework-bar aria-label="Framework views">
       <button
@@ -1177,6 +1179,7 @@ const wireEvents = (
       !target.closest("[data-card-id], [data-relation-id], input, textarea, select, button, form")
     ) {
       if (surface.dataset.justPanned === "1") return;
+      if (guardReadOnlyAction(root)) return;
       const point = mapPoint(surface, event);
       createEntityAt(root, store, {
         x: point.x - CARD_ANCHOR_X,
@@ -1429,6 +1432,7 @@ const wireEvents = (
     const surface = target.closest<HTMLElement>("[data-map-surface]");
     if (getActiveTool(root) !== "select") return;
     if (!surface || target.closest("[data-card-id], [data-relation-id], input, textarea, select, button, form")) return;
+    if (guardReadOnlyAction(root)) return;
     const point = mapPoint(surface, event);
     store.addEntity({
       position: {
@@ -1481,6 +1485,10 @@ const wireEvents = (
     }
     const id = card.dataset.cardId;
     if (!id) return;
+    if (isViewOnlyMode(root)) {
+      store.select(id);
+      return;
+    }
     if (target.closest("[data-connect-handle]") || activeTool === "connector") {
       event.preventDefault();
       event.stopPropagation();
@@ -1676,6 +1684,101 @@ export const workspaceUrlForRoom = (room: string, href = window.location.href): 
 const getAccessMode = (root: HTMLElement): ShareAccess => (
   root.dataset.accessMode === "view" ? "view" : "edit"
 );
+
+const isViewOnlyMode = (root: HTMLElement): boolean => getAccessMode(root) === "view";
+
+const READ_ONLY_BUTTON_SELECTOR = [
+  "[data-rename-workspace]",
+  "[data-new-workspace]",
+  "[data-delete-workspace]",
+  "[data-workspace-import-action]",
+  "[data-import-workspace-file]",
+  "[data-add-entity]",
+  "[data-delete-entity]",
+  "[data-delete-checked-entities]",
+  "[data-delete-relation]",
+  "[data-quick-create]",
+  "[data-quick-source]",
+  "[data-add-framework]",
+  "[data-remove-framework]",
+  "[data-add-field]",
+  "[data-add-spec-poll]",
+  "[data-remove-spec-poll]",
+  "[data-add-spec-poll-option]",
+  "[data-remove-spec-poll-option]",
+  "[data-spec-insert]",
+  "[data-undo]",
+  "[data-redo]",
+  '[data-command-action="create:feature"]',
+  '[data-command-action^="framework:"]',
+  '[data-tool-mode="node"]',
+  '[data-tool-mode="connector"]',
+  '[data-tool-mode="note"]',
+  ".chat-form button",
+].join(", ");
+
+const READ_ONLY_FIELD_SELECTOR = [
+  "[data-inline-title]",
+  "[data-inspector-name]",
+  "[data-inspector-type]",
+  "[data-inspector-status]",
+  "[data-inspector-field-key]",
+  "[data-grid-name]",
+  "[data-field-key]",
+  "[data-schema-label]",
+  "[data-schema-type]",
+  "[data-schema-options]",
+  "[data-schema-default]",
+  "[data-schema-required]",
+  "[data-schema-readonly]",
+  "[data-relation-type]",
+  "[data-relation-label]",
+  "[data-spec-doc]",
+  ".chat-form input",
+].join(", ");
+
+const applyReadOnlyControls = (root: HTMLElement): void => {
+  const readOnly = isViewOnlyMode(root);
+  root.querySelectorAll<HTMLElement>(READ_ONLY_BUTTON_SELECTOR).forEach((control) => {
+    if (control instanceof HTMLButtonElement || control instanceof HTMLInputElement) {
+      control.disabled = readOnly;
+    }
+    markReadOnlyDisabled(control, readOnly);
+  });
+  root.querySelectorAll<HTMLElement>(READ_ONLY_FIELD_SELECTOR).forEach((control) => {
+    if (control instanceof HTMLInputElement) {
+      if (control.type === "checkbox" || control.type === "radio" || control.type === "file") {
+        control.disabled = readOnly;
+      } else {
+        control.readOnly = readOnly;
+      }
+    } else if (control instanceof HTMLTextAreaElement) {
+      control.readOnly = readOnly;
+    } else if (control instanceof HTMLSelectElement) {
+      control.disabled = readOnly;
+    }
+    markReadOnlyDisabled(control, readOnly);
+  });
+  root.querySelectorAll<HTMLElement>("[data-connect-handle]").forEach((control) => {
+    markReadOnlyDisabled(control, readOnly);
+  });
+};
+
+const markReadOnlyDisabled = (control: HTMLElement, disabled: boolean): void => {
+  if (disabled) {
+    control.dataset.viewOnlyDisabled = "true";
+    control.setAttribute("aria-disabled", "true");
+  } else {
+    delete control.dataset.viewOnlyDisabled;
+    control.removeAttribute("aria-disabled");
+  }
+};
+
+const guardReadOnlyAction = (root: HTMLElement): boolean => {
+  if (!isViewOnlyMode(root)) return false;
+  showToast(root, "Viewing mode: request an edit link to change this room", "warning");
+  return true;
+};
 
 const isValidWorkspaceRoom = (room: string): boolean => /^[a-zA-Z0-9_-]{1,64}$/.test(room);
 
@@ -1957,6 +2060,7 @@ const createEntityAt = (
   position: { x: number; y: number },
   tool: CanvasTool,
 ): void => {
+  if (guardReadOnlyAction(root)) return;
   if (tool === "note") {
     store.addEntity({
       type: "note",
@@ -1982,6 +2086,7 @@ const createLinkedEntity = (
   sourceId: string,
   direction: string,
 ): void => {
+  if (guardReadOnlyAction(root)) return;
   const source = store.getState().entities.find((entity) => entity.id === sourceId);
   if (!source) return;
   const offset = direction === "bottom" ? { x: 0, y: 142 } : { x: 238, y: 0 };
@@ -2525,6 +2630,7 @@ const renderCommandItems = (root: HTMLElement, store: SyncrelStore, query: strin
       </button>
     `).join("")
     : `<div class="command-empty">No matches</div>`;
+  applyReadOnlyControls(root);
 };
 
 const commandItems = (state: SyncrelState): Array<{ action: string; label: string; meta: string }> => [
@@ -2543,11 +2649,19 @@ const commandItems = (state: SyncrelState): Array<{ action: string; label: strin
 
 const executeCommand = (root: HTMLElement, store: SyncrelStore, action: string): void => {
   if (action === "create:feature") {
+    if (guardReadOnlyAction(root)) {
+      closeCommandPalette(root);
+      return;
+    }
     store.addEntity({ position: nextEntityPosition(store.getState()) });
     showToast(root, "Card added", "success");
   } else if (action.startsWith("entity:")) {
     store.select(action.slice("entity:".length));
   } else if (action.startsWith("framework:")) {
+    if (guardReadOnlyAction(root)) {
+      closeCommandPalette(root);
+      return;
+    }
     const frameworkId = action.slice("framework:".length) as FrameworkId;
     prepareFrameworkWelcome(root, store, frameworkId);
     store.enableFramework(frameworkId);

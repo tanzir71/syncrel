@@ -1451,12 +1451,38 @@ button[data-confirm-pending="true"]:hover {
   align-items: center;
   height: var(--control-h);
   padding: 0 8px;
-  border: 1px solid var(--line);
-  background: #ffffff;
-  color: #4f5968;
+  border: 1px solid var(--blue);
+  background: var(--blue-soft);
+  color: var(--blue);
   font-size: var(--fs-meta);
   font-weight: 760;
   white-space: nowrap;
+}
+
+.access-mode-hint {
+  display: inline-flex;
+  align-items: center;
+  height: var(--control-h);
+  max-width: 132px;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  white-space: nowrap;
+}
+
+[data-view-only-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.54;
+  filter: saturate(0.35);
+}
+
+[data-view-only-disabled="true"]:hover {
+  border-color: var(--line);
+  background: #ffffff;
+  color: var(--muted);
+}
+
+.map-card__handle[data-view-only-disabled="true"] {
+  pointer-events: none;
 }
 
 .command-actions svg {
