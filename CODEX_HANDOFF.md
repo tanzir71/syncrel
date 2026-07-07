@@ -23,7 +23,7 @@ _Prepared 2026-07-07. This file is the execution contract for an autonomous codi
 **STATUS**
 
 ```
-Last completed task: 3.1 Canvas feel (e4c11d4)
+Last completed task: 3.2 Card visual hierarchy (b3627d0)
 Current phase: 3
 Blocked tasks: (none)
 ```
@@ -133,7 +133,7 @@ Goal: opening a room never looks broken, empty, or silent.
 Goal: the three lenses feel precise and fast, not prototype-y.
 
 - [x] **3.1 Canvas feel.** Drag already uses pointer capture + threshold. Add: `requestAnimationFrame`-coalesced pointer-move (one write per frame), cursor changes per tool (`grab/grabbing`, crosshair for connector), and zoom-toward-cursor on wheel (anchor the zoom at pointer position, not center). _Accept: dragging at 60Hz commits ≤ 1 state write per frame (assert via a counter in a vitest of the drag helper if extracted, else manual note)._ — e4c11d4
-- [ ] **3.2 Card visual hierarchy.** Map cards: entity-type accent (existing colors), framework score badge (e.g. RICE score chip) when the active framework computes one, and a subtle selected state (2px `--ink` outline). Max title 2 lines with ellipsis. _Accept: seeded RICE room shows score chips; long titles never overflow the card._
+- [x] **3.2 Card visual hierarchy.** Map cards: entity-type accent (existing colors), framework score badge (e.g. RICE score chip) when the active framework computes one, and a subtle selected state (2px `--ink` outline). Max title 2 lines with ellipsis. _Accept: seeded RICE room shows score chips; long titles never overflow the card._ — b3627d0
 - [ ] **3.3 Relation inspector.** Selecting an edge opens a small inspector (in the existing tool-panel stack) to change its type/label or delete it. Uses existing mutations; add one if missing (`updateRelation`). _Accept: mutation covered in `tests/state-mutations.test.ts`; edge label editable end-to-end._
 - [ ] **3.4 Grid upgrade.** Column sort indicators (asc/desc arrows), sticky header row, row hover, and a computed-score column pinned when a framework is active. Virtualize only if row count > 200 (cheap: render window of 250 rows max with a "showing N of M" notice — no library). _Accept: sorting stable; 500-row synthetic state renders without jank (manual check + notice visible)._
 - [ ] **3.5 Spec editor affordances.** Keep the `textarea` (bundle-size rule) but add: a slim toolbar (Insert poll, H1/H2 prefix, bullet prefix — text manipulation on the textarea), live word count, and a rendered read view toggle (existing markdown-ish renderer or a minimal one, escape-safe). View-only visitors see the rendered view by default. _Accept: XSS test — entity doc containing `<script>` renders inert (unit test)._
