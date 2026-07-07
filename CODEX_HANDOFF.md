@@ -23,8 +23,8 @@ _Prepared 2026-07-07. This file is the execution contract for an autonomous codi
 **STATUS**
 
 ```
-Last completed task: 4.6 Poll share packet polish (c5bad9b)
-Current phase: 4
+Last completed task: 4.7 Granular CRDT (9b5f7f2)
+Current phase: 5
 Blocked tasks: (none)
 ```
 
@@ -152,7 +152,7 @@ Order matters; stop when the loop budget runs out — earlier items carry more v
 - [x] **4.4 Workspace templates.** "New workspace from template" on the landing and command palette: 3 templates (Feature prioritization / Story map / Revenue-expansion review) built from existing framework seeds. Pure data, no deps. _Accept: each template opens with correct framework active and ≥ 5 seeded entities._ — 6bc884b
 - [x] **4.5 Presence cursors (only if WebSocket relay configured).** Using Yjs awareness on the existing `WebsocketSyncProvider`, show colored name chips of online users in the command bar and card-level "someone is editing" outlines. Skip live cursors on canvas (scope control). _Accept: two browser tabs on `?wss=` show each other; degrades to nothing without relay._ — a591543
 - [x] **4.6 Poll share packet polish.** The compressed no-login vote links: add a vote landing view that shows the spec excerpt + poll, thanks the voter, and links back. _Accept: vote flow works with JS-only static hosting; test in `tests/share.test.ts` extended._ — c5bad9b
-- [ ] **4.7 Granular CRDT (stretch — only attempt if all above are `[x]`).** Split the single `state` blob: `Y.Map` of entities keyed by id, `Y.Array` for relations, `Y.Text` per spec doc. Migrate via `state-migrations.ts` versioning. This is the largest task in this file; read `PLAN.md` §6 first. _Accept: all tests pass + a new migration test proving old rooms load._
+- [x] **4.7 Granular CRDT (stretch — only attempt if all above are `[x]`).** Split the single `state` blob: `Y.Map` of entities keyed by id, `Y.Array` for relations, `Y.Text` per spec doc. Migrate via `state-migrations.ts` versioning. This is the largest task in this file; read `PLAN.md` §6 first. _Accept: all tests pass + a new migration test proving old rooms load._ — 9b5f7f2
 
 ---
 
