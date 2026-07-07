@@ -146,9 +146,13 @@ const renderCard = (entity: SyncrelEntity, selected: boolean): string => {
 
 const renderMapEmptyState = (): string => `
   <div class="map-empty">
-    <strong>No entities yet</strong>
-    <span>Double-click the canvas or press + to create the first node.</span>
-    <button type="button" data-add-entity title="Create feature" aria-label="Create feature">+</button>
+    <strong>Start with a card, framework, or import.</strong>
+    <span>The same graph will fill the map, fields, specs, and polls.</span>
+    <div class="map-empty__actions" aria-label="Empty workspace actions">
+      <button type="button" data-add-entity>Add a card</button>
+      <button type="button" data-tool-toggle="frameworks">Pick a framework</button>
+      <button type="button" data-open-settings>Import CSV</button>
+    </div>
   </div>
 `;
 

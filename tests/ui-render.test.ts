@@ -898,21 +898,54 @@ describe("UI render contracts", () => {
     expect(css).toContain("max-width: min(620px, calc(100% - 20px));");
   });
 
-  it("keeps the empty canvas prompt readable inside the one-pixel map world", () => {
+  it("renders a three-action empty map guide only when the visible framework has no entities", () => {
     const emptyState = state();
     emptyState.entities = [];
     emptyState.relations = [];
     emptyState.workspace.selectedEntityId = null;
+    const scopedAwayState = state();
+    scopedAwayState.workspace.activeFramework = "kano";
+    scopedAwayState.entities = scopedAwayState.entities.map((entity) => ({
+      ...entity,
+      fields: { ...entity.fields, frameworkCanvas: "rice" },
+    }));
+    scopedAwayState.relations = [];
+    scopedAwayState.workspace.selectedEntityId = null;
     const html = renderSpatialMap(emptyState);
+    const scopedAway = renderSpatialMap(scopedAwayState);
+    const filled = renderSpatialMap(state());
     const css = styles();
     const emptyRule = cssRule(css, ".map-empty");
 
     expect(html).toContain('class="map-empty"');
-    expect(html).toContain("Double-click the canvas or press + to create the first node.");
-    expect(emptyRule).toContain("width: min(300px, calc(100vw - 56px));");
-    expect(emptyRule).toContain("grid-template-columns: minmax(0, 1fr) 28px;");
-    expect(css).toContain(".map-empty span");
+    expect(html).toContain("Start with a card, framework, or import.");
+    expect(html).toContain("The same graph will fill the map, fields, specs, and polls.");
+    expect(html).toContain("Add a card");
+    expect(html).toContain('data-tool-toggle="frameworks"');
+    expect(html).toContain("Pick a framework");
+    expect(html).toContain('data-open-settings');
+    expect(html).toContain("Import CSV");
+    expect(scopedAway).toContain('class="map-empty"');
+    expect(filled).not.toContain('class="map-empty"');
+    expect(emptyRule).toContain("width: min(380px, calc(100vw - 56px));");
+    expect(css).toContain(".map-empty__actions");
     expect(css).not.toContain("width: min(340px, calc(100% - 48px));");
+  });
+
+  it("renders one-line empty hints for grid and spec panels", () => {
+    const emptyState = state();
+    emptyState.entities = [];
+    emptyState.relations = [];
+    emptyState.workspace.selectedEntityId = null;
+    const grid = renderStructuralGrid(emptyState);
+    const spec = renderSpecEditor(emptyState);
+
+    expect(grid).toContain('class="grid-empty"');
+    expect(grid).toContain("No rows yet; add a card on the map to fill this table.");
+    expect(grid).not.toContain("No rows yet</strong>");
+    expect(spec).toContain('class="spec-empty"');
+    expect(spec).toContain("No spec yet; add or select a card to write beside the map.");
+    expect(spec).not.toContain("No entity selected</strong>");
   });
 
   it("keeps tutorial cards inside the viewport for full-canvas targets", () => {

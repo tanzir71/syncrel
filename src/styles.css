@@ -2978,64 +2978,60 @@ body[data-route="landing"] #app {
   padding: 0;
 }
 
-.map-empty,
-.grid-empty,
-.spec-empty {
-  display: grid;
-  align-content: center;
-  justify-items: start;
-  gap: 7px;
-  color: #4d5564;
-  font-size: var(--fs-meta);
-  line-height: 1.35;
-}
-
 .map-empty {
   position: absolute;
   left: 24px;
   top: 52px;
   display: grid;
-  width: min(300px, calc(100vw - 56px));
+  align-content: center;
+  justify-items: start;
+  gap: 7px;
+  width: min(380px, calc(100vw - 56px));
   box-sizing: border-box;
-  grid-template-columns: minmax(0, 1fr) 28px;
   align-items: center;
-  column-gap: 10px;
-  row-gap: 3px;
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.95);
+  color: #4d5564;
+  font-size: var(--fs-meta);
+  line-height: 1.35;
 }
 
 .map-empty span {
-  max-width: 28ch;
+  max-width: 38ch;
+}
+
+.map-empty__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.grid-empty,
+.spec-empty {
+  margin: 0;
+  padding: 14px;
+  color: #4d5564;
+  font-size: var(--fs-meta);
+  line-height: 1.45;
 }
 
 .grid-empty {
-  min-height: 118px;
-  padding: 18px;
+  padding: 12px;
 }
 
-.spec-empty {
-  padding: 14px;
-}
-
-.map-empty strong,
-.grid-empty strong,
-.spec-empty strong {
+.map-empty strong {
   color: var(--ink);
   font-size: var(--fs-body);
 }
 
-.map-empty button,
-.grid-empty button,
-.spec-empty button {
-  width: 26px;
-  min-height: 26px;
-  padding: 0;
-}
-
 .map-empty button {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  width: 28px;
-  min-height: 28px;
+  width: auto;
+  min-height: 30px;
+  padding: 0 9px;
+  font-size: 11px;
+  font-weight: 820;
 }
 
 .axis {

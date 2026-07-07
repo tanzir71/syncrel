@@ -70,11 +70,7 @@ export const renderStructuralGrid = (state: SyncrelState, sort: GridSort | null 
               ${view.entities.length === 0 ? `
                 <tr>
                   <td colspan="${fields.length + 2}">
-                    <div class="grid-empty">
-                      <strong>No rows yet</strong>
-                      <span>Create an entity here or on the canvas; the same item appears everywhere.</span>
-                      <button type="button" data-add-entity title="Create entity" aria-label="Create entity">+</button>
-                    </div>
+                    <p class="grid-empty">No rows yet; add a card on the map to fill this table.</p>
                   </td>
                 </tr>
               ` : rows.map((entity) => `

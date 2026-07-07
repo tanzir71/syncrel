@@ -16,11 +16,7 @@ export const renderSpecEditor = (
     return `
       <section class="panel panel--spec">
         <div class="panel-head"><h2>Spec Document</h2></div>
-        <div class="spec-empty">
-          <strong>No entity selected</strong>
-          <span>Create or select an entity to edit its spec from the same graph used by the map and grid.</span>
-          <button type="button" data-add-entity title="Create feature" aria-label="Create feature">+</button>
-        </div>
+        <p class="spec-empty">No spec yet; add or select a card to write beside the map.</p>
       </section>
     `;
   }
