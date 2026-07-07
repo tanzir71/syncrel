@@ -92,8 +92,11 @@ describe("UI render contracts", () => {
     expect(faviconSource()).toContain('data-brand-shape="triangle"');
     expect(faviconBrandParts()).toHaveLength(2);
     expect(faviconBrandParts().every((part) => html.includes(part))).toBe(true);
-    expect(html).toContain('<h1 id="landing-title">Syncrel</h1>');
-    expect(html).toContain("Canvas ideation linked to frameworks, fields, specs, and polls.");
+    expect(html).toContain('<h1 id="landing-title">Product strategy that stays connected.</h1>');
+    expect(html).toContain("One graph keeps your map, prioritization fields, specs, and polls in sync.");
+    expect(html).toContain("Local-first &middot; No account &middot; Free &middot; Your data stays in your browser.");
+    const lede = html.match(/<p class="landing-hero__lede">([^<]+)<\/p>/)?.[1] ?? "";
+    expect(lede.split(/\s+/)).toHaveLength(12);
     expect(html).toContain('data-landing-app-link');
     expect(primaryRoomLinks).toHaveLength(3);
     expect(new Set(primaryRoomLinks)).toHaveLength(1);

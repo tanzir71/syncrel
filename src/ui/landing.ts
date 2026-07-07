@@ -71,11 +71,12 @@ ${brandMark}
 
     <section class="landing-hero" aria-labelledby="landing-title">
       <div class="landing-hero__copy">
-        <h1 id="landing-title">Syncrel</h1>
-        <p class="landing-hero__lede">Canvas ideation linked to frameworks, fields, specs, and polls.</p>
+        <h1 id="landing-title">Product strategy that stays connected.</h1>
+        <p class="landing-hero__lede">One graph keeps your map, prioritization fields, specs, and polls in sync.</p>
+        <p class="landing-hero__trust">Local-first &middot; No account &middot; Free &middot; Your data stays in your browser.</p>
         <p class="landing-hero__support">
-          Turn fuzzy product strategy into a browser-based workspace where maps, prioritization models,
-          technical specs, and reader feedback stay connected.
+          Open a browser-based workspace where maps, prioritization models, technical specs, and reader feedback
+          stay connected from the first card.
         </p>
         <div class="landing-actions" aria-label="Primary actions">
           <a class="landing-button landing-button--primary" href="${landingWorkspaceUrl(startRoom)}" data-landing-app-link>Try it now &mdash; no signup</a>
