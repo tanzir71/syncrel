@@ -4,6 +4,8 @@ deploy/
 .vercel/
 .env.local
 .env.*.local
+test-results/
+playwright-report/
 *.log
 .DS_Store
 .git_broken_ignore/
