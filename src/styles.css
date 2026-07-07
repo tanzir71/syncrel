@@ -406,6 +406,17 @@ body[data-route="landing"] #app {
   min-height: 100%;
 }
 
+body[data-route="vote"] {
+  overflow: auto;
+  background: var(--p);
+  color: var(--ink);
+}
+
+body[data-route="vote"] #app {
+  height: auto;
+  min-height: 100%;
+}
+
 .landing-shell {
   min-height: 100vh;
   background:
@@ -1035,6 +1046,96 @@ body[data-route="landing"] #app {
 
 .landing-footer a:hover {
   color: var(--blue);
+}
+
+.vote-shell {
+  min-height: 100vh;
+  padding: clamp(20px, 3vw, 42px);
+}
+
+.vote-header {
+  display: flex;
+  max-width: 780px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 auto 28px;
+}
+
+.vote-card {
+  display: grid;
+  max-width: 780px;
+  gap: 14px;
+  margin: 0 auto;
+  border: 1px solid var(--ink);
+  background: var(--p);
+  box-shadow: 8px 8px 0 var(--c27);
+  padding: clamp(20px, 3vw, 36px);
+}
+
+.vote-card__eyebrow,
+.vote-card__source {
+  color: var(--muted);
+  font-size: var(--fs-label);
+  font-weight: 780;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.vote-card h1 {
+  margin: 0;
+  max-width: 680px;
+  font-size: clamp(28px, 4vw, 48px);
+  line-height: 0.98;
+}
+
+.vote-card blockquote {
+  margin: 0;
+  border-left: 3px solid var(--blue);
+  background: var(--panel-alt);
+  color: var(--c22);
+  font-size: var(--fs-body);
+  line-height: 1.55;
+  padding: 12px 14px;
+}
+
+.vote-options {
+  display: grid;
+  gap: 8px;
+}
+
+.vote-options a,
+.vote-back-link {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  border: 1px solid var(--line);
+  background: var(--p);
+  color: var(--ink);
+  font-weight: 780;
+  padding: 0 12px;
+  text-decoration: none;
+}
+
+.vote-options a:hover,
+.vote-back-link:hover {
+  border-color: var(--ink);
+  background: var(--blue-soft);
+}
+
+.vote-thanks {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+
+.vote-thanks strong {
+  font-size: 20px;
+}
+
+.vote-thanks p {
+  margin: 0;
+  color: var(--c22);
 }
 
 @media (max-width: 760px) {
@@ -4171,17 +4272,24 @@ button[data-confirm-pending="true"]:hover {
 
 .spec-poll__head button,
 .spec-poll__foot button,
+.spec-poll__share,
 .spec-poll-option > button {
+  display: inline-flex;
+  align-items: center;
   min-height: 24px;
   border-color: var(--line);
+  border: 1px solid var(--line);
   background: var(--p);
   color: var(--ink);
   font-size: var(--fs-meta);
+  font-weight: 760;
   padding: 0 8px;
+  text-decoration: none;
 }
 
 .spec-poll__head button:hover,
 .spec-poll__foot button:hover,
+.spec-poll__share:hover,
 .spec-poll-option > button:hover {
   border-color: var(--ink);
   background: var(--panel-alt);

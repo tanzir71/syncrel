@@ -3,6 +3,7 @@ import { SyncrelStore } from "./data/syncrel-store";
 import { accessModeFromUrl, mountApp, shouldStartReadOnlyFromUrl } from "./ui/app";
 import { bindBootErrorActions, bootRoomNameFromHref, renderBootError, renderBootScreen } from "./ui/boot";
 import { renderLandingPage } from "./ui/landing";
+import { renderVoteLandingPage, shouldRenderVoteLanding } from "./ui/vote-landing";
 
 const root = document.querySelector<HTMLDivElement>("#app");
 
@@ -15,7 +16,10 @@ const shouldRenderLandingPage = (): boolean => {
   return !url.searchParams.has("room");
 };
 
-if (shouldRenderLandingPage()) {
+if (shouldRenderVoteLanding()) {
+  document.body.dataset.route = "vote";
+  root.innerHTML = renderVoteLandingPage();
+} else if (shouldRenderLandingPage()) {
   document.body.dataset.route = "landing";
   root.innerHTML = renderLandingPage();
 } else {

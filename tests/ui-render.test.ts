@@ -220,7 +220,10 @@ describe("UI render contracts", () => {
     const source = mainSource();
 
     expect(source).toContain('import { renderLandingPage } from "./ui/landing"');
+    expect(source).toContain('import { renderVoteLandingPage, shouldRenderVoteLanding } from "./ui/vote-landing"');
     expect(source).toContain('import { bindBootErrorActions, bootRoomNameFromHref, renderBootError, renderBootScreen } from "./ui/boot"');
+    expect(source).toContain('document.body.dataset.route = "vote"');
+    expect(source).toContain("root.innerHTML = renderVoteLandingPage()");
     expect(source).toContain("const shouldRenderLandingPage");
     expect(source).toContain('!url.searchParams.has("room")');
     expect(source).toContain('document.body.dataset.route = "landing"');
@@ -1561,6 +1564,8 @@ describe("UI render contracts", () => {
     expect(html).toContain('data-spec-poll-question="poll-1"');
     expect(html).toContain('data-add-spec-poll-option="poll-1"');
     expect(html).toContain('data-spec-poll-vote="poll-1"');
+    expect(html).toContain('data-spec-poll-share="poll-1"');
+    expect(html).toContain("?vote=");
     expect(html).toContain('data-spec-poll-option="option-2"');
     expect(html).toContain('aria-pressed="true"');
     expect(html).toContain('aria-disabled="true"');
@@ -1575,8 +1580,11 @@ describe("UI render contracts", () => {
     expect(css).toContain(".spec-poll");
     expect(css).toContain(".spec-poll--voted");
     expect(css).toContain(".spec-poll__voted-state");
+    expect(css).toContain(".spec-poll__share");
     expect(css).toContain(".spec-poll-option__bar");
     expect(css).toContain(".spec-poll-option__meta");
+    expect(appSource()).toContain("applyPollVoteReturn(root, store)");
+    expect(appSource()).toContain("pollVoteReturnFromUrl");
     expect(appSource()).toContain("viewerAlreadyVotedSpecPoll(");
     expect(appSource()).toContain("You already voted in this poll");
   });

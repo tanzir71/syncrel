@@ -9,6 +9,8 @@ import {
   accessModeFromUrl,
   createShareToken,
   createWorkspaceRoomId,
+  clearPollVoteReturnParams,
+  pollVoteReturnFromUrl,
   shouldStartReadOnlyFromUrl,
   type ShareAccess,
   workspaceShareLink,
@@ -17,6 +19,8 @@ export {
   accessModeFromUrl,
   createShareToken,
   createWorkspaceRoomId,
+  clearPollVoteReturnParams,
+  pollVoteReturnFromUrl,
   shouldStartReadOnlyFromUrl,
   workspaceShareLink,
 } from "../domain/share";
@@ -80,6 +84,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
   root.innerHTML = renderShell();
   root.dataset.activeTool = DEFAULT_CANVAS_TOOL;
   root.dataset.accessMode = accessModeFromUrl(window.location.href, store.getState());
+  applyPollVoteReturn(root, store);
   let roomRecords: WorkspaceRoomRecord[] = [];
   let latestState: SyncrelState | null = null;
   let activeUserCount = store.activeUserCount();
@@ -1973,6 +1978,19 @@ const guardReadOnlyAction = (root: HTMLElement): boolean => {
 };
 
 const isValidWorkspaceRoom = (room: string): boolean => /^[a-zA-Z0-9_-]{1,64}$/.test(room);
+
+const applyPollVoteReturn = (root: HTMLElement, store: SyncrelStore): void => {
+  const vote = pollVoteReturnFromUrl(window.location.href);
+  if (!vote) return;
+  const viewerId = specViewerId();
+  if (viewerAlreadyVotedSpecPoll(store.getState(), vote.entityId, vote.pollId, viewerId)) {
+    showToast(root, "You already voted in this poll", "warning");
+  } else {
+    store.voteSpecPoll(vote.entityId, vote.pollId, vote.optionId, viewerId);
+    showToast(root, "Vote recorded", "success");
+  }
+  window.history.replaceState(null, "", clearPollVoteReturnParams(window.location.href));
+};
 
 const openShareModal = (root: HTMLElement, store: SyncrelStore): void => {
   populateShareLinks(root, store);

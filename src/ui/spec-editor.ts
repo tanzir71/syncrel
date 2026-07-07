@@ -1,5 +1,6 @@
 import type { SpecPoll, SyncrelEntity, SyncrelState } from "../domain/types";
 import { frameworkViewState } from "../domain/framework-scope";
+import { pollVoteLink } from "../domain/share";
 import { escapeHtml } from "./render-utils";
 
 export type SpecViewMode = "write" | "read";
@@ -85,7 +86,7 @@ export const renderSpecEditor = (
               </div>` : `<article class="spec-reading-pane">
                 <div class="spec-rendered-doc">${renderSpecMarkdown(doc)}</div>
               </article>`}
-            ${renderSpecPolls(entity, viewerId, canEdit)}
+            ${renderSpecPolls(view, entity, viewerId, canEdit)}
           </div>
         </section>
       </div>
@@ -141,22 +142,34 @@ export const renderSpecMarkdown = (doc: string): string => {
   return html.join("");
 };
 
-const renderSpecPolls = (entity: SyncrelEntity, viewerId: string, canEdit: boolean): string => {
+const renderSpecPolls = (
+  state: SyncrelState,
+  entity: SyncrelEntity,
+  viewerId: string,
+  canEdit: boolean,
+): string => {
   const polls = entity.polls ?? [];
   if (polls.length === 0) return "";
   return `
     <div class="spec-polls" aria-label="Spec polls">
-      ${polls.map((poll) => renderSpecPoll(entity.id, poll, viewerId, canEdit)).join("")}
+      ${polls.map((poll) => renderSpecPoll(state, entity.id, poll, viewerId, canEdit)).join("")}
     </div>
   `;
 };
 
-const renderSpecPoll = (entityId: string, poll: SpecPoll, viewerId: string, canEdit: boolean): string => {
+const renderSpecPoll = (
+  state: SyncrelState,
+  entityId: string,
+  poll: SpecPoll,
+  viewerId: string,
+  canEdit: boolean,
+): string => {
   const totalVotes = poll.votes.length;
   const totalVoters = new Set(poll.votes.map((vote) => vote.viewerId)).size;
   const viewerVote = viewerId ? poll.votes.find((vote) => vote.viewerId === viewerId) ?? null : null;
   const voted = Boolean(viewerVote);
   const pollClass = ["spec-poll", voted ? "spec-poll--voted" : ""].filter(Boolean).join(" ");
+  const voteLink = pollVoteLink(state, entityId, poll.id);
   return `
     <article class="${pollClass}" data-spec-poll="${escapeHtml(poll.id)}" data-spec-poll-voted="${voted ? "true" : "false"}" data-spec-poll-total-voters="${totalVoters}">
       <div class="spec-poll__head">
@@ -222,6 +235,7 @@ const renderSpecPoll = (entityId: string, poll: SpecPoll, viewerId: string, canE
       </div>
       <div class="spec-poll__foot">
         <span>${voteLabel(totalVotes)} · ${totalVoters} ${totalVoters === 1 ? "voter" : "voters"}</span>
+        <a class="spec-poll__share" data-spec-poll-share="${escapeHtml(poll.id)}" href="${escapeHtml(voteLink)}" target="_blank" rel="noreferrer">Vote link</a>
         ${canEdit ? `<button
             type="button"
             data-add-spec-poll-option="${escapeHtml(poll.id)}"
