@@ -4,6 +4,7 @@ import { renderBrandMark } from "./brand";
 type LandingAccess = "edit" | "view";
 
 const STARTER_ROOM = "syncrel-start";
+const SNAPSHOT_ROOM = "syncrel-snapshot";
 
 const frameworkNames = [
   "RICE",
@@ -48,6 +49,9 @@ export const landingWorkspaceUrl = (room = STARTER_ROOM, access: LandingAccess =
     : `?room=${encodedRoom}`;
 };
 
+export const landingSnapshotUrl = (room = SNAPSHOT_ROOM): string =>
+  `?room=${encodeURIComponent(room)}&access=view&p2p=0`;
+
 export const renderLandingPage = (startRoom = createWorkspaceRoomId()): string => `
   <main class="landing-shell">
     <header class="landing-header">
@@ -62,7 +66,7 @@ ${brandMark}
         <a href="#compare">Compare</a>
         <a href="#start">Start</a>
       </nav>
-      <a class="landing-header__cta" href="${landingWorkspaceUrl(startRoom)}" data-landing-app-link>Open workspace</a>
+      <a class="landing-header__cta" href="${landingWorkspaceUrl(startRoom)}" data-landing-app-link>Try it now</a>
     </header>
 
     <section class="landing-hero" aria-labelledby="landing-title">
@@ -74,8 +78,8 @@ ${brandMark}
           technical specs, and reader feedback stay connected.
         </p>
         <div class="landing-actions" aria-label="Primary actions">
-          <a class="landing-button landing-button--primary" href="${landingWorkspaceUrl(startRoom)}" data-landing-app-link>Start workspace</a>
-          <a class="landing-button landing-button--secondary" href="${landingWorkspaceUrl(STARTER_ROOM, "view")}">Open view-only</a>
+          <a class="landing-button landing-button--primary" href="${landingWorkspaceUrl(startRoom)}" data-landing-app-link>Try it now &mdash; no signup</a>
+          <a class="landing-button landing-button--secondary" href="${landingSnapshotUrl()}">Open clean snapshot</a>
         </div>
         <dl class="landing-signal-strip" aria-label="Product signals">
           <div>
@@ -221,7 +225,7 @@ ${brandMark}
         <p>Open a room, choose a framework, and begin with starter notes that already know how to become fields and specs.</p>
       </div>
       <div class="landing-start__actions">
-        <a class="landing-button landing-button--primary" href="${landingWorkspaceUrl(startRoom)}" data-landing-app-link>Open Syncrel</a>
+        <a class="landing-button landing-button--primary" href="${landingWorkspaceUrl(startRoom)}" data-landing-app-link>Try it now &mdash; no signup</a>
         <a class="landing-button landing-button--secondary" href="#compare">Compare first</a>
       </div>
     </section>

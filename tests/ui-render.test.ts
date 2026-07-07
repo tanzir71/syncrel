@@ -14,7 +14,7 @@ import {
   workspaceShareLink,
 } from "../src/ui/app";
 import { renderFrameworkLibrary } from "../src/ui/framework-library";
-import { landingWorkspaceUrl, renderLandingPage } from "../src/ui/landing";
+import { landingSnapshotUrl, landingWorkspaceUrl, renderLandingPage } from "../src/ui/landing";
 import { renderSettingsPanel } from "../src/ui/dialogs";
 import { renderSpatialMap } from "../src/ui/spatial-map";
 import { renderStructuralGrid, sortGridEntities } from "../src/ui/structural-grid";
@@ -91,9 +91,12 @@ describe("UI render contracts", () => {
     expect(primaryRoomLinks).toHaveLength(3);
     expect(new Set(primaryRoomLinks)).toHaveLength(1);
     expect(html).not.toContain('href="?room=syncrel-start" data-landing-app-link');
-    expect(html).toContain(landingWorkspaceUrl("syncrel-start", "view"));
+    expect(html).not.toContain(landingWorkspaceUrl("syncrel-start", "view"));
+    expect(html).toContain(landingSnapshotUrl());
+    expect(html).toContain("p2p=0");
     expect(html).toContain("browser-based workspace");
-    expect(html).toContain(">Start workspace</a>");
+    expect(html).toContain(">Try it now &mdash; no signup</a>");
+    expect(html).toContain(">Open clean snapshot</a>");
     expect(html).not.toMatch(/demo/i);
     expect(html).toContain('class="landing-product-preview"');
     expect(html).toContain('class="landing-product-preview__media"');
