@@ -35,6 +35,7 @@ import { renderStructuralGrid, type GridSort } from "./structural-grid";
 import { renderSettingsPanel } from "./dialogs";
 import { escapeHtml, selectedEntity } from "./render-utils";
 import { renderBrandMark } from "./brand";
+import { showToast } from "./toast";
 
 let docTimer: number | null = null;
 const DRAG_THRESHOLD = 3;
@@ -886,6 +887,11 @@ const wireEvents = (
       blurActiveTextControl();
       const entityId = addSpecPoll.dataset.addSpecPoll || store.getState().workspace.selectedEntityId;
       if (entityId) store.addSpecPoll(entityId);
+      showToast(
+        root,
+        entityId ? "Poll added" : "Select a card first",
+        entityId ? "success" : "warning",
+      );
       return;
     }
 
@@ -893,6 +899,7 @@ const wireEvents = (
     if (removeSpecPoll) {
       blurActiveTextControl();
       store.removeSpecPoll(removeSpecPoll.dataset.specPollEntity ?? "", removeSpecPoll.dataset.removeSpecPoll ?? "");
+      showToast(root, "Poll removed", "success");
       return;
     }
 
@@ -903,6 +910,7 @@ const wireEvents = (
         addSpecPollOption.dataset.specPollEntity ?? "",
         addSpecPollOption.dataset.addSpecPollOption ?? "",
       );
+      showToast(root, "Poll option added", "success");
       return;
     }
 
@@ -914,6 +922,7 @@ const wireEvents = (
         removeSpecPollOption.dataset.removeSpecPollOption ?? "",
         removeSpecPollOption.dataset.specPollOption ?? "",
       );
+      showToast(root, "Poll option removed", "success");
       return;
     }
 
@@ -935,12 +944,12 @@ const wireEvents = (
     }
 
     if (target.closest("[data-rename-workspace]")) {
-      renameCurrentWorkspace(store, refreshRooms);
+      renameCurrentWorkspace(root, store, refreshRooms);
       return;
     }
 
     if (target.closest("[data-delete-workspace]")) {
-      void deleteCurrentWorkspace(store, refreshRooms);
+      void deleteCurrentWorkspace(root, store, refreshRooms);
       return;
     }
 
@@ -998,13 +1007,20 @@ const wireEvents = (
     const deleteRelation = target.closest<HTMLElement>("[data-delete-relation]");
     if (deleteRelation) {
       store.removeRelation(deleteRelation.dataset.deleteRelation ?? "");
+      showToast(root, "Relation deleted", "success");
       return;
     }
 
     if (target.closest("[data-delete-checked-entities]")) {
-      for (const entityId of checkedGridEntityIds(root)) {
+      const checkedIds = checkedGridEntityIds(root);
+      for (const entityId of checkedIds) {
         store.removeEntity(entityId);
       }
+      showToast(
+        root,
+        checkedIds.length > 0 ? `${plural(checkedIds.length, "card")} deleted` : "Select rows to delete",
+        checkedIds.length > 0 ? "success" : "warning",
+      );
       return;
     }
 
@@ -1024,6 +1040,7 @@ const wireEvents = (
     const deleteEntity = target.closest<HTMLElement>("[data-delete-entity]");
     if (deleteEntity) {
       store.removeEntity(deleteEntity.dataset.deleteEntity ?? "");
+      showToast(root, "Card deleted", "success");
       return;
     }
 
@@ -1036,6 +1053,7 @@ const wireEvents = (
     if (target.closest("[data-add-entity]")) {
       store.addEntity({ position: nextEntityPosition(store.getState()) });
       focusSelectedEntity(root, store);
+      showToast(root, "Card added", "success");
       return;
     }
 
@@ -1055,13 +1073,16 @@ const wireEvents = (
       const frameworkId = addFramework.dataset.addFramework as FrameworkId;
       prepareFrameworkWelcome(root, store, frameworkId);
       store.enableFramework(frameworkId);
+      showToast(root, `${frameworkTemplate(frameworkId)?.label ?? "Framework"} added`, "success");
       return;
     }
 
     const removeFramework = target.closest<HTMLElement>("[data-remove-framework]");
     if (removeFramework) {
+      const frameworkId = removeFramework.dataset.removeFramework as FrameworkId;
       clearPendingFrameworkWelcome(root);
-      store.removeFramework(removeFramework.dataset.removeFramework as FrameworkId);
+      store.removeFramework(frameworkId);
+      showToast(root, `${frameworkTemplate(frameworkId)?.label ?? "Framework"} removed`, "success");
       return;
     }
 
@@ -1335,6 +1356,7 @@ const wireEvents = (
         type,
         label: type === "blocked-by" ? "blocked by" : type,
       });
+      showToast(root, "Cards linked", "success");
     }
   });
 
@@ -1351,6 +1373,7 @@ const wireEvents = (
         y: point.y - CARD_ANCHOR_Y,
       },
     });
+    showToast(root, "Card added", "success");
   });
 
   root.addEventListener("keydown", (event) => {
@@ -1445,7 +1468,7 @@ const createWorkspace = (): void => {
   window.location.href = workspaceUrlForRoom(createWorkspaceRoomId());
 };
 
-const renameCurrentWorkspace = (store: SyncrelStore, refreshRooms: () => void): void => {
+const renameCurrentWorkspace = (root: HTMLElement, store: SyncrelStore, refreshRooms: () => void): void => {
   const state = store.getState();
   const nextName = window.prompt("Rename workspace", state.workspace.name);
   if (nextName === null) return;
@@ -1453,6 +1476,7 @@ const renameCurrentWorkspace = (store: SyncrelStore, refreshRooms: () => void): 
   if (!cleanName) return;
   store.renameWorkspace(cleanName);
   refreshRooms();
+  showToast(root, "Workspace renamed", "success");
 };
 
 const switchWorkspace = (room: string): void => {
@@ -1460,12 +1484,17 @@ const switchWorkspace = (room: string): void => {
   window.location.href = workspaceUrlForRoom(room);
 };
 
-const deleteCurrentWorkspace = async (store: SyncrelStore, refreshRooms: () => void): Promise<void> => {
+const deleteCurrentWorkspace = async (
+  root: HTMLElement,
+  store: SyncrelStore,
+  refreshRooms: () => void,
+): Promise<void> => {
   const room = store.getState().workspace.room;
   const confirmed = window.confirm(`Delete room "${room}" from this device?`);
   if (!confirmed) return;
   store.destroy();
   await deleteWorkspaceRoom(room);
+  showToast(root, "Workspace deleted", "success");
   const remaining = (await listWorkspaceRooms()).filter((item) => item.room !== room);
   refreshRooms();
   if (remaining[0]) {
@@ -1485,7 +1514,7 @@ const exportCurrentWorkspace = (root: HTMLElement, store: SyncrelStore): void =>
     exportWorkspaceFile(state, exportedAt),
     "application/json",
   );
-  showShareToast(root, "Workspace file downloaded");
+  showToast(root, "Workspace file downloaded", "success");
 };
 
 const handleWorkspaceImportFile = async (
@@ -1501,7 +1530,7 @@ const handleWorkspaceImportFile = async (
     openWorkspaceImportModal(root, workspaceFile);
   } catch {
     closeWorkspaceImportModal(root);
-    showShareToast(root, "Import failed: choose a Syncrel workspace file");
+    showToast(root, "Import failed: choose a Syncrel workspace file", "danger");
   } finally {
     input.value = "";
   }
@@ -1516,7 +1545,7 @@ const applyWorkspaceImportChoice = async (
 ): Promise<void> => {
   if (!pendingFile) {
     closeWorkspaceImportModal(root);
-    showShareToast(root, "Choose a workspace file first");
+    showToast(root, "Choose a workspace file first", "warning");
     return;
   }
 
@@ -1524,7 +1553,7 @@ const applyWorkspaceImportChoice = async (
     store.setState(appendWorkspaceImport(store.getState(), pendingFile.state));
     closeWorkspaceImportModal(root);
     refreshRooms();
-    showShareToast(root, "Workspace appended");
+    showToast(root, "Workspace appended", "success");
     return;
   }
 
@@ -1536,7 +1565,7 @@ const applyWorkspaceImportChoice = async (
   );
   await saveSnapshot(room, prepareImportedWorkspaceState(pendingFile.state, room));
   closeWorkspaceImportModal(root);
-  showShareToast(root, "Imported as new workspace");
+  showToast(root, "Imported as new workspace", "success");
   window.setTimeout(() => switchWorkspace(room), 220);
 };
 
@@ -1627,7 +1656,7 @@ const populateShareLinks = (root: HTMLElement, store: SyncrelStore): void => {
 
 const copyShareLink = (root: HTMLElement, store: SyncrelStore, access: ShareAccess): void => {
   if (access === "edit" && getAccessMode(root) === "view") {
-    showShareToast(root, "View-only users cannot copy edit links");
+    showToast(root, "View-only users cannot copy edit links", "warning");
     return;
   }
   populateShareLinks(root, store);
@@ -1639,11 +1668,11 @@ const copyShareLink = (root: HTMLElement, store: SyncrelStore, access: ShareAcce
   const write = navigator.clipboard?.writeText(link);
   if (write) {
     void write.then(
-      () => showShareToast(root, `${access === "view" ? "View-only" : "Edit"} link copied`),
-      () => showShareToast(root, "Copy failed"),
+      () => showToast(root, `${access === "view" ? "View-only" : "Edit"} link copied`, "success"),
+      () => showToast(root, "Copy failed", "danger"),
     );
   } else {
-    showShareToast(root, `${access === "view" ? "View-only" : "Edit"} link ready`);
+    showToast(root, `${access === "view" ? "View-only" : "Edit"} link ready`);
   }
 };
 
@@ -1651,25 +1680,12 @@ const copyCurrentWorkspaceLink = (root: HTMLElement): void => {
   const write = navigator.clipboard?.writeText(window.location.href);
   if (write) {
     void write.then(
-      () => showShareToast(root, "Workspace link copied"),
-      () => showShareToast(root, "Copy failed"),
+      () => showToast(root, "Workspace link copied", "success"),
+      () => showToast(root, "Copy failed", "danger"),
     );
   } else {
-    showShareToast(root, "Workspace link ready");
+    showToast(root, "Workspace link ready");
   }
-};
-
-let shareToastTimer: number | null = null;
-
-const showShareToast = (root: HTMLElement, message: string): void => {
-  const toast = root.querySelector<HTMLElement>("[data-share-toast]");
-  if (!toast) return;
-  toast.textContent = message;
-  toast.hidden = false;
-  if (shareToastTimer) window.clearTimeout(shareToastTimer);
-  shareToastTimer = window.setTimeout(() => {
-    toast.hidden = true;
-  }, 1800);
 };
 
 const toggleChatPanel = (root: HTMLElement): void => {
@@ -1885,6 +1901,7 @@ const createEntityAt = (
     });
   }
   focusSelectedEntity(root, store);
+  showToast(root, tool === "note" ? "Note added" : "Card added", "success");
 };
 
 const createLinkedEntity = (
@@ -1914,6 +1931,7 @@ const createLinkedEntity = (
     });
   }
   focusSelectedEntity(root, store);
+  showToast(root, "Linked card added", "success");
 };
 
 const focusSelectedEntity = (root: HTMLElement, store: SyncrelStore): void => {
@@ -2452,12 +2470,14 @@ const commandItems = (state: SyncrelState): Array<{ action: string; label: strin
 const executeCommand = (root: HTMLElement, store: SyncrelStore, action: string): void => {
   if (action === "create:feature") {
     store.addEntity({ position: nextEntityPosition(store.getState()) });
+    showToast(root, "Card added", "success");
   } else if (action.startsWith("entity:")) {
     store.select(action.slice("entity:".length));
   } else if (action.startsWith("framework:")) {
     const frameworkId = action.slice("framework:".length) as FrameworkId;
     prepareFrameworkWelcome(root, store, frameworkId);
     store.enableFramework(frameworkId);
+    showToast(root, `${frameworkTemplate(frameworkId)?.label ?? "Framework"} added`, "success");
   }
   closeCommandPalette(root);
 };
@@ -2637,6 +2657,7 @@ const startConnect = (
         type,
         label: type === "blocked-by" ? "blocked by" : type,
       });
+      showToast(root, "Cards linked", "success");
     }
   };
 

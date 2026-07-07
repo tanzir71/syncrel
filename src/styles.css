@@ -1876,6 +1876,18 @@ body[data-route="landing"] #app {
   box-shadow: 4px 4px 0 rgba(16, 17, 20, 0.16);
 }
 
+.share-toast[data-toast-tone="success"] {
+  background: #0f7a48;
+}
+
+.share-toast[data-toast-tone="warning"] {
+  background: #7a5a0f;
+}
+
+.share-toast[data-toast-tone="danger"] {
+  background: #9e2f2f;
+}
+
 .workspace-import-modal {
   position: fixed;
   inset: 0;

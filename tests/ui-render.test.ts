@@ -62,6 +62,7 @@ const faviconBrandParts = (): string[] => Array.from(
 const mainSource = (): string => sourceText("../src/main.ts");
 const storeSource = (): string => sourceText("../src/data/syncrel-store.ts");
 const websocketSyncSource = (): string => sourceText("../src/data/websocket-sync.ts");
+const toastSource = (): string => sourceText("../src/ui/toast.ts");
 const cssRule = (css: string, selector: string): string => {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return css.match(new RegExp(`${escaped}\\s*\\{[\\s\\S]*?\\n\\}`))?.[0] ?? "";
@@ -440,6 +441,8 @@ describe("UI render contracts", () => {
 
   it("renders a dedicated share dialog with separate edit and view links", () => {
     const html = renderShell();
+    const source = appSource();
+    const css = styles();
 
     expect(html).toContain('data-share-modal');
     expect(html).toContain('aria-label="Share workspace"');
@@ -450,6 +453,17 @@ describe("UI render contracts", () => {
     expect(html).toContain('data-share-toast');
     expect(html).toContain("Edit link");
     expect(html).toContain("View-only link");
+    expect(source).toContain('import { showToast } from "./toast"');
+    expect(source).toContain('showToast(root, "Card deleted", "success")');
+    expect(source).toContain('showToast(root, "Card added", "success")');
+    expect(source).toContain('showToast(root, "Cards linked", "success")');
+    expect(source).toContain('entityId ? "Poll added" : "Select a card first"');
+    expect(source).toContain("showToast(root, `${frameworkTemplate(frameworkId)?.label ?? \"Framework\"} added`, \"success\")");
+    expect(source).not.toContain("showShareToast");
+    expect(toastSource()).toContain("export const showToast");
+    expect(css).toContain('.share-toast[data-toast-tone="success"]');
+    expect(css).toContain('.share-toast[data-toast-tone="warning"]');
+    expect(css).toContain('.share-toast[data-toast-tone="danger"]');
   });
 
   it("renders a whole-workspace file import modal with append and new-room choices", () => {
