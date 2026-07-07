@@ -68,6 +68,9 @@ const cssRule = (css: string, selector: string): string => {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return css.match(new RegExp(`${escaped}\\s*\\{[\\s\\S]*?\\n\\}`))?.[0] ?? "";
 };
+const cssWithoutRoot = (css: string): string => css
+  .replace(/:root\s*\{[\s\S]*?\n\}/, "")
+  .replace(/\/\*[\s\S]*?\*\//g, "");
 
 const state = (): SyncrelState => ({
   version: 1,
@@ -298,10 +301,12 @@ describe("UI render contracts", () => {
 
     expect(landingBodyRule).toContain("overflow: auto;");
     expect(landingShellRule).toContain("radial-gradient(circle");
-    expect(landingShellRule).toContain("rgba(9, 10, 13, 0.16) 1.45px");
+    expect(landingShellRule).toContain("var(");
+    expect(landingShellRule).toContain("1.45px");
     expect(landingShellRule).toContain("transparent 2.2px");
     expect(landingShellRule).toContain("background-size: 34px 34px;");
-    expect(landingSectionRule).toContain("radial-gradient(circle at 1px 1px, rgba(9, 10, 13, 0.1) 1.25px, transparent 2px)");
+    expect(landingSectionRule).toContain("radial-gradient(circle at 1px 1px, var(");
+    expect(landingSectionRule).toContain("1.25px, transparent 2px)");
     expect(landingSectionRule).toContain("background-size: 34px 34px;");
     expect(landingShellRule).not.toContain("linear-gradient");
     expect(headerRule).toContain("padding: 0 clamp(52px, 9vw, 176px);");
@@ -616,7 +621,7 @@ describe("UI render contracts", () => {
     expect(selectRule).not.toContain("text-transform: lowercase;");
     expect(chevronRule).toContain("right: 10px;");
     expect(chevronRule).toContain("pointer-events: none;");
-    expect(dangerRule).toContain("border-color: #000000;");
+    expect(dangerRule).toContain("border-color: var(");
     expect(dangerIconRule).toContain("display: block;");
     expect(dangerIconRule).toContain("width: 18px;");
     expect(dangerIconRule).toContain("height: 18px;");
@@ -1009,7 +1014,7 @@ describe("UI render contracts", () => {
     expect(css).toContain("flex: 1 1 auto;");
     expect(css).toContain("grid-template-columns: repeat(var(--visible-framework-count, 3), minmax(72px, 1fr));");
     expect(css).toContain("width: min(100%, 382px);");
-    expect(tabsRule).toContain("border-right: 1px solid #000000;");
+    expect(tabsRule).toContain("border-right: 1px solid var(");
     expect(css).toContain(".framework-topbar__tab:last-child {\n  border-right: 0;\n}");
     expect(css).toContain(".framework-topbar > button:last-child {\n  border-right: 0;\n}");
     expect(css).not.toContain(".framework-topbar button:last-child {\n  border-right: 0;\n}");
@@ -1233,7 +1238,7 @@ describe("UI render contracts", () => {
     expect(scoreIndex).toBeLessThan(nameIndex);
     expect(html).toContain('<span class="grid-sort-indicator" aria-hidden="true">&darr;</span>');
     expect(headerRule).toContain("position: sticky;");
-    expect(rowHoverRule).toContain("background: #f8fbff;");
+    expect(rowHoverRule).toContain("background: var(");
     expect(scoreColumnRule).toContain("position: sticky;");
     expect(scoreColumnRule).toContain("left: 34px;");
 
@@ -1452,6 +1457,39 @@ describe("UI render contracts", () => {
     expect(css).toContain(".spec-poll-option__meta");
     expect(appSource()).toContain("viewerAlreadyVotedSpecPoll(");
     expect(appSource()).toContain("You already voted in this poll");
+  });
+
+  it("keeps styles organized into tokenized single-file sections", () => {
+    const css = styles();
+    const sectionMarkers = [
+      "/* == Tokens == */",
+      "/* == Base == */",
+      "/* == Landing == */",
+      "/* == Shell == */",
+      "/* == Map == */",
+      "/* == Grid == */",
+      "/* == Spec == */",
+      "/* == Panels == */",
+      "/* == Modals == */",
+      "/* == Utilities == */",
+    ];
+
+    let previousIndex = -1;
+    for (const marker of sectionMarkers) {
+      const index = css.indexOf(marker);
+      expect(index).toBeGreaterThan(previousIndex);
+      previousIndex = index;
+    }
+
+    expect(cssWithoutRoot(css)).not.toMatch(/#[0-9a-fA-F]{3,8}|rgba?\(/);
+    expect(css).not.toContain(".rail {");
+    expect(css).not.toContain(".framework-switcher");
+    expect(css).not.toContain(".text-command");
+    expect(css).not.toContain(".active-users-indicator");
+    expect(css).not.toContain(".utility-actions");
+    expect(css).not.toContain(".utility-settings");
+    expect(css).not.toContain(".utility-group--csv");
+    expect(css).not.toContain(".utility-group--output");
   });
 
   it("renders view-only specs as vote-only documents", () => {
