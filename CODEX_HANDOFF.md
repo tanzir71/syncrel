@@ -23,7 +23,7 @@ _Prepared 2026-07-07. This file is the execution contract for an autonomous codi
 **STATUS**
 
 ```
-Last completed task: 2.1 Styled boot screen (2d4ab95)
+Last completed task: 2.2 Sync status indicator (1fc9c59)
 Current phase: 2
 Blocked tasks: (none)
 ```
@@ -118,7 +118,7 @@ Goal: a visitor decides "this is a real, working tool" within 10 seconds.
 Goal: opening a room never looks broken, empty, or silent.
 
 - [x] **2.1 Styled boot screen.** Replace both boot templates in `main.ts` with a branded, centered card (logo mark, room name, subtle progress shimmer). Error state: human message ("Couldn't open this workspace"), the technical detail in a `<details>`, and two actions — "Retry" and "Start a fresh workspace". _Accept: throwing inside `SyncrelStore.create` renders the friendly error with working actions._ — 2d4ab95
-- [ ] **2.2 Sync status indicator.** Add a small status chip to the command bar: `Local only` / `Connecting…` / `Live · N online` / `Offline copy`. Derive from provider events in `syncrel-store.ts` (webrtc `peers`/`status`, websocket open/close, plus `navigator.onLine`). Clicking it opens a plain-language popover explaining where data lives. _Accept: chip visibly changes state when `?p2p=0` vs `?p2p=1`; unit test for the state-derivation function._
+- [x] **2.2 Sync status indicator.** Add a small status chip to the command bar: `Local only` / `Connecting…` / `Live · N online` / `Offline copy`. Derive from provider events in `syncrel-store.ts` (webrtc `peers`/`status`, websocket open/close, plus `navigator.onLine`). Clicking it opens a plain-language popover explaining where data lives. _Accept: chip visibly changes state when `?p2p=0` vs `?p2p=1`; unit test for the state-derivation function._ — 1fc9c59
 - [ ] **2.3 Empty states.** Fresh room with zero entities: the map region shows an inline guide (3 actions: "Add a card", "Pick a framework", "Import CSV") instead of a blank grid. Grid and spec panels get one-line empty hints. _Accept: `visibleFrameworkEntities` empty ⇒ guide renders; adding one entity removes it._
 - [ ] **2.4 Mobile/small-viewport gate.** Below 768px on the app route, show a full-screen notice: "Syncrel is built for desktop browsers" with a copy-link button and the landing link. (A responsive app is out of scope — a graceful gate beats a broken layout.) _Accept: 375px viewport shows the gate, not overlapping panels._
 - [ ] **2.5 Toast/feedback consistency.** Every action that currently succeeds silently (copy link, export, import, snapshot save, CSV import, framework added, entity deleted) fires the existing share-toast pattern. Centralize into one `showToast(message, tone)` helper. _Accept: grep shows no user action path without feedback; helper unit-tested._
