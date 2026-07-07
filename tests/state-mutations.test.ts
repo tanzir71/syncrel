@@ -18,6 +18,7 @@ import {
   removeSpecPollOption,
   selectRelation,
   selectEntity,
+  setEntityHorizon,
   voteSpecPoll,
 } from "../src/data/mutations";
 import type { SyncrelState } from "../src/domain/types";
@@ -103,6 +104,25 @@ describe("state mutations", () => {
     expect(updated?.name).toBe("Usage-based billing");
   });
 
+  it("moves an entity between roadmap horizons through a shared field", () => {
+    const next = setEntityHorizon(baseState(), "feature-1", "later", 35);
+
+    const updated = next.entities.find((entity) => entity.id === "feature-1");
+    expect(updated?.fields).toMatchObject({ impactScore: 0, horizon: "later" });
+    expect(updated?.updatedAt).toBe(35);
+    expect(next.workspace.updatedAt).toBe(35);
+  });
+
+  it("normalizes legacy roadmap horizon labels when a card is moved", () => {
+    const current = baseState();
+    current.entities[0].fields.horizon = "H2";
+
+    const next = setEntityHorizon(current, "feature-1", "next", 36);
+
+    expect(next.entities[0].fields.horizon).toBe("next");
+    expect(next.entities[0].updatedAt).toBe(36);
+  });
+
   it("creates a semantic relation between two entities", () => {
     const next = linkEntities(baseState(), {
       fromId: "goal-1",
@@ -173,15 +193,15 @@ describe("state mutations", () => {
     const editedThird = patchSpecPollOption(withThird, "feature-1", pollId, thirdOptionId, "Invoice preview first", 240);
     const withoutSecond = removeSpecPollOption(editedThird, "feature-1", pollId, secondOptionId, 250);
     const firstVote = voteSpecPoll(withoutSecond, "feature-1", pollId, firstOptionId, "viewer-1", 260);
-    const changedVote = voteSpecPoll(firstVote, "feature-1", pollId, thirdOptionId, "viewer-1", 270);
+    const blockedSecondVote = voteSpecPoll(firstVote, "feature-1", pollId, thirdOptionId, "viewer-1", 270);
 
-    const poll = changedVote.entities.find((entity) => entity.id === "feature-1")?.polls?.[0];
+    const poll = blockedSecondVote.entities.find((entity) => entity.id === "feature-1")?.polls?.[0];
     expect(poll?.question).toBe("Which launch shape is clearer?");
     expect(poll?.options.map((option) => option.label)).toEqual(["Meter events first", "Invoice preview first"]);
     expect(poll?.votes).toEqual([
-      { viewerId: "viewer-1", optionId: thirdOptionId, votedAt: 270 },
+      { viewerId: "viewer-1", optionId: firstOptionId, votedAt: 260 },
     ]);
-    expect(changedVote.workspace.updatedAt).toBe(270);
+    expect(blockedSecondVote.workspace.updatedAt).toBe(260);
   });
 
   it("adds a planned feature at a canvas position and selects it", () => {

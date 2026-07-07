@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { exportGridCsv, importGridCsv } from "../src/domain/csv";
+import { createSeedState } from "../src/data/seed";
+import { exportCurrentGridCsv, exportGridCsv, importGridCsv } from "../src/domain/csv";
+import { frameworkViewState } from "../src/domain/framework-scope";
 import type { SyncrelEntity, SyncrelState } from "../src/domain/types";
 
 const entity = (overrides: Partial<SyncrelEntity> = {}): SyncrelEntity => ({
@@ -68,5 +70,45 @@ describe("grid CSV", () => {
       expect.arrayContaining(["reach", "launchReady", "priority"]),
     );
     expect(next.workspace.selectedEntityId).toBe(next.entities[0].id);
+  });
+
+  it("imports quoted commas, escaped quotes, and multiline field values", () => {
+    const csv = [
+      "name,type,status,notes,doc,positionX,positionY",
+      "\"Metered, billing\",feature,planned,\"Line \"\"quoted\"\", with comma\nand newline\",\"# Metered\r\nSecond line\",260,180",
+    ].join("\r\n");
+
+    const next = importGridCsv(state([]), csv, 300);
+
+    expect(next.entities[0].name).toBe("Metered, billing");
+    expect(next.entities[0].doc).toBe("# Metered\r\nSecond line");
+    expect(next.entities[0].fields.notes).toBe("Line \"quoted\", with comma\nand newline");
+  });
+
+  it("exports the current grid view in sort order and round-trips visible entity fields", () => {
+    const source = createSeedState();
+    const exported = exportCurrentGridCsv(source, { key: "riceScore", direction: "desc" });
+    const imported = importGridCsv({
+      ...source,
+      entities: [],
+      relations: [],
+      workspace: { ...source.workspace, selectedEntityId: null, selectedRelationId: null },
+    }, exported, 400);
+    const originalEntities = frameworkViewState(source).entities;
+    const originalById = new Map(originalEntities.map((item) => [item.id, item]));
+    const expectedOrder = [
+      "feature-usage-billing",
+      "feature-linear-export",
+      "feature-inline-polls",
+      "goal-enterprise-growth",
+    ];
+    const header = exported.slice(0, exported.indexOf("\n"));
+
+    expect(header).toContain("riceScore");
+    expect(header).not.toContain("storyStage");
+    expect(imported.entities.map((entity) => entity.id)).toEqual(expectedOrder);
+    expect(imported.entities.map((entity) => entity.fields)).toEqual(
+      expectedOrder.map((id) => originalById.get(id)?.fields),
+    );
   });
 });

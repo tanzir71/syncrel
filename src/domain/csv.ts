@@ -1,4 +1,7 @@
 import { addEntity } from "../data/mutations";
+import { activeFrameworkFields } from "./framework-fields";
+import { frameworkViewState } from "./framework-scope";
+import { migrateLegacyFieldReferences } from "./state-migrations";
 import {
   cloneState,
   type EntityStatus,
@@ -14,10 +17,30 @@ const BASE_HEADER_SET = new Set<string>(BASE_HEADERS);
 const ENTITY_TYPES: EntityType[] = ["goal", "actor", "impact", "feature", "note", "feedback", "deliverable"];
 const ENTITY_STATUSES: EntityStatus[] = ["active", "planned", "done", "archived"];
 
+export interface GridCsvSort {
+  key: string;
+  direction: "asc" | "desc";
+}
+
 export const exportGridCsv = (state: SyncrelState, entityIds: string[] = []): string => {
   const selected = entityIds.length > 0 ? new Set(entityIds) : null;
   const entities = selected ? state.entities.filter((entity) => selected.has(entity.id)) : state.entities;
   const fieldKeys = collectFieldKeys(state, entities);
+  return exportEntitiesCsv(entities, fieldKeys);
+};
+
+export const exportCurrentGridCsv = (
+  state: SyncrelState,
+  sort: GridCsvSort | null = null,
+): string => {
+  const cleanState = migrateLegacyFieldReferences(state);
+  const view = frameworkViewState(cleanState);
+  const fieldKeys = collectCurrentGridFieldKeys(view);
+  const entities = sortCurrentGridEntities(view.entities, fieldKeys, sort);
+  return exportEntitiesCsv(entities, fieldKeys);
+};
+
+const exportEntitiesCsv = (entities: SyncrelEntity[], fieldKeys: string[]): string => {
   const headers = [...BASE_HEADERS, ...fieldKeys];
   const rows = [
     headers,
@@ -80,6 +103,80 @@ const collectFieldKeys = (state: SyncrelState, entities: SyncrelEntity[]): strin
   state.schema.fields.forEach((field) => add(field.key));
   entities.forEach((entity) => Object.keys(entity.fields).forEach(add));
   return keys;
+};
+
+const collectCurrentGridFieldKeys = (state: SyncrelState): string[] => {
+  const keys: string[] = [];
+  const add = (key: string) => {
+    if (!BASE_HEADER_SET.has(key) && !keys.includes(key)) keys.push(key);
+  };
+  activeFrameworkFields(state).forEach((field) => add(field.key));
+  state.entities.forEach((entity) => Object.keys(entity.fields).forEach(add));
+  return keys;
+};
+
+const sortCurrentGridEntities = (
+  entities: SyncrelEntity[],
+  fieldKeys: string[],
+  sort: GridCsvSort | null,
+): SyncrelEntity[] => {
+  if (!sort) return entities;
+  const sortableKeys = new Set<string>([...BASE_HEADERS, ...fieldKeys]);
+  if (!sortableKeys.has(sort.key)) return entities;
+
+  const direction = sort.direction === "desc" ? -1 : 1;
+  return entities
+    .map((entity, index) => ({ entity, index }))
+    .sort((a, b) => {
+      const aValue = csvSortValue(a.entity, sort.key);
+      const bValue = csvSortValue(b.entity, sort.key);
+      const emptyCompared = compareCsvEmptiness(aValue, bValue);
+      if (emptyCompared !== 0) return emptyCompared;
+      const compared = compareCsvValues(aValue, bValue);
+      if (compared !== 0) return compared * direction;
+      return a.index - b.index;
+    })
+    .map((item) => item.entity);
+};
+
+const csvSortValue = (entity: SyncrelEntity, key: string): unknown => {
+  if (key === "id") return entity.id;
+  if (key === "type") return entity.type;
+  if (key === "name") return entity.name;
+  if (key === "status") return entity.status;
+  if (key === "doc") return entity.doc;
+  if (key === "positionX") return entity.position.x;
+  if (key === "positionY") return entity.position.y;
+  return entity.fields[key];
+};
+
+const compareCsvValues = (a: unknown, b: unknown): number => {
+  const emptyCompared = compareCsvEmptiness(a, b);
+  if (emptyCompared !== 0) return emptyCompared;
+
+  if (isEmptyCsvValue(a) && isEmptyCsvValue(b)) return 0;
+
+  if (typeof a === "number" && typeof b === "number") return a - b;
+  if (typeof a === "boolean" && typeof b === "boolean") return Number(a) - Number(b);
+
+  const aNumber = typeof a === "string" && a.trim() !== "" ? Number(a) : NaN;
+  const bNumber = typeof b === "string" && b.trim() !== "" ? Number(b) : NaN;
+  if (Number.isFinite(aNumber) && Number.isFinite(bNumber)) return aNumber - bNumber;
+
+  return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
+};
+
+const compareCsvEmptiness = (a: unknown, b: unknown): number => {
+  const aEmpty = a === null || a === undefined || a === "";
+  const bEmpty = b === null || b === undefined || b === "";
+  if (aEmpty && bEmpty) return 0;
+  if (aEmpty) return 1;
+  if (bEmpty) return -1;
+  return 0;
+};
+
+const isEmptyCsvValue = (value: unknown): boolean => {
+  return value === null || value === undefined || value === "";
 };
 
 const encodeCell = (value: string): string => {

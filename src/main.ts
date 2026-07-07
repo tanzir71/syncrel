@@ -1,7 +1,9 @@
 import "./styles.css";
 import { SyncrelStore } from "./data/syncrel-store";
 import { accessModeFromUrl, mountApp, shouldStartReadOnlyFromUrl } from "./ui/app";
+import { bindBootErrorActions, bootRoomNameFromHref, renderBootError, renderBootScreen } from "./ui/boot";
 import { renderLandingPage } from "./ui/landing";
+import { renderVoteLandingPage, shouldRenderVoteLanding } from "./ui/vote-landing";
 
 const root = document.querySelector<HTMLDivElement>("#app");
 
@@ -14,20 +16,27 @@ const shouldRenderLandingPage = (): boolean => {
   return !url.searchParams.has("room");
 };
 
-if (shouldRenderLandingPage()) {
+if (shouldRenderVoteLanding()) {
+  document.body.dataset.route = "vote";
+  root.innerHTML = renderVoteLandingPage();
+} else if (shouldRenderLandingPage()) {
   document.body.dataset.route = "landing";
   root.innerHTML = renderLandingPage();
 } else {
-  document.body.dataset.route = "app";
-  root.innerHTML = `<main class="boot-screen"><div>Syncrel</div><span>initializing workspace</span></main>`;
+  const startWorkspace = (): void => {
+    document.body.dataset.route = "app";
+    root.innerHTML = renderBootScreen(bootRoomNameFromHref());
 
-  SyncrelStore.create(undefined, { readOnly: shouldStartReadOnlyFromUrl() })
-    .then((store) => {
-      store.setReadOnly(accessModeFromUrl(window.location.href, store.getState()) === "view");
-      mountApp(root, store);
-    })
-    .catch((error: unknown) => {
-      const message = error instanceof Error ? error.message : "Unknown startup error";
-      root.innerHTML = `<main class="boot-screen boot-screen--error"><div>Syncrel</div><span>${message}</span></main>`;
-    });
+    SyncrelStore.create(undefined, { readOnly: shouldStartReadOnlyFromUrl() })
+      .then((store) => {
+        store.setReadOnly(accessModeFromUrl(window.location.href, store.getState()) === "view");
+        mountApp(root, store);
+      })
+      .catch((error: unknown) => {
+        root.innerHTML = renderBootError(error);
+        bindBootErrorActions(root, startWorkspace);
+      });
+  };
+
+  startWorkspace();
 }

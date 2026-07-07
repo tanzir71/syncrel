@@ -11,6 +11,7 @@ import {
   type SyncrelState,
 } from "../domain/types";
 import { FRAMEWORK_CANVAS_FIELD } from "../domain/framework-scope";
+import { normalizeRoadmapHorizon, ROADMAP_HORIZON_FIELD, type RoadmapHorizon } from "../domain/roadmap";
 
 export interface EntityPatch {
   name?: string;
@@ -226,6 +227,35 @@ export const moveEntity = (
   return next;
 };
 
+export const setEntityHorizon = (
+  state: SyncrelState,
+  entityId: string,
+  horizon: RoadmapHorizon | string,
+  now = Date.now(),
+): SyncrelState => {
+  const nextHorizon = normalizeRoadmapHorizon(horizon);
+  const next = cloneState(state);
+  let changed = false;
+
+  next.entities = next.entities.map((entity) => {
+    if (entity.id !== entityId) return entity;
+    if (entity.fields[ROADMAP_HORIZON_FIELD] === nextHorizon) return entity;
+    changed = true;
+    return {
+      ...entity,
+      fields: {
+        ...entity.fields,
+        [ROADMAP_HORIZON_FIELD]: nextHorizon,
+      },
+      updatedAt: now,
+    };
+  });
+
+  if (!changed) return state;
+  next.workspace.updatedAt = now;
+  return next;
+};
+
 export const linkEntities = (state: SyncrelState, input: RelationInput, now = Date.now()): SyncrelState => {
   const next = cloneState(state);
   const id = `rel-${input.fromId}-${input.toId}-${input.type}`;
@@ -395,10 +425,11 @@ export const voteSpecPoll = (
   if (!poll.options.some((option) => option.id === optionId)) return poll;
   const safeViewerId = viewerId.trim();
   if (!safeViewerId) return poll;
+  if (poll.votes.some((vote) => vote.viewerId === safeViewerId)) return poll;
   return {
     ...poll,
     votes: [
-      ...poll.votes.filter((vote) => vote.viewerId !== safeViewerId),
+      ...poll.votes,
       { viewerId: safeViewerId, optionId, votedAt: now },
     ],
     updatedAt: now,
@@ -436,12 +467,17 @@ const updateSpecPoll = (
   next.entities = next.entities.map((entity) => {
     if (entity.id !== entityId) return entity;
     const polls = entity.polls ?? [];
+    let entityChanged = false;
     const nextPolls = polls.map((poll) => {
       if (poll.id !== pollId) return poll;
-      changed = true;
-      return update(poll);
+      const nextPoll = update(poll);
+      if (nextPoll !== poll) {
+        changed = true;
+        entityChanged = true;
+      }
+      return nextPoll;
     });
-    return changed ? { ...entity, polls: nextPolls, updatedAt: now } : entity;
+    return entityChanged ? { ...entity, polls: nextPolls, updatedAt: now } : entity;
   });
   if (changed) next.workspace.updatedAt = now;
   return next;

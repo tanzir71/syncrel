@@ -161,6 +161,44 @@ describe("remote persistence client", () => {
     });
   });
 
+  it("treats unconfigured server persistence as an optional enhancement", async () => {
+    const fetcher = vi.fn(async (_input: string, _init?: RequestInit) => new Response(JSON.stringify({
+      ok: false,
+      error: "persistence not configured",
+    }), {
+      status: 503,
+      headers: { "Content-Type": "application/json" },
+    }));
+
+    await expect(loadRemoteRoomSnapshot("room-1", {
+      access: "view",
+      share: "view_secret",
+      fetcher,
+    })).resolves.toBeNull();
+    await expect(saveRemoteRoomSnapshot(state(), { fetcher })).resolves.toBeUndefined();
+    await expect(saveRemotePollVote("room-1", {
+      entityId: "feature-1",
+      pollId: "poll-1",
+      optionId: "option-2",
+      viewerId: "viewer-1",
+    }, {
+      access: "view",
+      share: "view_secret",
+      fetcher,
+    })).resolves.toBeUndefined();
+
+    expect(fetcher).toHaveBeenCalledWith("/api/rooms/room-1?access=view&share=view_secret", {
+      headers: { Accept: "application/json" },
+      method: "GET",
+    });
+    expect(fetcher).toHaveBeenCalledWith("/save.php?room=room-1&mode=snapshot", expect.objectContaining({
+      method: "POST",
+    }));
+    expect(fetcher).toHaveBeenCalledWith("/save.php?room=room-1&mode=vote", expect.objectContaining({
+      method: "POST",
+    }));
+  });
+
   it("persists poll votes through a view-only capability", async () => {
     const fetcher = vi.fn(async (_input: string, _init?: RequestInit) => new Response(null, { status: 204 }));
 

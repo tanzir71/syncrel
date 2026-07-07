@@ -3,10 +3,14 @@ import { deleteWorkspaceRoom, listWorkspaceRooms, saveSnapshot, type WorkspaceRo
 import type { EntityStatus, EntityType, FieldType, FrameworkId, SyncrelState } from "../domain/types";
 import { visibleFrameworkEntities } from "../domain/framework-scope";
 import { enabledFrameworks, frameworkCatalog, frameworkTemplate } from "../domain/framework-manager";
+import { deriveSyncStatus, type SyncStatusView } from "../domain/sync-status";
+import type { PresenceUser } from "../domain/presence";
 import {
   accessModeFromUrl,
   createShareToken,
   createWorkspaceRoomId,
+  clearPollVoteReturnParams,
+  pollVoteReturnFromUrl,
   shouldStartReadOnlyFromUrl,
   type ShareAccess,
   workspaceShareLink,
@@ -15,6 +19,8 @@ export {
   accessModeFromUrl,
   createShareToken,
   createWorkspaceRoomId,
+  clearPollVoteReturnParams,
+  pollVoteReturnFromUrl,
   shouldStartReadOnlyFromUrl,
   workspaceShareLink,
 } from "../domain/share";
@@ -27,13 +33,26 @@ import {
   workspaceFileName,
   type WorkspaceExportFile,
 } from "../domain/workspace-file";
+import { exportCurrentGridCsv } from "../domain/csv";
 import { renderFrameworkLibrary } from "./framework-library";
 import { renderSpatialMap, CARD_ANCHOR_X, CARD_ANCHOR_Y, MAP_WORLD_HEIGHT, MAP_WORLD_WIDTH } from "./spatial-map";
-import { renderSpecEditor } from "./spec-editor";
+import type { MapLayoutMode } from "./spatial-map";
+import { renderRelationInspector } from "./relation-inspector";
+import { normalizeRoadmapHorizon, roadmapHorizonLabel } from "../domain/roadmap";
+import {
+  workspaceTemplates,
+  workspaceTemplateUrl,
+  type WorkspaceTemplateId,
+} from "../domain/workspace-templates";
+import { renderRoadmapLens } from "./roadmap-lens";
+import { renderSpecEditor, type SpecViewMode } from "./spec-editor";
 import { renderStructuralGrid, type GridSort } from "./structural-grid";
 import { renderSettingsPanel } from "./dialogs";
 import { escapeHtml, selectedEntity } from "./render-utils";
 import { renderBrandMark } from "./brand";
+import { showToast } from "./toast";
+import { clearInlineConfirms, requireInlineConfirm } from "./inline-confirm";
+import { createRafCoalescer } from "./raf-coalescer";
 
 let docTimer: number | null = null;
 const DRAG_THRESHOLD = 3;
@@ -46,6 +65,13 @@ const MAP_ZOOM_MAX = 2.5;
 const MAP_ZOOM_STEP = 0.15;
 const MAP_GRID_BASE_SIZE = 22;
 const FRAMEWORK_TOPBAR_LIMIT = 3;
+const DEFAULT_SYNC_STATUS = deriveSyncStatus({
+  transportEnabled: false,
+  online: true,
+  connected: false,
+  connecting: false,
+  activeUserCount: 1,
+});
 
 export type CanvasTool = "select" | "hand" | "node" | "connector" | "note";
 
@@ -58,9 +84,12 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
   root.innerHTML = renderShell();
   root.dataset.activeTool = DEFAULT_CANVAS_TOOL;
   root.dataset.accessMode = accessModeFromUrl(window.location.href, store.getState());
+  applyPollVoteReturn(root, store);
   let roomRecords: WorkspaceRoomRecord[] = [];
   let latestState: SyncrelState | null = null;
   let activeUserCount = store.activeUserCount();
+  let syncStatus = store.syncStatus();
+  let presenceUsers = store.presenceUsers();
 
   const region = (name: string): HTMLElement => {
     const el = root.querySelector<HTMLElement>(`[data-region="${name}"]`);
@@ -73,7 +102,9 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
     frameworkWelcome: region("frameworkWelcome"),
     frameworks: region("frameworks"),
     map: region("map"),
+    relation: region("relation"),
     grid: region("grid"),
+    roadmap: region("roadmap"),
     spec: region("spec"),
     settings: region("settings"),
     chat: region("chat"),
@@ -82,7 +113,13 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
 
   const render = (state: SyncrelState) => {
     latestState = state;
-    paint(regions.commandBar, "commandBar", renderCommandBar(state, roomRecords, activeUserCount, getAccessMode(root)), signature);
+    const canEditSpec = root.dataset.accessMode !== "view";
+    paint(
+      regions.commandBar,
+      "commandBar",
+      renderCommandBar(state, roomRecords, activeUserCount, getAccessMode(root), syncStatus, presenceUsers),
+      signature,
+    );
     paint(regions.bottomToolbar, "bottomToolbar", renderBottomToolbar(state, getActiveTool(root)), signature);
     paint(
       regions.frameworkWelcome,
@@ -91,20 +128,24 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
       signature,
     );
     paint(regions.frameworks, "frameworks", renderFrameworkLibrary(state), signature);
-    paint(regions.map, "map", renderSpatialMap(state), signature);
+    paint(regions.map, "map", renderSpatialMap(state, getMapLayoutMode(root), presenceUsers), signature);
+    paint(regions.relation, "relation", renderRelationInspector(state), signature);
     paint(regions.grid, "grid", renderStructuralGrid(state, getGridSort(root)), signature);
+    paint(regions.roadmap, "roadmap", renderRoadmapLens(state), signature);
     paint(
       regions.spec,
       "spec",
-      renderSpecEditor(state, isSpecOutlineExpanded(root), specViewerId(), root.dataset.accessMode !== "view"),
+      renderSpecEditor(state, isSpecOutlineExpanded(root), specViewerId(), canEditSpec, getSpecViewMode(root, canEditSpec)),
       signature,
     );
     paint(regions.settings, "settings", renderSettingsPanel(state), signature);
     paint(regions.chat, "chat", renderChatMessages(state), signature);
+    applySyncStatusPopoverState(root);
     applyMapZoom(root, getMapZoom(root));
     applyCanvasTool(root, getActiveTool(root));
     applyToolPanelState(root);
     applyChatPanelState(root);
+    applyReadOnlyControls(root);
   };
 
   const refreshRooms = (): void => {
@@ -119,6 +160,14 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
     activeUserCount = count;
     if (latestState) render(latestState);
   });
+  const unsubscribeSyncStatus = store.subscribeSyncStatus((status) => {
+    syncStatus = status;
+    if (latestState) render(latestState);
+  });
+  const unsubscribePresenceUsers = store.subscribePresenceUsers((users) => {
+    presenceUsers = users;
+    if (latestState) render(latestState);
+  });
   store.subscribe(render);
   refreshRooms();
   window.setTimeout(() => {
@@ -127,6 +176,8 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
 
   window.addEventListener("beforeunload", () => {
     unsubscribePresence();
+    unsubscribeSyncStatus();
+    unsubscribePresenceUsers();
     store.destroy();
   }, { once: true });
 };
@@ -153,13 +204,16 @@ export const renderShell = (): string => `
   <main class="app-shell">
     <section class="main-stage">
       <header class="command-bar" data-region="commandBar"></header>
+      ${renderSyncStatusPopoverShell()}
       ${renderFrameworkPopoverShell()}
       ${renderChatPopoverShell()}
       <div class="workbench">
         <div class="region region--map" data-region="map"></div>
         <div class="region region--framework-welcome" data-region="frameworkWelcome"></div>
         <div class="tool-panel-stack" data-tool-panel-stack>
+          ${renderToolPanelShell("relation", "Relation")}
           ${renderToolPanelShell("grid", "Fields")}
+          ${renderToolPanelShell("roadmap", "Roadmap")}
           ${renderToolPanelShell("settings", "Settings & Data")}
         </div>
         ${renderSpecPanelShell()}
@@ -215,7 +269,7 @@ export const renderShell = (): string => `
           <strong>Append to current workspace</strong>
           <span>Add cards, fields, links, specs, polls, and chat without overwriting existing room data.</span>
         </button>
-        <button type="button" data-workspace-import-action="new">
+        <button type="button" data-workspace-import-action="new" data-confirm-text="Create room">
           <strong>Create new workspace</strong>
           <span>Save this file as its own room with a fresh local workspace link.</span>
         </button>
@@ -223,11 +277,31 @@ export const renderShell = (): string => `
       <p class="workspace-import-dialog__note">Import never replaces an existing room automatically.</p>
     </section>
   </div>
+  <div class="shortcuts-modal" data-shortcuts-modal hidden>
+    <section class="shortcuts-dialog" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
+      <div class="shortcuts-dialog__head">
+        <strong>Keyboard shortcuts</strong>
+        <button type="button" class="tool-panel__close" data-close-shortcuts title="Close shortcuts" aria-label="Close shortcuts">
+          ${iconSvg("close")}
+        </button>
+      </div>
+      <div class="shortcuts-list">
+        <div data-shortcut-key="mod-k"><kbd>Cmd/Ctrl K</kbd><span>Command palette</span></div>
+        <div data-shortcut-key="question"><kbd>?</kbd><span>Keyboard shortcuts</span></div>
+        <div data-shortcut-key="escape"><kbd>Esc</kbd><span>Close topmost panel</span></div>
+        <div data-shortcut-key="arrows"><kbd>Up/Down</kbd><span>Move through command results</span></div>
+        <div data-shortcut-key="enter"><kbd>Enter</kbd><span>Run highlighted command</span></div>
+        <div data-shortcut-key="undo"><kbd>Cmd/Ctrl Z</kbd><span>Undo</span></div>
+        <div data-shortcut-key="redo"><kbd>Shift Cmd/Ctrl Z</kbd><span>Redo</span></div>
+      </div>
+    </section>
+  </div>
   <div class="share-toast" data-share-toast role="status" aria-live="polite" hidden></div>
   <div class="tutorial-layer" data-tutorial-layer hidden>
     <div class="tutorial-spotlight" data-tutorial-spotlight></div>
     <section class="tutorial-card" data-tutorial-card role="dialog" aria-modal="false" aria-label="Syncrel tutorial"></section>
   </div>
+  ${renderMobileGate()}
 `;
 
 const renderChatPopoverShell = (): string => `
@@ -252,6 +326,27 @@ const renderChatPopoverShell = (): string => `
   </section>
 `;
 
+const renderSyncStatusPopoverShell = (): string => `
+  <section class="sync-status-popover" data-sync-status-popover hidden>
+    <strong data-sync-status-title>Local-first workspace</strong>
+    <p data-sync-status-description>This workspace is saved in this browser.</p>
+  </section>
+`;
+
+const renderMobileGate = (): string => `
+  <section class="mobile-gate" data-mobile-gate aria-labelledby="mobile-gate-title">
+    <div class="mobile-gate__card">
+      ${renderBrandMark("mobile-gate__mark")}
+      <h1 id="mobile-gate-title">Syncrel is built for desktop browsers</h1>
+      <p>Open this room on a laptop or desktop to use the map, fields, specs, and panels without layout collisions.</p>
+      <div class="mobile-gate__actions">
+        <button type="button" data-copy-current-link>Copy link</button>
+        <a href="/">Landing page</a>
+      </div>
+    </div>
+  </section>
+`;
+
 const renderFrameworkPopoverShell = (): string => `
   <section class="framework-popover" data-tool-panel="frameworks" hidden>
     <div class="tool-panel__chrome">
@@ -271,7 +366,7 @@ const renderFrameworkPopoverShell = (): string => `
 `;
 
 const renderToolPanelShell = (name: string, title: string): string => {
-  const panelClass = name === "grid" ? "tool-panel tool-panel--grid" : "tool-panel";
+  const panelClass = name === "grid" || name === "roadmap" ? `tool-panel tool-panel--${name}` : "tool-panel";
   return `
   <section class="${panelClass}" data-tool-panel="${escapeHtml(name)}" hidden>
     <div class="tool-panel__chrome">
@@ -316,6 +411,8 @@ export const renderCommandBar = (
   rooms: WorkspaceRoomRecord[] = [],
   activeUserCount = 1,
   accessMode: ShareAccess = "edit",
+  syncStatus: SyncStatusView = DEFAULT_SYNC_STATUS,
+  presenceUsers: PresenceUser[] = [],
 ): string => {
   const selected = state.workspace.selectedEntityId
     ? state.entities.find((entity) => entity.id === state.workspace.selectedEntityId) ?? null
@@ -331,7 +428,10 @@ export const renderCommandBar = (
   const activeUsers = Math.max(1, Math.round(activeUserCount));
   const activeUserText = `${activeUsers} active`;
   const activeUserTitle = `${activeUsers} active ${activeUsers === 1 ? "user" : "users"} in this workspace`;
+  const syncStatusText = syncStatus.label;
+  const syncStatusTitle = `${syncStatus.title}: ${syncStatus.description}`;
   const isViewOnly = accessMode === "view";
+  const viewOnlyDisabled = isViewOnly ? 'disabled aria-disabled="true" data-view-only-disabled="true"' : "";
   return `
     <div class="workspace-title" data-access-mode="${accessMode}">
       ${renderBrandMark("workspace-brand__mark")}
@@ -346,13 +446,13 @@ export const renderCommandBar = (
           `).join("")}
         </select>
       </label>
-      ${isViewOnly
-        ? `<span class="access-mode-badge" data-view-only-badge>View only</span>`
-        : `
-          <button type="button" class="workspace-icon-command" data-rename-workspace title="Rename workspace" aria-label="Rename workspace">${iconSvg("rename")}</button>
-          <button type="button" class="workspace-icon-command" data-new-workspace title="New room" aria-label="New room">${iconSvg("new")}</button>
-          <button type="button" class="workspace-icon-command workspace-icon-command--danger" data-delete-workspace title="Delete room" aria-label="Delete room">${iconSvg("trash")}</button>
-        `}
+      ${isViewOnly ? `
+        <span class="access-mode-badge" data-view-only-badge>Viewing</span>
+        <span class="access-mode-hint" data-request-edit-hint>Request edit link</span>
+      ` : ""}
+      <button type="button" class="workspace-icon-command" data-rename-workspace title="Rename workspace" aria-label="Rename workspace" ${viewOnlyDisabled}>${iconSvg("rename")}</button>
+      <button type="button" class="workspace-icon-command" data-new-workspace title="New room" aria-label="New room" ${viewOnlyDisabled}>${iconSvg("new")}</button>
+      <button type="button" class="workspace-icon-command workspace-icon-command--danger" data-delete-workspace data-confirm-text="Confirm delete" title="Delete room" aria-label="Delete room" ${viewOnlyDisabled}>${iconSvg("trash")}</button>
     </div>
     <nav class="framework-topbar" data-framework-bar aria-label="Framework views">
       <button
@@ -411,14 +511,21 @@ export const renderCommandBar = (
       <span>${escapeHtml(activeFramework?.label ?? selectedRelation?.type ?? selected?.type ?? "base")}</span>
       <strong>${escapeHtml(selectedRelation?.label ?? selected?.name ?? "No selection")}</strong>
       <div class="command-actions">
-        <span
-          class="active-users-indicator"
+        <button
+          type="button"
+          class="sync-status-chip sync-status-chip--${syncStatus.kind}"
+          data-toggle-sync-status
+          data-sync-kind="${syncStatus.kind}"
           data-active-users="${activeUsers}"
-          title="${escapeHtml(activeUserTitle)}"
-          aria-label="${escapeHtml(activeUserTitle)}"
+          data-sync-title="${escapeHtml(syncStatus.title)}"
+          data-sync-description="${escapeHtml(syncStatus.description)}"
+          aria-expanded="false"
+          title="${escapeHtml(syncStatusTitle)}"
+          aria-label="${escapeHtml(syncStatusTitle)}"
         >
-          <span aria-hidden="true"></span>${escapeHtml(activeUserText)}
-        </span>
+          <span aria-hidden="true"></span>${escapeHtml(syncStatusText)}
+        </button>
+        ${renderPresenceChips(presenceUsers)}
         <button type="button" data-toggle-chat aria-expanded="false" title="Room chat - ${escapeHtml(activeUserText)}" aria-label="Room chat - ${escapeHtml(activeUserText)}">
           ${iconSvg("chat")}
           ${(state.chat?.length ?? 0) > 0 ? `<span class="command-badge">${Math.min(state.chat?.length ?? 0, 99)}</span>` : ""}
@@ -430,6 +537,33 @@ export const renderCommandBar = (
     </div>
   `;
 };
+
+const renderPresenceChips = (users: PresenceUser[]): string => {
+  const peers = users.filter((user) => !user.local).slice(0, 3);
+  if (peers.length === 0) return "";
+  return `
+    <div class="presence-chips" data-presence-chips aria-label="Online collaborators">
+      ${peers.map((user) => `
+        <span class="presence-chip" style="--presence-color:${escapeHtml(presenceColor(user.color))}" title="${escapeHtml(user.name)}">
+          <span class="presence-chip__dot" aria-hidden="true"></span>
+          ${escapeHtml(presenceInitials(user.name))}
+        </span>
+      `).join("")}
+    </div>
+  `;
+};
+
+const presenceInitials = (name: string): string => {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const initials = parts.length > 1
+    ? `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`
+    : (parts[0] ?? "?").slice(0, 2);
+  return initials.toUpperCase();
+};
+
+const presenceColor = (color: string): string => (
+  /^#[0-9a-fA-F]{6}$/.test(color) ? color : "var(--blue)"
+);
 
 export const renderChatMessages = (state: SyncrelState): string => {
   const messages = state.chat ?? [];
@@ -576,6 +710,7 @@ export const renderBottomToolbar = (state: SyncrelState, activeTool: CanvasTool 
       ${renderToolModeButton("connector", "Link", "Drag from one card to another", activeTool)}
       ${renderToolModeButton("note", "Note", "Click the canvas to place notes", activeTool)}
       ${renderDrawerButton("grid", "Fields", "Open field schema and rows", "field", String(state.schema.fields.length))}
+      ${renderDrawerButton("roadmap", "Roadmap", "Open now next later roadmap", "roadmap", String(visibleFrameworkEntities(state).length))}
       ${renderDrawerButton("spec", "Spec", "Open selected card spec document", "spec", selected?.status ? selected.status.slice(0, 1).toUpperCase() : "-")}
       ${renderDrawerButton("settings", "More", "Open settings and data tools", "settings", "Data")}
     </div>
@@ -638,6 +773,7 @@ const renderDrawerButton = (
 type ToolbarIcon =
   | CanvasTool
   | "field"
+  | "roadmap"
   | "spec"
   | "settings"
   | "chat"
@@ -666,6 +802,7 @@ const iconSvg = (icon: ToolbarIcon): string => {
     connector: `<circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="12" r="2.5" /><path d="M8.5 12h7" />`,
     note: `<path d="M6 4h9l3 3v13H6V4z" /><path d="M15 4v4h4" /><path d="M9 12h6" /><path d="M9 16h4" />`,
     field: `<rect x="4" y="5" width="16" height="14" rx="1" /><path d="M4 10h16" /><path d="M9 5v14" /><path d="M15 5v14" />`,
+    roadmap: `<path d="M5 6h4v12H5z" /><path d="M10 6h4v12h-4z" /><path d="M15 6h4v12h-4z" /><path d="M7 9h1" /><path d="M12 12h1" /><path d="M17 15h1" />`,
     spec: `<path d="M6 4h8l4 4v12H6V4z" /><path d="M14 4v5h4" /><path d="M9 13h6" /><path d="M9 17h5" />`,
     settings: `<path d="M5 7h14" /><path d="M5 12h14" /><path d="M5 17h14" /><circle cx="9" cy="7" r="1.6" fill="currentColor" stroke="none" /><circle cx="15" cy="12" r="1.6" fill="currentColor" stroke="none" /><circle cx="11" cy="17" r="1.6" fill="currentColor" stroke="none" />`,
     chat: `<path d="M5 6h14v10H9l-4 4V6z" /><path d="M9 10h6" /><path d="M9 13h4" />`,
@@ -700,6 +837,34 @@ const wireEvents = (
   refreshRooms: () => void,
 ): void => {
   let pendingWorkspaceImport: WorkspaceExportFile | null = null;
+  const closeTopmostSurface = (): boolean => {
+    if (closeShortcutsOverlay(root)) return true;
+    if (closeCommandPalette(root)) return true;
+    if (closeShareModal(root)) return true;
+    if (closeWorkspaceImportModal(root)) {
+      pendingWorkspaceImport = null;
+      return true;
+    }
+    if (closeChatPanel(root)) return true;
+    if (isTextEditingActive()) return false;
+    if (closeToolPanels(root)) return true;
+    const state = store.getState();
+    if (state.workspace.selectedEntityId || state.workspace.selectedRelationId) {
+      store.select(null);
+      return true;
+    }
+    setActiveTool(root, "select");
+    return true;
+  };
+
+  root.addEventListener("pointerdown", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const specViewToggle = target.closest<HTMLElement>("[data-spec-view-toggle]");
+    if (!specViewToggle) return;
+    event.preventDefault();
+    handleSpecViewToggle(root, store, requestRender, specViewToggle);
+  });
 
   root.addEventListener("click", (event) => {
     const target = event.target;
@@ -721,6 +886,11 @@ const wireEvents = (
       return;
     }
 
+    if (target.closest("[data-shortcuts-modal]") === target) {
+      closeShortcutsOverlay(root);
+      return;
+    }
+
     if (target.closest("[data-close-share-modal]")) {
       closeShareModal(root);
       return;
@@ -734,10 +904,18 @@ const wireEvents = (
 
     const workspaceImportAction = target.closest<HTMLElement>("[data-workspace-import-action]");
     if (workspaceImportAction) {
+      const mode = workspaceImportAction.dataset.workspaceImportAction === "new" ? "new" : "append";
+      if (
+        mode === "new" &&
+        pendingWorkspaceImport &&
+        !requireInlineConfirm(root, workspaceImportAction)
+      ) {
+        return;
+      }
       void applyWorkspaceImportChoice(
         root,
         store,
-        workspaceImportAction.dataset.workspaceImportAction === "new" ? "new" : "append",
+        mode,
         pendingWorkspaceImport,
         refreshRooms,
       );
@@ -748,6 +926,16 @@ const wireEvents = (
     const copyShare = target.closest<HTMLElement>("[data-copy-share-link]");
     if (copyShare) {
       copyShareLink(root, store, copyShare.dataset.copyShareLink === "view" ? "view" : "edit");
+      return;
+    }
+
+    if (target.closest("[data-close-shortcuts]")) {
+      closeShortcutsOverlay(root);
+      return;
+    }
+
+    if (target.closest("[data-copy-current-link]")) {
+      copyCurrentWorkspaceLink(root);
       return;
     }
 
@@ -782,6 +970,11 @@ const wireEvents = (
       return;
     }
 
+    if (target.closest("[data-toggle-sync-status]")) {
+      toggleSyncStatusPopover(root);
+      return;
+    }
+
     if (target.closest("[data-toggle-chat]")) {
       toggleChatPanel(root);
       return;
@@ -808,6 +1001,12 @@ const wireEvents = (
       return;
     }
 
+    const roadmapSelect = target.closest<HTMLElement>("[data-roadmap-select]");
+    if (roadmapSelect) {
+      store.select(roadmapSelect.dataset.roadmapSelect ?? null);
+      return;
+    }
+
     const specInsert = target.closest<HTMLElement>("[data-spec-insert]");
     if (specInsert) {
       insertSpecSnippet(root, store, specInsert.dataset.specInsert ?? "");
@@ -819,11 +1018,22 @@ const wireEvents = (
       return;
     }
 
+    const specViewToggle = target.closest<HTMLElement>("[data-spec-view-toggle]");
+    if (specViewToggle) {
+      handleSpecViewToggle(root, store, requestRender, specViewToggle);
+      return;
+    }
+
     const addSpecPoll = target.closest<HTMLElement>("[data-add-spec-poll]");
     if (addSpecPoll) {
       blurActiveTextControl();
       const entityId = addSpecPoll.dataset.addSpecPoll || store.getState().workspace.selectedEntityId;
       if (entityId) store.addSpecPoll(entityId);
+      showToast(
+        root,
+        entityId ? "Poll added" : "Select a card first",
+        entityId ? "success" : "warning",
+      );
       return;
     }
 
@@ -831,6 +1041,7 @@ const wireEvents = (
     if (removeSpecPoll) {
       blurActiveTextControl();
       store.removeSpecPoll(removeSpecPoll.dataset.specPollEntity ?? "", removeSpecPoll.dataset.removeSpecPoll ?? "");
+      showToast(root, "Poll removed", "success");
       return;
     }
 
@@ -841,6 +1052,7 @@ const wireEvents = (
         addSpecPollOption.dataset.specPollEntity ?? "",
         addSpecPollOption.dataset.addSpecPollOption ?? "",
       );
+      showToast(root, "Poll option added", "success");
       return;
     }
 
@@ -852,18 +1064,27 @@ const wireEvents = (
         removeSpecPollOption.dataset.removeSpecPollOption ?? "",
         removeSpecPollOption.dataset.specPollOption ?? "",
       );
+      showToast(root, "Poll option removed", "success");
       return;
     }
 
     const specPollVote = target.closest<HTMLElement>("[data-spec-poll-vote]");
     if (specPollVote) {
       blurActiveTextControl();
+      const entityId = specPollVote.dataset.specPollEntity ?? "";
+      const pollId = specPollVote.dataset.specPollVote ?? "";
+      const viewerId = specViewerId();
+      if (viewerAlreadyVotedSpecPoll(store.getState(), entityId, pollId, viewerId)) {
+        showToast(root, "You already voted in this poll", "warning");
+        return;
+      }
       store.voteSpecPoll(
-        specPollVote.dataset.specPollEntity ?? "",
-        specPollVote.dataset.specPollVote ?? "",
+        entityId,
+        pollId,
         specPollVote.dataset.specPollOption ?? "",
-        specViewerId(),
+        viewerId,
       );
+      showToast(root, "Vote recorded", "success");
       return;
     }
 
@@ -873,12 +1094,14 @@ const wireEvents = (
     }
 
     if (target.closest("[data-rename-workspace]")) {
-      renameCurrentWorkspace(store, refreshRooms);
+      renameCurrentWorkspace(root, store, refreshRooms);
       return;
     }
 
-    if (target.closest("[data-delete-workspace]")) {
-      void deleteCurrentWorkspace(store, refreshRooms);
+    const deleteWorkspace = target.closest<HTMLElement>("[data-delete-workspace]");
+    if (deleteWorkspace) {
+      if (!requireInlineConfirm(root, deleteWorkspace)) return;
+      void deleteCurrentWorkspace(root, store, refreshRooms);
       return;
     }
 
@@ -935,14 +1158,25 @@ const wireEvents = (
 
     const deleteRelation = target.closest<HTMLElement>("[data-delete-relation]");
     if (deleteRelation) {
+      if (!requireInlineConfirm(root, deleteRelation)) return;
       store.removeRelation(deleteRelation.dataset.deleteRelation ?? "");
+      showToast(root, "Relation deleted", "success");
+      closeToolPanels(root);
       return;
     }
 
-    if (target.closest("[data-delete-checked-entities]")) {
-      for (const entityId of checkedGridEntityIds(root)) {
+    const deleteChecked = target.closest<HTMLElement>("[data-delete-checked-entities]");
+    if (deleteChecked) {
+      const checkedIds = checkedGridEntityIds(root);
+      if (checkedIds.length === 0) {
+        showToast(root, "Select rows to delete", "warning");
+        return;
+      }
+      if (!requireInlineConfirm(root, deleteChecked)) return;
+      for (const entityId of checkedIds) {
         store.removeEntity(entityId);
       }
+      showToast(root, `${plural(checkedIds.length, "card")} deleted`, "success");
       return;
     }
 
@@ -956,12 +1190,15 @@ const wireEvents = (
     const relationHit = target.closest<SVGElement>("[data-relation-id]");
     if (relationHit) {
       store.selectRelation(relationHit.dataset.relationId ?? null);
+      openToolPanel(root, "relation");
       return;
     }
 
     const deleteEntity = target.closest<HTMLElement>("[data-delete-entity]");
     if (deleteEntity) {
+      if (!requireInlineConfirm(root, deleteEntity)) return;
       store.removeEntity(deleteEntity.dataset.deleteEntity ?? "");
+      showToast(root, "Card deleted", "success");
       return;
     }
 
@@ -974,6 +1211,7 @@ const wireEvents = (
     if (target.closest("[data-add-entity]")) {
       store.addEntity({ position: nextEntityPosition(store.getState()) });
       focusSelectedEntity(root, store);
+      showToast(root, "Card added", "success");
       return;
     }
 
@@ -993,13 +1231,16 @@ const wireEvents = (
       const frameworkId = addFramework.dataset.addFramework as FrameworkId;
       prepareFrameworkWelcome(root, store, frameworkId);
       store.enableFramework(frameworkId);
+      showToast(root, `${frameworkTemplate(frameworkId)?.label ?? "Framework"} added`, "success");
       return;
     }
 
     const removeFramework = target.closest<HTMLElement>("[data-remove-framework]");
     if (removeFramework) {
+      const frameworkId = removeFramework.dataset.removeFramework as FrameworkId;
       clearPendingFrameworkWelcome(root);
-      store.removeFramework(removeFramework.dataset.removeFramework as FrameworkId);
+      store.removeFramework(frameworkId);
+      showToast(root, `${frameworkTemplate(frameworkId)?.label ?? "Framework"} removed`, "success");
       return;
     }
 
@@ -1012,6 +1253,11 @@ const wireEvents = (
 
     if (target.closest("[data-export-workspace]")) {
       exportCurrentWorkspace(root, store);
+      return;
+    }
+
+    if (target.closest("[data-export-grid-csv]")) {
+      exportCurrentGridCsvFile(root, store);
       return;
     }
 
@@ -1031,6 +1277,7 @@ const wireEvents = (
       !target.closest("[data-card-id], [data-relation-id], input, textarea, select, button, form")
     ) {
       if (surface.dataset.justPanned === "1") return;
+      if (guardReadOnlyAction(root)) return;
       const point = mapPoint(surface, event);
       createEntityAt(root, store, {
         x: point.x - CARD_ANCHOR_X,
@@ -1061,13 +1308,20 @@ const wireEvents = (
       return;
     }
 
-    if (target instanceof HTMLInputElement && target.dataset.relationLabel !== undefined) {
-      store.patchRelation(target.dataset.relationLabel, { label: target.value });
+    if (target instanceof HTMLInputElement && target.dataset.importGridCsvFile !== undefined) {
+      void handleGridCsvImportFile(root, store, target);
       return;
     }
 
     if (target instanceof HTMLSelectElement && target.dataset.roomSwitch !== undefined) {
       switchWorkspace(target.value);
+      return;
+    }
+
+    const mapLayoutMode = target.closest<HTMLSelectElement>("[data-map-layout-mode]");
+    if (mapLayoutMode) {
+      setMapLayoutMode(root, mapLayoutMode.value);
+      requestRender();
       return;
     }
 
@@ -1170,6 +1424,11 @@ const wireEvents = (
       return;
     }
 
+    if (target instanceof HTMLInputElement && target.dataset.relationLabel !== undefined) {
+      store.patchRelation(target.dataset.relationLabel, { label: target.value });
+      return;
+    }
+
     if (target instanceof HTMLInputElement && target.dataset.inspectorName !== undefined) {
       store.patchEntity(target.dataset.inspectorName, { name: target.value });
       return;
@@ -1198,6 +1457,7 @@ const wireEvents = (
     if (target instanceof HTMLTextAreaElement && target.dataset.specDoc !== undefined) {
       const id = target.dataset.specDoc;
       const value = target.value;
+      updateSpecWordCount(root, target);
       if (docTimer) window.clearTimeout(docTimer);
       docTimer = window.setTimeout(() => store.patchEntity(id, { doc: value }), 220);
       return;
@@ -1273,6 +1533,7 @@ const wireEvents = (
         type,
         label: type === "blocked-by" ? "blocked by" : type,
       });
+      showToast(root, "Cards linked", "success");
     }
   });
 
@@ -1282,6 +1543,7 @@ const wireEvents = (
     const surface = target.closest<HTMLElement>("[data-map-surface]");
     if (getActiveTool(root) !== "select") return;
     if (!surface || target.closest("[data-card-id], [data-relation-id], input, textarea, select, button, form")) return;
+    if (guardReadOnlyAction(root)) return;
     const point = mapPoint(surface, event);
     store.addEntity({
       position: {
@@ -1289,6 +1551,7 @@ const wireEvents = (
         y: point.y - CARD_ANCHOR_Y,
       },
     });
+    showToast(root, "Card added", "success");
   });
 
   root.addEventListener("keydown", (event) => {
@@ -1296,6 +1559,7 @@ const wireEvents = (
     if (!palette || palette.hidden) return;
     if (event.key === "Escape") {
       event.preventDefault();
+      event.stopPropagation();
       closeCommandPalette(root);
       return;
     }
@@ -1332,6 +1596,10 @@ const wireEvents = (
     }
     const id = card.dataset.cardId;
     if (!id) return;
+    if (isViewOnlyMode(root)) {
+      store.select(id);
+      return;
+    }
     if (target.closest("[data-connect-handle]") || activeTool === "connector") {
       event.preventDefault();
       event.stopPropagation();
@@ -1344,23 +1612,65 @@ const wireEvents = (
     }
   });
 
-    window.addEventListener("keydown", (event) => {
+  root.addEventListener("dragstart", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const card = target.closest<HTMLElement>("[data-roadmap-card]");
+    if (!card) return;
+    if (guardReadOnlyAction(root)) {
+      event.preventDefault();
+      return;
+    }
+    const entityId = card.dataset.roadmapCard ?? "";
+    if (!entityId) return;
+    root.dataset.roadmapDragEntity = entityId;
+    card.dataset.roadmapDragging = "true";
+    event.dataTransfer?.setData("text/plain", entityId);
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+  });
+
+  root.addEventListener("dragover", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const column = target.closest<HTMLElement>("[data-roadmap-column]");
+    if (!column || isViewOnlyMode(root)) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    markRoadmapDragOver(root, column);
+  });
+
+  root.addEventListener("drop", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const column = target.closest<HTMLElement>("[data-roadmap-column]");
+    if (!column || guardReadOnlyAction(root)) return;
+    event.preventDefault();
+    const entityId = event.dataTransfer?.getData("text/plain") || root.dataset.roadmapDragEntity || "";
+    const horizon = column.dataset.roadmapColumn ?? "";
+    if (entityId && horizon) {
+      store.setEntityHorizon(entityId, horizon);
+      store.select(entityId);
+      showToast(root, `Moved to ${roadmapHorizonLabel(normalizeRoadmapHorizon(horizon))}`, "success");
+    }
+    clearRoadmapDragState(root);
+  });
+
+  root.addEventListener("dragend", () => {
+    clearRoadmapDragState(root);
+  });
+
+  window.addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase();
     const mod = event.metaKey || event.ctrlKey;
-    if (event.key === "Escape" && !isTextEditingActive()) {
-      if (closeShareModal(root)) return;
-      if (closeWorkspaceImportModal(root)) {
-        pendingWorkspaceImport = null;
-        return;
+    if (event.key === "Escape") {
+      if (closeTopmostSurface()) {
+        event.preventDefault();
       }
-      if (closeChatPanel(root)) return;
-      if (closeToolPanels(root)) return;
-      const state = store.getState();
-      if (state.workspace.selectedEntityId || state.workspace.selectedRelationId) {
-        store.select(null);
-        return;
-      }
-      setActiveTool(root, "select");
+      return;
+    }
+    if ((event.key === "?" || (event.key === "/" && event.shiftKey)) && !mod && !isTextEditingActive()) {
+      event.preventDefault();
+      openShortcutsOverlay(root);
       return;
     }
     if (mod && key === "k") {
@@ -1383,7 +1693,11 @@ const createWorkspace = (): void => {
   window.location.href = workspaceUrlForRoom(createWorkspaceRoomId());
 };
 
-const renameCurrentWorkspace = (store: SyncrelStore, refreshRooms: () => void): void => {
+const createWorkspaceFromTemplate = (templateId: WorkspaceTemplateId): void => {
+  window.location.href = workspaceTemplateUrl(templateId, createWorkspaceRoomId());
+};
+
+const renameCurrentWorkspace = (root: HTMLElement, store: SyncrelStore, refreshRooms: () => void): void => {
   const state = store.getState();
   const nextName = window.prompt("Rename workspace", state.workspace.name);
   if (nextName === null) return;
@@ -1391,6 +1705,7 @@ const renameCurrentWorkspace = (store: SyncrelStore, refreshRooms: () => void): 
   if (!cleanName) return;
   store.renameWorkspace(cleanName);
   refreshRooms();
+  showToast(root, "Workspace renamed", "success");
 };
 
 const switchWorkspace = (room: string): void => {
@@ -1398,12 +1713,15 @@ const switchWorkspace = (room: string): void => {
   window.location.href = workspaceUrlForRoom(room);
 };
 
-const deleteCurrentWorkspace = async (store: SyncrelStore, refreshRooms: () => void): Promise<void> => {
+const deleteCurrentWorkspace = async (
+  root: HTMLElement,
+  store: SyncrelStore,
+  refreshRooms: () => void,
+): Promise<void> => {
   const room = store.getState().workspace.room;
-  const confirmed = window.confirm(`Delete room "${room}" from this device?`);
-  if (!confirmed) return;
   store.destroy();
   await deleteWorkspaceRoom(room);
+  showToast(root, "Workspace deleted", "success");
   const remaining = (await listWorkspaceRooms()).filter((item) => item.room !== room);
   refreshRooms();
   if (remaining[0]) {
@@ -1423,7 +1741,39 @@ const exportCurrentWorkspace = (root: HTMLElement, store: SyncrelStore): void =>
     exportWorkspaceFile(state, exportedAt),
     "application/json",
   );
-  showShareToast(root, "Workspace file downloaded");
+  showToast(root, "Workspace file downloaded", "success");
+};
+
+const exportCurrentGridCsvFile = (root: HTMLElement, store: SyncrelStore): void => {
+  const state = store.getState();
+  const exportedAt = Date.now();
+  downloadTextFile(
+    workspaceFileName(state, exportedAt).replace(/\.syncrel\.json$/, "-grid.csv"),
+    exportCurrentGridCsv(state, getGridSort(root)),
+    "text/csv",
+  );
+  showToast(root, "Current grid CSV downloaded", "success");
+};
+
+const handleGridCsvImportFile = async (
+  root: HTMLElement,
+  store: SyncrelStore,
+  input: HTMLInputElement,
+): Promise<void> => {
+  if (guardReadOnlyAction(root)) {
+    input.value = "";
+    return;
+  }
+  const file = input.files?.[0];
+  if (!file) return;
+  try {
+    store.importCsv(await file.text());
+    showToast(root, "Grid CSV imported", "success");
+  } catch {
+    showToast(root, "CSV import failed: choose a grid CSV file", "danger");
+  } finally {
+    input.value = "";
+  }
 };
 
 const handleWorkspaceImportFile = async (
@@ -1439,7 +1789,7 @@ const handleWorkspaceImportFile = async (
     openWorkspaceImportModal(root, workspaceFile);
   } catch {
     closeWorkspaceImportModal(root);
-    showShareToast(root, "Import failed: choose a Syncrel workspace file");
+    showToast(root, "Import failed: choose a Syncrel workspace file", "danger");
   } finally {
     input.value = "";
   }
@@ -1454,7 +1804,7 @@ const applyWorkspaceImportChoice = async (
 ): Promise<void> => {
   if (!pendingFile) {
     closeWorkspaceImportModal(root);
-    showShareToast(root, "Choose a workspace file first");
+    showToast(root, "Choose a workspace file first", "warning");
     return;
   }
 
@@ -1462,7 +1812,7 @@ const applyWorkspaceImportChoice = async (
     store.setState(appendWorkspaceImport(store.getState(), pendingFile.state));
     closeWorkspaceImportModal(root);
     refreshRooms();
-    showShareToast(root, "Workspace appended");
+    showToast(root, "Workspace appended", "success");
     return;
   }
 
@@ -1474,7 +1824,7 @@ const applyWorkspaceImportChoice = async (
   );
   await saveSnapshot(room, prepareImportedWorkspaceState(pendingFile.state, room));
   closeWorkspaceImportModal(root);
-  showShareToast(root, "Imported as new workspace");
+  showToast(root, "Imported as new workspace", "success");
   window.setTimeout(() => switchWorkspace(room), 220);
 };
 
@@ -1488,6 +1838,7 @@ const openWorkspaceImportModal = (root: HTMLElement, file: WorkspaceExportFile):
 };
 
 const closeWorkspaceImportModal = (root: HTMLElement): boolean => {
+  clearInlineConfirms(root);
   const modal = root.querySelector<HTMLElement>("[data-workspace-import-modal]");
   const wasOpen = Boolean(modal && !modal.hidden);
   if (modal) modal.hidden = true;
@@ -1521,6 +1872,7 @@ export const workspaceUrlForRoom = (room: string, href = window.location.href): 
   url.searchParams.set("room", room);
   url.searchParams.delete("access");
   url.searchParams.delete("share");
+  url.searchParams.delete("template");
   return url.toString();
 };
 
@@ -1528,7 +1880,117 @@ const getAccessMode = (root: HTMLElement): ShareAccess => (
   root.dataset.accessMode === "view" ? "view" : "edit"
 );
 
+const isViewOnlyMode = (root: HTMLElement): boolean => getAccessMode(root) === "view";
+
+const READ_ONLY_BUTTON_SELECTOR = [
+  "[data-rename-workspace]",
+  "[data-new-workspace]",
+  "[data-delete-workspace]",
+  "[data-workspace-import-action]",
+  "[data-import-workspace-file]",
+  "[data-import-grid-csv-file]",
+  "[data-add-entity]",
+  "[data-delete-entity]",
+  "[data-delete-checked-entities]",
+  "[data-delete-relation]",
+  "[data-quick-create]",
+  "[data-quick-source]",
+  "[data-add-framework]",
+  "[data-remove-framework]",
+  "[data-add-field]",
+  "[data-add-spec-poll]",
+  "[data-remove-spec-poll]",
+  "[data-add-spec-poll-option]",
+  "[data-remove-spec-poll-option]",
+  "[data-spec-insert]",
+  "[data-undo]",
+  "[data-redo]",
+  '[data-command-action="create:feature"]',
+  '[data-command-action^="workspace-template:"]',
+  '[data-command-action^="framework:"]',
+  '[data-tool-mode="node"]',
+  '[data-tool-mode="connector"]',
+  '[data-tool-mode="note"]',
+  ".chat-form button",
+].join(", ");
+
+const READ_ONLY_FIELD_SELECTOR = [
+  "[data-inline-title]",
+  "[data-inspector-name]",
+  "[data-inspector-type]",
+  "[data-inspector-status]",
+  "[data-inspector-field-key]",
+  "[data-grid-name]",
+  "[data-field-key]",
+  "[data-schema-label]",
+  "[data-schema-type]",
+  "[data-schema-options]",
+  "[data-schema-default]",
+  "[data-schema-required]",
+  "[data-schema-readonly]",
+  "[data-relation-type]",
+  "[data-relation-label]",
+  "[data-spec-doc]",
+  ".chat-form input",
+].join(", ");
+
+const applyReadOnlyControls = (root: HTMLElement): void => {
+  const readOnly = isViewOnlyMode(root);
+  root.querySelectorAll<HTMLElement>(READ_ONLY_BUTTON_SELECTOR).forEach((control) => {
+    if (control instanceof HTMLButtonElement || control instanceof HTMLInputElement) {
+      control.disabled = readOnly;
+    }
+    markReadOnlyDisabled(control, readOnly);
+  });
+  root.querySelectorAll<HTMLElement>(READ_ONLY_FIELD_SELECTOR).forEach((control) => {
+    if (control instanceof HTMLInputElement) {
+      if (control.type === "checkbox" || control.type === "radio" || control.type === "file") {
+        control.disabled = readOnly;
+      } else {
+        control.readOnly = readOnly;
+      }
+    } else if (control instanceof HTMLTextAreaElement) {
+      control.readOnly = readOnly;
+    } else if (control instanceof HTMLSelectElement) {
+      control.disabled = readOnly;
+    }
+    markReadOnlyDisabled(control, readOnly);
+  });
+  root.querySelectorAll<HTMLElement>("[data-connect-handle]").forEach((control) => {
+    markReadOnlyDisabled(control, readOnly);
+  });
+};
+
+const markReadOnlyDisabled = (control: HTMLElement, disabled: boolean): void => {
+  if (disabled) {
+    control.dataset.viewOnlyDisabled = "true";
+    control.setAttribute("aria-disabled", "true");
+  } else {
+    delete control.dataset.viewOnlyDisabled;
+    control.removeAttribute("aria-disabled");
+  }
+};
+
+const guardReadOnlyAction = (root: HTMLElement): boolean => {
+  if (!isViewOnlyMode(root)) return false;
+  showToast(root, "Viewing mode: request an edit link to change this room", "warning");
+  return true;
+};
+
 const isValidWorkspaceRoom = (room: string): boolean => /^[a-zA-Z0-9_-]{1,64}$/.test(room);
+
+const applyPollVoteReturn = (root: HTMLElement, store: SyncrelStore): void => {
+  const vote = pollVoteReturnFromUrl(window.location.href);
+  if (!vote) return;
+  const viewerId = specViewerId();
+  if (viewerAlreadyVotedSpecPoll(store.getState(), vote.entityId, vote.pollId, viewerId)) {
+    showToast(root, "You already voted in this poll", "warning");
+  } else {
+    store.voteSpecPoll(vote.entityId, vote.pollId, vote.optionId, viewerId);
+    showToast(root, "Vote recorded", "success");
+  }
+  window.history.replaceState(null, "", clearPollVoteReturnParams(window.location.href));
+};
 
 const openShareModal = (root: HTMLElement, store: SyncrelStore): void => {
   populateShareLinks(root, store);
@@ -1541,6 +2003,20 @@ const openShareModal = (root: HTMLElement, store: SyncrelStore): void => {
 
 const closeShareModal = (root: HTMLElement): boolean => {
   const modal = root.querySelector<HTMLElement>("[data-share-modal]");
+  const wasOpen = Boolean(modal && !modal.hidden);
+  if (modal) modal.hidden = true;
+  return wasOpen;
+};
+
+const openShortcutsOverlay = (root: HTMLElement): void => {
+  const modal = root.querySelector<HTMLElement>("[data-shortcuts-modal]");
+  if (!modal) return;
+  modal.hidden = false;
+  window.setTimeout(() => root.querySelector<HTMLButtonElement>("[data-close-shortcuts]")?.focus(), 0);
+};
+
+const closeShortcutsOverlay = (root: HTMLElement): boolean => {
+  const modal = root.querySelector<HTMLElement>("[data-shortcuts-modal]");
   const wasOpen = Boolean(modal && !modal.hidden);
   if (modal) modal.hidden = true;
   return wasOpen;
@@ -1565,7 +2041,7 @@ const populateShareLinks = (root: HTMLElement, store: SyncrelStore): void => {
 
 const copyShareLink = (root: HTMLElement, store: SyncrelStore, access: ShareAccess): void => {
   if (access === "edit" && getAccessMode(root) === "view") {
-    showShareToast(root, "View-only users cannot copy edit links");
+    showToast(root, "View-only users cannot copy edit links", "warning");
     return;
   }
   populateShareLinks(root, store);
@@ -1577,28 +2053,28 @@ const copyShareLink = (root: HTMLElement, store: SyncrelStore, access: ShareAcce
   const write = navigator.clipboard?.writeText(link);
   if (write) {
     void write.then(
-      () => showShareToast(root, `${access === "view" ? "View-only" : "Edit"} link copied`),
-      () => showShareToast(root, "Copy failed"),
+      () => showToast(root, `${access === "view" ? "View-only" : "Edit"} link copied`, "success"),
+      () => showToast(root, "Copy failed", "danger"),
     );
   } else {
-    showShareToast(root, `${access === "view" ? "View-only" : "Edit"} link ready`);
+    showToast(root, `${access === "view" ? "View-only" : "Edit"} link ready`);
   }
 };
 
-let shareToastTimer: number | null = null;
-
-const showShareToast = (root: HTMLElement, message: string): void => {
-  const toast = root.querySelector<HTMLElement>("[data-share-toast]");
-  if (!toast) return;
-  toast.textContent = message;
-  toast.hidden = false;
-  if (shareToastTimer) window.clearTimeout(shareToastTimer);
-  shareToastTimer = window.setTimeout(() => {
-    toast.hidden = true;
-  }, 1800);
+const copyCurrentWorkspaceLink = (root: HTMLElement): void => {
+  const write = navigator.clipboard?.writeText(window.location.href);
+  if (write) {
+    void write.then(
+      () => showToast(root, "Workspace link copied", "success"),
+      () => showToast(root, "Copy failed", "danger"),
+    );
+  } else {
+    showToast(root, "Workspace link ready");
+  }
 };
 
 const toggleChatPanel = (root: HTMLElement): void => {
+  closeSyncStatusPopover(root);
   if (root.dataset.chatOpen === "true") {
     closeChatPanel(root);
   } else {
@@ -1627,6 +2103,37 @@ const applyChatPanelState = (root: HTMLElement): void => {
     button.classList.toggle("is-active", open);
     button.setAttribute("aria-expanded", open ? "true" : "false");
   });
+};
+
+const toggleSyncStatusPopover = (root: HTMLElement): void => {
+  closeChatPanel(root);
+  root.dataset.syncStatusOpen = root.dataset.syncStatusOpen === "true" ? "false" : "true";
+  applySyncStatusPopoverState(root);
+};
+
+const closeSyncStatusPopover = (root: HTMLElement): boolean => {
+  const wasOpen = root.dataset.syncStatusOpen === "true";
+  delete root.dataset.syncStatusOpen;
+  applySyncStatusPopoverState(root);
+  return wasOpen;
+};
+
+const applySyncStatusPopoverState = (root: HTMLElement): void => {
+  const open = root.dataset.syncStatusOpen === "true";
+  const button = root.querySelector<HTMLButtonElement>("[data-toggle-sync-status]");
+  const panel = root.querySelector<HTMLElement>("[data-sync-status-popover]");
+  if (button) {
+    button.classList.toggle("is-active", open);
+    button.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  if (!panel) return;
+  panel.hidden = !open;
+  const title = button?.dataset.syncTitle ?? "Local-first workspace";
+  const description = button?.dataset.syncDescription ?? "This workspace is saved in this browser.";
+  const titleNode = panel.querySelector<HTMLElement>("[data-sync-status-title]");
+  const descriptionNode = panel.querySelector<HTMLElement>("[data-sync-status-description]");
+  if (titleNode) titleNode.textContent = title;
+  if (descriptionNode) descriptionNode.textContent = description;
 };
 
 const focusChatInput = (root: HTMLElement): void => {
@@ -1661,7 +2168,7 @@ const openToolPanel = (root: HTMLElement, name: string): void => {
 };
 
 export const shouldKeepToolPanelOnCanvasClick = (openPanel: string | null | undefined): boolean => (
-  openPanel === "spec" || openPanel === "grid"
+  openPanel === "spec" || openPanel === "grid" || openPanel === "roadmap"
 );
 
 export const emptyCanvasClickEffect = (
@@ -1689,11 +2196,46 @@ const setGridSort = (root: HTMLElement, key: string): void => {
   root.dataset.gridSortActiveDirection = current?.key === key && current.direction === "asc" ? "desc" : "asc";
 };
 
+const getMapLayoutMode = (root: HTMLElement): MapLayoutMode => (
+  root.dataset.mapLayoutMode === "score" ? "score" : "manual"
+);
+
+const setMapLayoutMode = (root: HTMLElement, mode: string | undefined): MapLayoutMode => {
+  const next: MapLayoutMode = mode === "score" ? "score" : "manual";
+  root.dataset.mapLayoutMode = next;
+  return next;
+};
+
+const getSpecViewMode = (root: HTMLElement, canEdit: boolean): SpecViewMode => (
+  canEdit && root.dataset.specViewMode === "read" ? "read" : canEdit ? "write" : "read"
+);
+
+const setSpecViewMode = (root: HTMLElement, mode: string | undefined): SpecViewMode => {
+  const next: SpecViewMode = mode === "read" ? "read" : "write";
+  root.dataset.specViewMode = next;
+  return next;
+};
+
 const setToolPanel = (root: HTMLElement, name: string, forceOpen?: boolean): void => {
   const panel = root.querySelector<HTMLElement>(`[data-tool-panel="${cssEscape(name)}"]`);
   const shouldOpen = forceOpen ?? Boolean(panel?.hidden);
   root.dataset.openToolPanel = panel && shouldOpen ? name : "";
   applyToolPanelState(root);
+};
+
+const markRoadmapDragOver = (root: HTMLElement, column: HTMLElement): void => {
+  root.querySelectorAll<HTMLElement>("[data-roadmap-drag-over]").forEach((item) => {
+    delete item.dataset.roadmapDragOver;
+  });
+  column.dataset.roadmapDragOver = "true";
+};
+
+const clearRoadmapDragState = (root: HTMLElement): void => {
+  delete root.dataset.roadmapDragEntity;
+  root.querySelectorAll<HTMLElement>("[data-roadmap-drag-over], [data-roadmap-dragging]").forEach((item) => {
+    delete item.dataset.roadmapDragOver;
+    delete item.dataset.roadmapDragging;
+  });
 };
 
 const closeToolPanels = (root: HTMLElement): boolean => {
@@ -1763,6 +2305,7 @@ const createEntityAt = (
   position: { x: number; y: number },
   tool: CanvasTool,
 ): void => {
+  if (guardReadOnlyAction(root)) return;
   if (tool === "note") {
     store.addEntity({
       type: "note",
@@ -1779,6 +2322,7 @@ const createEntityAt = (
     });
   }
   focusSelectedEntity(root, store);
+  showToast(root, tool === "note" ? "Note added" : "Card added", "success");
 };
 
 const createLinkedEntity = (
@@ -1787,6 +2331,7 @@ const createLinkedEntity = (
   sourceId: string,
   direction: string,
 ): void => {
+  if (guardReadOnlyAction(root)) return;
   const source = store.getState().entities.find((entity) => entity.id === sourceId);
   if (!source) return;
   const offset = direction === "bottom" ? { x: 0, y: 142 } : { x: 238, y: 0 };
@@ -1808,6 +2353,7 @@ const createLinkedEntity = (
     });
   }
   focusSelectedEntity(root, store);
+  showToast(root, "Linked card added", "success");
 };
 
 const focusSelectedEntity = (root: HTMLElement, store: SyncrelStore): void => {
@@ -1869,6 +2415,46 @@ const applySpecOutlineState = (root: HTMLElement, expanded: boolean): void => {
   toggle.classList.toggle("is-active", expanded);
 };
 
+const handleSpecViewToggle = (
+  root: HTMLElement,
+  store: SyncrelStore,
+  requestRender: () => void,
+  specViewToggle: HTMLElement,
+): void => {
+  const mode = setSpecViewMode(root, specViewToggle.dataset.specViewToggle);
+  flushSpecDocInput(root, store);
+  if (mode === "read") blurActiveTextControl();
+  requestRender();
+  if (mode === "write") focusSpecEditor(root);
+};
+
+const flushSpecDocInput = (root: HTMLElement, store: SyncrelStore): void => {
+  const textarea = root.querySelector<HTMLTextAreaElement>("[data-tool-panel=\"spec\"] [data-spec-doc]");
+  if (!textarea) return;
+  const id = textarea.dataset.specDoc;
+  if (!id) return;
+  if (docTimer) {
+    window.clearTimeout(docTimer);
+    docTimer = null;
+  }
+  updateSpecWordCount(root, textarea);
+  store.patchEntity(id, { doc: textarea.value });
+};
+
+const updateSpecWordCount = (root: HTMLElement, textarea: HTMLTextAreaElement): void => {
+  const id = textarea.dataset.specDoc;
+  if (!id) return;
+  const counter = root.querySelector<HTMLElement>(`[data-spec-word-count="${cssEscape(id)}"]`);
+  if (!counter) return;
+  const count = specWordCount(textarea.value);
+  counter.textContent = `${count} ${count === 1 ? "word" : "words"}`;
+  counter.dataset.specWordCountValue = String(count);
+};
+
+const specWordCount = (doc: string): number => (
+  doc.trim() ? doc.trim().split(/\s+/).length : 0
+);
+
 const insertSpecSnippet = (root: HTMLElement, store: SyncrelStore, kind: string): void => {
   const textarea = root.querySelector<HTMLTextAreaElement>("[data-tool-panel=\"spec\"] [data-spec-doc]");
   if (!textarea) return;
@@ -1884,10 +2470,17 @@ const insertSpecSnippet = (root: HTMLElement, store: SyncrelStore, kind: string)
   const cursor = start + prefix.length + snippet.length;
   textarea.setSelectionRange(cursor, cursor);
   textarea.focus();
+  updateSpecWordCount(root, textarea);
   store.patchEntity(id, { doc: next });
 };
 
 const specSnippet = (kind: string): string => {
+  if (kind === "h1") {
+    return "# Section\n";
+  }
+  if (kind === "h2") {
+    return "## Section\n";
+  }
   if (kind === "decision") {
     return "## Decision\n- Decision:\n- Why now:\n- Tradeoffs:\n";
   }
@@ -1897,7 +2490,7 @@ const specSnippet = (kind: string): string => {
   if (kind === "bullet") {
     return "- ";
   }
-  return "## Section\n";
+  return "";
 };
 
 const cssEscape = (value: string): string => (
@@ -2305,9 +2898,11 @@ const openCommandPalette = (root: HTMLElement, store: SyncrelStore): void => {
   window.setTimeout(() => input.focus(), 0);
 };
 
-const closeCommandPalette = (root: HTMLElement): void => {
+const closeCommandPalette = (root: HTMLElement): boolean => {
   const palette = root.querySelector<HTMLElement>("[data-command-palette]");
+  const wasOpen = Boolean(palette && !palette.hidden);
   if (palette) palette.hidden = true;
+  return wasOpen;
 };
 
 const renderCommandItems = (root: HTMLElement, store: SyncrelStore, query: string): void => {
@@ -2327,10 +2922,16 @@ const renderCommandItems = (root: HTMLElement, store: SyncrelStore, query: strin
       </button>
     `).join("")
     : `<div class="command-empty">No matches</div>`;
+  applyReadOnlyControls(root);
 };
 
 const commandItems = (state: SyncrelState): Array<{ action: string; label: string; meta: string }> => [
   { action: "create:feature", label: "Create feature", meta: "Canvas entity" },
+  ...workspaceTemplates.map((template) => ({
+    action: `workspace-template:${template.id}`,
+    label: `New ${template.label}`,
+    meta: "Workspace template",
+  })),
   ...frameworkCatalog.map((framework) => ({
     action: `framework:${framework.id}`,
     label: `Run ${framework.shortLabel}`,
@@ -2345,13 +2946,29 @@ const commandItems = (state: SyncrelState): Array<{ action: string; label: strin
 
 const executeCommand = (root: HTMLElement, store: SyncrelStore, action: string): void => {
   if (action === "create:feature") {
+    if (guardReadOnlyAction(root)) {
+      closeCommandPalette(root);
+      return;
+    }
     store.addEntity({ position: nextEntityPosition(store.getState()) });
+    showToast(root, "Card added", "success");
   } else if (action.startsWith("entity:")) {
     store.select(action.slice("entity:".length));
+  } else if (action.startsWith("workspace-template:")) {
+    if (guardReadOnlyAction(root)) {
+      closeCommandPalette(root);
+      return;
+    }
+    createWorkspaceFromTemplate(action.slice("workspace-template:".length) as WorkspaceTemplateId);
   } else if (action.startsWith("framework:")) {
+    if (guardReadOnlyAction(root)) {
+      closeCommandPalette(root);
+      return;
+    }
     const frameworkId = action.slice("framework:".length) as FrameworkId;
     prepareFrameworkWelcome(root, store, frameworkId);
     store.enableFramework(frameworkId);
+    showToast(root, `${frameworkTemplate(frameworkId)?.label ?? "Framework"} added`, "success");
   }
   closeCommandPalette(root);
 };
@@ -2369,6 +2986,18 @@ const blurActiveTextControl = (): void => {
   ) {
     active.blur();
   }
+};
+
+const viewerAlreadyVotedSpecPoll = (
+  state: SyncrelState,
+  entityId: string,
+  pollId: string,
+  viewerId: string,
+): boolean => {
+  const poll = state.entities
+    .find((entity) => entity.id === entityId)
+    ?.polls?.find((item) => item.id === pollId);
+  return Boolean(poll?.votes.some((vote) => vote.viewerId === viewerId));
 };
 
 const updateSpecPollOptionDisplay = (root: HTMLElement, optionId: string, label: string): void => {
@@ -2397,6 +3026,7 @@ const startPan = (root: HTMLElement, surface: HTMLElement, event: PointerEvent):
   const origin = getMapCamera(root);
   const zoom = getMapZoom(root);
   let moved = false;
+  const cameraWriter = createRafCoalescer<MapCamera>((camera) => setMapCamera(root, camera));
 
   const move = (moveEvent: PointerEvent) => {
     const dx = moveEvent.clientX - startX;
@@ -2405,7 +3035,7 @@ const startPan = (root: HTMLElement, surface: HTMLElement, event: PointerEvent):
     moved = true;
     surface.dataset.justPanned = "1";
     surface.classList.add("is-panning");
-    setMapCamera(root, {
+    cameraWriter.schedule({
       x: origin.x - dx / zoom,
       y: origin.y - dy / zoom,
     });
@@ -2416,6 +3046,7 @@ const startPan = (root: HTMLElement, surface: HTMLElement, event: PointerEvent):
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", finish);
     window.removeEventListener("pointercancel", finish);
+    cameraWriter.flush();
     surface.classList.remove("is-panning");
     if (moved) window.setTimeout(() => {
       if (surface.dataset.justPanned === "1") delete surface.dataset.justPanned;
@@ -2436,6 +3067,10 @@ const startMove = (root: HTMLElement, store: SyncrelStore, card: HTMLElement, id
   const origin = { ...entity.position };
   const zoom = getMapZoom(root);
   let moved = false;
+  const cardWriter = createRafCoalescer<{ x: number; y: number }>((position) => {
+    card.style.left = `${position.x}px`;
+    card.style.top = `${position.y}px`;
+  });
 
   try {
     card.setPointerCapture(event.pointerId);
@@ -2449,14 +3084,14 @@ const startMove = (root: HTMLElement, store: SyncrelStore, card: HTMLElement, id
     if (!moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
     moved = true;
     card.classList.add("is-dragging");
-    card.style.left = `${origin.x + dx}px`;
-    card.style.top = `${origin.y + dy}px`;
+    cardWriter.schedule({ x: origin.x + dx, y: origin.y + dy });
   };
 
   const finish = (upEvent: PointerEvent) => {
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", finish);
     window.removeEventListener("pointercancel", finish);
+    cardWriter.flush();
     card.classList.remove("is-dragging");
     try {
       card.releasePointerCapture(upEvent.pointerId);
@@ -2531,6 +3166,7 @@ const startConnect = (
         type,
         label: type === "blocked-by" ? "blocked by" : type,
       });
+      showToast(root, "Cards linked", "success");
     }
   };
 

@@ -1,9 +1,11 @@
 import { createWorkspaceRoomId } from "../domain/share";
+import { workspaceTemplates, workspaceTemplateUrl } from "../domain/workspace-templates";
 import { renderBrandMark } from "./brand";
 
 type LandingAccess = "edit" | "view";
 
 const STARTER_ROOM = "syncrel-start";
+const SNAPSHOT_ROOM = "syncrel-snapshot";
 
 const frameworkNames = [
   "RICE",
@@ -23,23 +25,24 @@ const frameworkNames = [
 const compareRows = [
   {
     title: "Syncrel vs Miro and FigJam",
-    body: "Whiteboards are great for exploration. Syncrel keeps that canvas feel, then links every note to framework fields, specs, polls, and exportable data.",
+    body: "Whiteboards are blank canvas. Syncrel keeps the canvas, then ties each card to fields, specs, polls, and exportable data.",
   },
   {
     title: "Syncrel vs Eraser",
-    body: "Eraser is excellent for technical diagrams and docs. Syncrel focuses earlier in the product loop: deciding what matters, structuring it, then writing the spec beside the map.",
+    body: "Eraser is great for diagrams and docs. Syncrel starts earlier: prioritizing product bets before handoff.",
   },
   {
     title: "Syncrel vs Fibery and Notion",
-    body: "Modular workspaces can model almost anything, but setup becomes its own project. Syncrel starts with product frameworks and keeps the workflow opinionated.",
+    body: "Fibery and Notion can model anything. Syncrel skips setup and starts with product frameworks.",
   },
   {
     title: "Syncrel vs spreadsheets and forms",
-    body: "Tables and forms collect fields. Syncrel keeps the thinking visible, so structured data stays connected to the messy canvas where decisions actually happen.",
+    body: "Tables capture fields. Syncrel keeps messy thinking connected to structured rows.",
   },
 ];
 
 const brandMark = renderBrandMark("landing-brand__mark");
+const appVersion = __APP_VERSION__;
 
 export const landingWorkspaceUrl = (room = STARTER_ROOM, access: LandingAccess = "edit"): string => {
   const encodedRoom = encodeURIComponent(room);
@@ -47,6 +50,9 @@ export const landingWorkspaceUrl = (room = STARTER_ROOM, access: LandingAccess =
     ? `?room=${encodedRoom}&access=view`
     : `?room=${encodedRoom}`;
 };
+
+export const landingSnapshotUrl = (room = SNAPSHOT_ROOM): string =>
+  `?room=${encodeURIComponent(room)}&access=view&p2p=0`;
 
 export const renderLandingPage = (startRoom = createWorkspaceRoomId()): string => `
   <main class="landing-shell">
@@ -62,20 +68,20 @@ ${brandMark}
         <a href="#compare">Compare</a>
         <a href="#start">Start</a>
       </nav>
-      <a class="landing-header__cta" href="${landingWorkspaceUrl(startRoom)}" data-landing-app-link>Open workspace</a>
+      <a class="landing-header__cta" href="${landingWorkspaceUrl(startRoom)}" data-landing-app-link>Try it now</a>
     </header>
 
     <section class="landing-hero" aria-labelledby="landing-title">
       <div class="landing-hero__copy">
-        <h1 id="landing-title">Syncrel</h1>
-        <p class="landing-hero__lede">Canvas ideation linked to frameworks, fields, specs, and polls.</p>
+        <h1 id="landing-title">Product strategy that stays connected.</h1>
+        <p class="landing-hero__lede">One graph keeps your map, prioritization fields, specs, and polls in sync.</p>
+        <p class="landing-hero__trust">Local-first &middot; No account &middot; Free &middot; Your data stays in your browser.</p>
         <p class="landing-hero__support">
-          Turn fuzzy product strategy into a browser-based workspace where maps, prioritization models,
-          technical specs, and reader feedback stay connected.
+          Open a browser-based workspace for maps, fields, specs, and feedback.
         </p>
         <div class="landing-actions" aria-label="Primary actions">
-          <a class="landing-button landing-button--primary" href="${landingWorkspaceUrl(startRoom)}" data-landing-app-link>Start workspace</a>
-          <a class="landing-button landing-button--secondary" href="${landingWorkspaceUrl(STARTER_ROOM, "view")}">Open view-only</a>
+          <a class="landing-button landing-button--primary" href="${landingWorkspaceUrl(startRoom)}" data-landing-app-link>Try it now &mdash; no signup</a>
+          <a class="landing-button landing-button--secondary" href="${landingSnapshotUrl()}">Open clean snapshot</a>
         </div>
         <dl class="landing-signal-strip" aria-label="Product signals">
           <div>
@@ -94,132 +100,92 @@ ${brandMark}
       </div>
 
       <section class="landing-product-preview" aria-label="Syncrel product preview">
-        <div class="landing-preview-tabs" aria-label="Framework views">
-          <span>RICE</span>
-          <span>Story Map</span>
-          <span>Revenue</span>
-          <span>+</span>
-        </div>
-        <div class="landing-preview-canvas">
-          <div class="landing-preview-rail" aria-hidden="true">
-            <span>S</span>
-            <span></span>
-            <span></span>
-          </div>
-          <article class="landing-preview-card landing-preview-card--blue">
-            <small>Feature</small>
-            <strong>Offline client voting pack</strong>
-            <span>RICE 367.5</span>
-          </article>
-          <article class="landing-preview-card landing-preview-card--green">
-            <small>Spec</small>
-            <strong>Usage-based billing</strong>
-            <span>Priority High</span>
-          </article>
-          <article class="landing-preview-card landing-preview-card--red">
-            <small>Entity</small>
-            <strong>Billing plan</strong>
-            <span>Starter notes</span>
-          </article>
-          <article class="landing-preview-card landing-preview-card--amber">
-            <small>Poll</small>
-            <strong>Adopt usage-based pricing?</strong>
-            <span>57 votes</span>
-          </article>
-        </div>
-        <aside class="landing-preview-spec" aria-label="Spec document preview">
-          <small>Spec document</small>
-          <h2>Usage-based billing</h2>
-          <p>Write the PRD beside the canvas, add inline polls, and keep decisions connected to the entity map.</p>
-          <ul>
-            <li>Inline polls</li>
-            <li>Framework values</li>
-            <li>Engineering handoff</li>
-          </ul>
-        </aside>
-        <div class="landing-preview-fields" aria-label="Fields table preview">
-          <strong>Fields table</strong>
-          <span>Name</span>
-          <span>Status</span>
-          <span>Framework Library</span>
-          <span>Usage billing</span>
-          <span>In progress</span>
-          <span>Revenue</span>
-        </div>
+        <picture class="landing-product-preview__media">
+          <source srcset="/screenshots/workspace.webp" type="image/webp" />
+          <img
+            src="/screenshots/workspace.png"
+            width="1440"
+            height="960"
+            alt="Actual Syncrel workspace showing the Map, Fields table, Spec document, Inline polls, and Starter notes"
+          />
+        </picture>
+        <p class="landing-product-preview__caption">
+          Actual Syncrel workspace: Map, Fields, Spec, Polls.
+        </p>
       </section>
     </section>
 
     <section class="landing-section landing-workflow" id="workflow">
       <div class="landing-section__head">
         <span>Workflow</span>
-        <h2>Select framework &gt; customise nodes &gt; add spec docs + polls &gt; share links.</h2>
-        <p>Syncrel makes the product strategy loop explicit: start with a framework, shape the map, write the spec beside it, then invite teammates to read and vote.</p>
+        <h2>Choose a framework, shape the graph, write the spec, share the room.</h2>
+        <p>teammates can read, vote, and respond in context.</p>
       </div>
       <div class="landing-workflow__steps" aria-label="Syncrel workflow">
         <article>
           <span>01</span>
           <h3>Select framework</h3>
-          <p>Pick RICE, Story Map, Revenue, Kano, OKRs, JTBD, or another model to turn the canvas into a focused workspace.</p>
+          <p>Pick RICE, Story Map, Revenue, or another focused model.</p>
         </article>
         <article>
           <span>02</span>
           <h3>Customise nodes</h3>
-          <p>Edit cards inline, add fields, connect entities, and keep each framework view clean instead of mixing every idea together.</p>
+          <p>Edit cards, fields, and relations in one graph.</p>
         </article>
         <article>
           <span>03</span>
           <h3>Add spec docs + polls</h3>
-          <p>Open the split spec, write the decision narrative, and place polls directly inside the doc where context is fresh.</p>
+          <p>Write the decision narrative beside the map.</p>
         </article>
         <article>
           <span>04</span>
           <h3>Share edit and view links</h3>
-          <p>Send edit access to collaborators or view-only access to readers so teammates can read, vote, and respond in context.</p>
+          <p>Invite collaborators or read-only reviewers.</p>
         </article>
       </div>
       <div class="landing-workflow__share" aria-label="Share loop">
         <strong>Share loop</strong>
         <span>Edit link for builders</span>
         <span>View link for readers</span>
-        <span>Unique poll votes after the spec is read</span>
+        <span>Unique poll votes</span>
       </div>
     </section>
 
     <section class="landing-section" id="system">
       <div class="landing-section__head">
-        <span>SYS 01</span>
-        <h2>The missing middle between whiteboards, docs, and databases.</h2>
-        <p>Syncrel is built for technical product thinking: ideate visually, choose a framework, shape the fields, write the spec, and collect feedback without losing context.</p>
+        <span>System</span>
+        <h2>One graph, four working surfaces.</h2>
+        <p>Map, grid, spec, and polls render from the same local-first state.</p>
       </div>
       <div class="landing-system-grid">
         <article>
           <span>01</span>
           <h3>Map the idea</h3>
-          <p>Use the canvas for entities, notes, relations, and quick expansion from any card.</p>
+          <p>Cards and relations stay spatial.</p>
         </article>
         <article>
           <span>02</span>
           <h3>Apply structure</h3>
-          <p>Switch frameworks like RICE, Story Map, Revenue, Kano, OKRs, JTBD, and more.</p>
+          <p>Framework fields stay editable.</p>
         </article>
         <article>
           <span>03</span>
           <h3>Write the spec</h3>
-          <p>Keep the doc in split view so the canvas remains visible while decisions become prose.</p>
+          <p>Docs stay beside decisions.</p>
         </article>
         <article>
           <span>04</span>
           <h3>Validate with polls</h3>
-          <p>Add polls directly inside the spec so unique readers can vote after reading.</p>
+          <p>Readers vote inside context.</p>
         </article>
       </div>
     </section>
 
     <section class="landing-section landing-framework-band" id="frameworks">
       <div class="landing-section__head">
-        <span>SYS 02</span>
-        <h2>Start with a proven framework, then make it yours.</h2>
-        <p>Every added framework creates starter notes and editable fields, so the workspace gives you momentum instead of a blank grid.</p>
+        <span>Frameworks</span>
+        <h2>Opt-in modules, editable fields.</h2>
+        <p>Start with structure, then make it yours.</p>
       </div>
       <div class="landing-framework-list" aria-label="Framework Library">
         ${frameworkNames.map((name) => `<span>${name}</span>`).join("")}
@@ -228,9 +194,9 @@ ${brandMark}
 
     <section class="landing-section" id="compare">
       <div class="landing-section__head">
-        <span>SYS 03</span>
-        <h2>Clear comparisons for product teams choosing a workspace.</h2>
-        <p>Syncrel is not another generic whiteboard. It is a focused product strategy workspace for turning visual thinking into structured execution.</p>
+        <span>Compare</span>
+        <h2>Focused where incumbents sprawl.</h2>
+        <p>Syncrel is not another generic whiteboard; it is technical product thinking with structure attached.</p>
       </div>
       <div class="landing-comparison">
         ${compareRows.map((row) => `
@@ -244,32 +210,40 @@ ${brandMark}
 
     <section class="landing-section landing-negative">
       <div>
-        <span>SYS 04</span>
-        <h2>What Syncrel deliberately is not</h2>
+        <span>Boundaries</span>
+        <h2>What Syncrel is not</h2>
       </div>
       <ul>
-        <li><strong>It is not a survey product.</strong> Polling lives inside specs because feedback should be tied to the decision being explained.</li>
-        <li><strong>It is not a generic project tracker.</strong> The core flow is ideation, frameworks, fields, specs, and handoff.</li>
-        <li><strong>It is not a diagram export toy.</strong> The canvas is the working surface for product strategy, not the final artifact by itself.</li>
+        <li><strong>It is not a survey product.</strong> Feedback lives in specs, tied to the decision.</li>
+        <li><strong>It is not a generic project tracker.</strong> The flow is ideation, frameworks, fields, specs, and handoff.</li>
+        <li><strong>It is not a diagram export toy.</strong> The canvas is the working surface, not just an artifact.</li>
       </ul>
     </section>
 
     <section class="landing-start" id="start">
       <div>
         <span>GET STARTED</span>
-        <h2>Your product thinking, connected and clear.</h2>
-        <p>Open a room, choose a framework, and begin with starter notes that already know how to become fields and specs.</p>
+        <h2>Open a room and start.</h2>
+        <p>Starter notes already connect to fields and specs.</p>
       </div>
       <div class="landing-start__actions">
-        <a class="landing-button landing-button--primary" href="${landingWorkspaceUrl(startRoom)}" data-landing-app-link>Open Syncrel</a>
+        <a class="landing-button landing-button--primary" href="${landingWorkspaceUrl(startRoom)}" data-landing-app-link>Try it now &mdash; no signup</a>
         <a class="landing-button landing-button--secondary" href="#compare">Compare first</a>
+      </div>
+      <div class="landing-template-list" aria-label="Workspace templates">
+        ${workspaceTemplates.map((template) => `
+          <a href="${workspaceTemplateUrl(template.id)}" data-landing-template="${template.id}" title="${template.description}">
+            <strong>${template.label}</strong>
+          </a>
+        `).join("")}
       </div>
     </section>
 
-    <footer class="landing-footer">
-      <span>Syncrel</span>
+    <footer class="landing-footer" id="changelog">
+      <span>Syncrel <small>v${appVersion}</small></span>
       <p>
         built by <a href="https://tanziro.com/" target="_blank" rel="noreferrer">tanziro.com</a>
+        &middot; <a href="#changelog">changelog</a>
         &middot; <a href="https://buymeacoffee.com/tanzir" target="_blank" rel="noreferrer">buy me a coffee</a>
       </p>
     </footer>

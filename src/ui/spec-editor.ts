@@ -1,12 +1,16 @@
 import type { SpecPoll, SyncrelEntity, SyncrelState } from "../domain/types";
 import { frameworkViewState } from "../domain/framework-scope";
+import { pollVoteLink } from "../domain/share";
 import { escapeHtml } from "./render-utils";
+
+export type SpecViewMode = "write" | "read";
 
 export const renderSpecEditor = (
   state: SyncrelState,
   outlineExpanded = false,
   viewerId = "",
   canEdit = true,
+  viewMode: SpecViewMode = canEdit ? "write" : "read",
 ): string => {
   const view = frameworkViewState(state);
   const entity = view.workspace.selectedEntityId
@@ -16,11 +20,7 @@ export const renderSpecEditor = (
     return `
       <section class="panel panel--spec">
         <div class="panel-head"><h2>Spec Document</h2></div>
-        <div class="spec-empty">
-          <strong>No entity selected</strong>
-          <span>Create or select an entity to edit its spec from the same graph used by the map and grid.</span>
-          <button type="button" data-add-entity title="Create feature" aria-label="Create feature">+</button>
-        </div>
+        <p class="spec-empty">No spec yet; add or select a card to write beside the map.</p>
       </section>
     `;
   }
@@ -28,27 +28,27 @@ export const renderSpecEditor = (
   const doc = entity.doc.trim() ? entity.doc : defaultSpec(entity);
   const wordCount = wordsIn(doc);
   const outlineId = `spec-outline-${escapeHtml(entity.id)}`;
+  const mode: SpecViewMode = canEdit && viewMode === "write" ? "write" : "read";
   return `
     <section class="panel panel--spec panel--spec-immersive">
-      <div class="spec-workspace" ${outlineExpanded ? 'data-spec-outline-expanded="true"' : 'data-spec-outline-collapsed="true"'}>
+      <div class="spec-workspace" data-spec-view="${mode}" ${outlineExpanded ? 'data-spec-outline-expanded="true"' : 'data-spec-outline-collapsed="true"'}>
         <aside class="spec-outline" id="${outlineId}" data-spec-outline-panel aria-label="Document outline" aria-hidden="${outlineExpanded ? "false" : "true"}">
           <strong>Outline</strong>
           <div>${renderOutline(doc)}</div>
         </aside>
-        <section class="spec-editor-pane" aria-label="Spec writing surface">
+        <section class="spec-editor-pane" aria-label="${mode === "write" ? "Spec writing surface" : "Spec read view"}">
           <div class="spec-page">
             <div class="spec-page__header">
-              <input
-                class="spec-title-inline"
-                type="text"
-                data-spec-title="${escapeHtml(entity.id)}"
-                value="${escapeHtml(entity.name)}"
-                aria-label="Spec title"
-                autocomplete="off"
-                ${canEdit ? "" : "readonly"}
-              />
+              ${mode === "write" ? `<input
+                  class="spec-title-inline"
+                  type="text"
+                  data-spec-title="${escapeHtml(entity.id)}"
+                  value="${escapeHtml(entity.name)}"
+                  aria-label="Spec title"
+                  autocomplete="off"
+                />` : `<h1 class="spec-read-title">${escapeHtml(entity.name)}</h1>`}
               <div class="spec-writing-meta">
-                <span>${wordCount} words</span>
+                <span data-spec-word-count="${escapeHtml(entity.id)}" data-spec-word-count-value="${wordCount}">${wordLabel(wordCount)}</span>
                 <span class="status-chip">${escapeHtml(entity.status)}</span>
               </div>
               <div class="spec-page__actions">
@@ -61,26 +61,32 @@ export const renderSpecEditor = (
                   title="${outlineExpanded ? "Hide document outline" : "Show document outline"}"
                 >Outline</button>
                 ${canEdit ? `
-                  <button type="button" data-spec-insert="heading">H2</button>
-                  <button type="button" data-spec-insert="bullet">List</button>
-                  <button type="button" data-spec-insert="decision">Decision</button>
-                  <button type="button" data-spec-insert="question">Question</button>
-                  <button type="button" data-add-spec-poll="${escapeHtml(entity.id)}">Poll</button>
+                  <div class="spec-mode-toggle" role="group" aria-label="Spec view">
+                    <button type="button" data-spec-view-toggle="write" aria-pressed="${mode === "write" ? "true" : "false"}" class="${mode === "write" ? "is-active" : ""}">Write</button>
+                    <button type="button" data-spec-view-toggle="read" aria-pressed="${mode === "read" ? "true" : "false"}" class="${mode === "read" ? "is-active" : ""}">Read</button>
+                  </div>
+                  ${mode === "write" ? `<div class="spec-toolbar" role="group" aria-label="Spec inserts">
+                    <button type="button" data-spec-insert="h1">H1</button>
+                    <button type="button" data-spec-insert="h2">H2</button>
+                    <button type="button" data-spec-insert="bullet">Bullet</button>
+                    <button type="button" data-add-spec-poll="${escapeHtml(entity.id)}">Insert poll</button>
+                  </div>` : ""}
                 ` : ""}
               </div>
             </div>
-            <div class="spec-writing-surface">
-              <textarea
-                data-spec-doc="${escapeHtml(entity.id)}"
-                spellcheck="true"
-                autocomplete="off"
-                autocapitalize="sentences"
-                rows="12"
-                placeholder="Write the spec. Start with context, decision, constraints, and open questions."
-                ${canEdit ? "" : "readonly"}
-              >${escapeHtml(doc)}</textarea>
-            </div>
-            ${renderSpecPolls(entity, viewerId, canEdit)}
+            ${mode === "write" ? `<div class="spec-writing-surface">
+                <textarea
+                  data-spec-doc="${escapeHtml(entity.id)}"
+                  spellcheck="true"
+                  autocomplete="off"
+                  autocapitalize="sentences"
+                  rows="12"
+                  placeholder="Write the spec. Start with context, decision, constraints, and open questions."
+                >${escapeHtml(doc)}</textarea>
+              </div>` : `<article class="spec-reading-pane">
+                <div class="spec-rendered-doc">${renderSpecMarkdown(doc)}</div>
+              </article>`}
+            ${renderSpecPolls(view, entity, viewerId, canEdit)}
           </div>
         </section>
       </div>
@@ -92,20 +98,80 @@ const wordsIn = (doc: string): number => (
   doc.trim() ? doc.trim().split(/\s+/).length : 0
 );
 
-const renderSpecPolls = (entity: SyncrelEntity, viewerId: string, canEdit: boolean): string => {
+const wordLabel = (count: number): string => `${count} ${count === 1 ? "word" : "words"}`;
+
+export const renderSpecMarkdown = (doc: string): string => {
+  const html: string[] = [];
+  let inList = false;
+  const closeList = (): void => {
+    if (!inList) return;
+    html.push("</ul>");
+    inList = false;
+  };
+
+  for (const line of doc.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      closeList();
+      continue;
+    }
+
+    const heading = trimmed.match(/^(#{1,3})\s+(.+)$/);
+    if (heading) {
+      closeList();
+      const level = heading[1].length;
+      html.push(`<h${level}>${escapeHtml(heading[2].trim())}</h${level}>`);
+      continue;
+    }
+
+    const bullet = trimmed.match(/^[-*]\s+(.+)$/);
+    if (bullet) {
+      if (!inList) {
+        html.push("<ul>");
+        inList = true;
+      }
+      html.push(`<li>${escapeHtml(bullet[1].trim())}</li>`);
+      continue;
+    }
+
+    closeList();
+    html.push(`<p>${escapeHtml(trimmed)}</p>`);
+  }
+
+  closeList();
+  return html.join("");
+};
+
+const renderSpecPolls = (
+  state: SyncrelState,
+  entity: SyncrelEntity,
+  viewerId: string,
+  canEdit: boolean,
+): string => {
   const polls = entity.polls ?? [];
   if (polls.length === 0) return "";
   return `
     <div class="spec-polls" aria-label="Spec polls">
-      ${polls.map((poll) => renderSpecPoll(entity.id, poll, viewerId, canEdit)).join("")}
+      ${polls.map((poll) => renderSpecPoll(state, entity.id, poll, viewerId, canEdit)).join("")}
     </div>
   `;
 };
 
-const renderSpecPoll = (entityId: string, poll: SpecPoll, viewerId: string, canEdit: boolean): string => {
+const renderSpecPoll = (
+  state: SyncrelState,
+  entityId: string,
+  poll: SpecPoll,
+  viewerId: string,
+  canEdit: boolean,
+): string => {
   const totalVotes = poll.votes.length;
+  const totalVoters = new Set(poll.votes.map((vote) => vote.viewerId)).size;
+  const viewerVote = viewerId ? poll.votes.find((vote) => vote.viewerId === viewerId) ?? null : null;
+  const voted = Boolean(viewerVote);
+  const pollClass = ["spec-poll", voted ? "spec-poll--voted" : ""].filter(Boolean).join(" ");
+  const voteLink = pollVoteLink(state, entityId, poll.id);
   return `
-    <article class="spec-poll" data-spec-poll="${escapeHtml(poll.id)}">
+    <article class="${pollClass}" data-spec-poll="${escapeHtml(poll.id)}" data-spec-poll-voted="${voted ? "true" : "false"}" data-spec-poll-total-voters="${totalVoters}">
       <div class="spec-poll__head">
         <span>Poll</span>
         ${canEdit ? `<button
@@ -128,7 +194,7 @@ const renderSpecPoll = (entityId: string, poll: SpecPoll, viewerId: string, canE
         ${poll.options.map((option) => {
           const count = poll.votes.filter((vote) => vote.optionId === option.id).length;
           const percent = totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
-          const selected = poll.votes.some((vote) => vote.viewerId === viewerId && vote.optionId === option.id);
+          const selected = viewerVote?.optionId === option.id;
           return `
             <div class="spec-poll-option ${canEdit ? "" : "spec-poll-option--vote-only"}">
               <button
@@ -138,10 +204,14 @@ const renderSpecPoll = (entityId: string, poll: SpecPoll, viewerId: string, canE
                 data-spec-poll-entity="${escapeHtml(entityId)}"
                 data-spec-poll-option="${escapeHtml(option.id)}"
                 aria-pressed="${selected ? "true" : "false"}"
+                aria-disabled="${voted ? "true" : "false"}"
               >
                 <span class="spec-poll-option__bar" style="width:${percent}%"></span>
                 <span data-spec-poll-option-display="${escapeHtml(option.id)}">${escapeHtml(option.label)}</span>
-                <strong>${percent}%</strong>
+                <span class="spec-poll-option__meta">
+                  <strong>${percent}%</strong>
+                  <span data-spec-poll-option-count="${escapeHtml(option.id)}">${voteLabel(count)}</span>
+                </span>
               </button>
               ${canEdit ? `<input
                   data-spec-poll-option-label="${escapeHtml(poll.id)}"
@@ -164,16 +234,20 @@ const renderSpecPoll = (entityId: string, poll: SpecPoll, viewerId: string, canE
         }).join("")}
       </div>
       <div class="spec-poll__foot">
-        <span>${totalVotes} ${totalVotes === 1 ? "vote" : "votes"}</span>
+        <span>${voteLabel(totalVotes)} · ${totalVoters} ${totalVoters === 1 ? "voter" : "voters"}</span>
+        <a class="spec-poll__share" data-spec-poll-share="${escapeHtml(poll.id)}" href="${escapeHtml(voteLink)}" target="_blank" rel="noreferrer">Vote link</a>
         ${canEdit ? `<button
             type="button"
             data-add-spec-poll-option="${escapeHtml(poll.id)}"
             data-spec-poll-entity="${escapeHtml(entityId)}"
           >Add option</button>` : ""}
       </div>
+      ${voted ? `<p class="spec-poll__voted-state" data-spec-poll-voted-state>You voted; this browser cannot vote again.</p>` : ""}
     </article>
   `;
 };
+
+const voteLabel = (count: number): string => `${count} ${count === 1 ? "vote" : "votes"}`;
 
 const defaultSpec = (entity: SyncrelEntity): string => `# ${entity.name}
 
