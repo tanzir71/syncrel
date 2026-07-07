@@ -14,6 +14,13 @@ import {
   workspaceShareLink,
 } from "../src/ui/app";
 import { renderFrameworkLibrary } from "../src/ui/framework-library";
+import {
+  bindBootErrorActions,
+  bootRoomNameFromHref,
+  freshWorkspaceHref,
+  renderBootError,
+  renderBootScreen,
+} from "../src/ui/boot";
 import { landingSnapshotUrl, landingWorkspaceUrl, renderLandingPage } from "../src/ui/landing";
 import { renderSettingsPanel } from "../src/ui/dialogs";
 import { renderSpatialMap } from "../src/ui/spatial-map";
@@ -199,12 +206,60 @@ describe("UI render contracts", () => {
     const source = mainSource();
 
     expect(source).toContain('import { renderLandingPage } from "./ui/landing"');
+    expect(source).toContain('import { bindBootErrorActions, bootRoomNameFromHref, renderBootError, renderBootScreen } from "./ui/boot"');
     expect(source).toContain("const shouldRenderLandingPage");
     expect(source).toContain('!url.searchParams.has("room")');
     expect(source).toContain('document.body.dataset.route = "landing"');
     expect(source).toContain('document.body.dataset.route = "app"');
     expect(source).toContain('root.innerHTML = renderLandingPage()');
+    expect(source).toContain("root.innerHTML = renderBootScreen(bootRoomNameFromHref())");
+    expect(source).toContain("root.innerHTML = renderBootError(error)");
+    expect(source).toContain("bindBootErrorActions(root, startWorkspace)");
     expect(source).toContain("SyncrelStore.create");
+    expect(source).not.toContain("initializing workspace");
+    expect(source).not.toContain("Unknown startup error");
+  });
+
+  it("renders a branded boot screen and friendly startup error actions", () => {
+    const loading = renderBootScreen("strategy-room");
+    const error = renderBootError(new Error("IndexedDB <blocked>"), "syncrel-fresh-room");
+    const css = styles();
+
+    expect(loading).toContain('class="boot-screen"');
+    expect(loading).toContain('class="boot-screen__mark"');
+    expect(loading).toContain("Opening strategy-room");
+    expect(loading).toContain('class="boot-screen__progress"');
+    expect(error).toContain("Couldn't open this workspace");
+    expect(error).toContain("Try again, or start a fresh local workspace.");
+    expect(error).toContain("<details>");
+    expect(error).toContain("<summary>Technical detail</summary>");
+    expect(error).toContain("IndexedDB &lt;blocked&gt;");
+    expect(error).toContain("data-boot-retry");
+    expect(error).toContain('<a href="?room=syncrel-fresh-room">Start a fresh workspace</a>');
+    expect(freshWorkspaceHref("syncrel-next")).toBe("?room=syncrel-next");
+    expect(bootRoomNameFromHref("https://example.test/?room=syncrel-room")).toBe("syncrel-room");
+    expect(css).toContain(".boot-screen__card");
+    expect(css).toContain(".boot-screen details");
+    expect(css).toContain("@keyframes boot-progress");
+  });
+
+  it("binds the boot retry action to a real callback", () => {
+    let retried = false;
+    const fakeRoot = {
+      querySelector: (selector: string) => selector === "[data-boot-retry]"
+        ? {
+            addEventListener: (event: string, callback: () => void) => {
+              if (event === "click") callback();
+            },
+          }
+        : null,
+    } as ParentNode;
+
+    bindBootErrorActions(fakeRoot, () => {
+      retried = true;
+    });
+
+    expect(retried).toBe(true);
   });
 
   it("styles and describes the landing page as a crawlable product entry point", () => {
