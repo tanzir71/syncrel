@@ -135,7 +135,7 @@ const renderCard = (entity: SyncrelEntity, selected: boolean): string => {
         ${revenue === null ? "" : `<span>${currencyFormat.format(revenue)}</span>`}
       </div>
       <div class="map-card__bar"><span style="width:${Math.max(8, scale * 100)}%"></span></div>
-      ${selected ? `<button type="button" class="map-card__delete" data-delete-entity="${escapeHtml(entity.id)}" title="Delete ${escapeHtml(entity.name)}" aria-label="Delete ${escapeHtml(entity.name)}">x</button>` : ""}
+      ${selected ? `<button type="button" class="map-card__delete" data-delete-entity="${escapeHtml(entity.id)}" data-confirm-text="Confirm delete" title="Delete ${escapeHtml(entity.name)}" aria-label="Delete ${escapeHtml(entity.name)}">x</button>` : ""}
       ${selected ? `<button type="button" class="map-card__spec" data-open-spec="${escapeHtml(entity.id)}" title="${escapeHtml(specActionLabel(entity))}" aria-label="${escapeHtml(specActionLabel(entity))}">Spec</button>` : ""}
       <button type="button" class="map-card__quick map-card__quick--right" data-quick-source="${escapeHtml(entity.id)}" data-quick-create="right" title="Create linked node to the right" aria-label="Create linked node to the right">+</button>
       <button type="button" class="map-card__quick map-card__quick--bottom" data-quick-source="${escapeHtml(entity.id)}" data-quick-create="bottom" title="Create linked node below" aria-label="Create linked node below">+</button>
@@ -270,7 +270,7 @@ const renderRelationInspector = (state: SyncrelState, relation: SyncrelRelation)
         ${relationTypeOptions(state, relation.type)}
       </select>
       <input data-relation-label="${escapeHtml(relation.id)}" aria-label="Relation label" value="${escapeHtml(relation.label)}" />
-      <button type="button" data-delete-relation="${escapeHtml(relation.id)}" title="Delete relation" aria-label="Delete relation">x</button>
+      <button type="button" data-delete-relation="${escapeHtml(relation.id)}" data-confirm-text="Confirm delete" title="Delete relation" aria-label="Delete relation">x</button>
     </form>
   `;
 };

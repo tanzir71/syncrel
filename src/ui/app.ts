@@ -36,6 +36,7 @@ import { renderSettingsPanel } from "./dialogs";
 import { escapeHtml, selectedEntity } from "./render-utils";
 import { renderBrandMark } from "./brand";
 import { showToast } from "./toast";
+import { clearInlineConfirms, requireInlineConfirm } from "./inline-confirm";
 
 let docTimer: number | null = null;
 const DRAG_THRESHOLD = 3;
@@ -237,7 +238,7 @@ export const renderShell = (): string => `
           <strong>Append to current workspace</strong>
           <span>Add cards, fields, links, specs, polls, and chat without overwriting existing room data.</span>
         </button>
-        <button type="button" data-workspace-import-action="new">
+        <button type="button" data-workspace-import-action="new" data-confirm-text="Create room">
           <strong>Create new workspace</strong>
           <span>Save this file as its own room with a fresh local workspace link.</span>
         </button>
@@ -398,7 +399,7 @@ export const renderCommandBar = (
         : `
           <button type="button" class="workspace-icon-command" data-rename-workspace title="Rename workspace" aria-label="Rename workspace">${iconSvg("rename")}</button>
           <button type="button" class="workspace-icon-command" data-new-workspace title="New room" aria-label="New room">${iconSvg("new")}</button>
-          <button type="button" class="workspace-icon-command workspace-icon-command--danger" data-delete-workspace title="Delete room" aria-label="Delete room">${iconSvg("trash")}</button>
+          <button type="button" class="workspace-icon-command workspace-icon-command--danger" data-delete-workspace data-confirm-text="Confirm delete" title="Delete room" aria-label="Delete room">${iconSvg("trash")}</button>
         `}
     </div>
     <nav class="framework-topbar" data-framework-bar aria-label="Framework views">
@@ -787,10 +788,18 @@ const wireEvents = (
 
     const workspaceImportAction = target.closest<HTMLElement>("[data-workspace-import-action]");
     if (workspaceImportAction) {
+      const mode = workspaceImportAction.dataset.workspaceImportAction === "new" ? "new" : "append";
+      if (
+        mode === "new" &&
+        pendingWorkspaceImport &&
+        !requireInlineConfirm(root, workspaceImportAction)
+      ) {
+        return;
+      }
       void applyWorkspaceImportChoice(
         root,
         store,
-        workspaceImportAction.dataset.workspaceImportAction === "new" ? "new" : "append",
+        mode,
         pendingWorkspaceImport,
         refreshRooms,
       );
@@ -948,7 +957,9 @@ const wireEvents = (
       return;
     }
 
-    if (target.closest("[data-delete-workspace]")) {
+    const deleteWorkspace = target.closest<HTMLElement>("[data-delete-workspace]");
+    if (deleteWorkspace) {
+      if (!requireInlineConfirm(root, deleteWorkspace)) return;
       void deleteCurrentWorkspace(root, store, refreshRooms);
       return;
     }
@@ -1006,21 +1017,24 @@ const wireEvents = (
 
     const deleteRelation = target.closest<HTMLElement>("[data-delete-relation]");
     if (deleteRelation) {
+      if (!requireInlineConfirm(root, deleteRelation)) return;
       store.removeRelation(deleteRelation.dataset.deleteRelation ?? "");
       showToast(root, "Relation deleted", "success");
       return;
     }
 
-    if (target.closest("[data-delete-checked-entities]")) {
+    const deleteChecked = target.closest<HTMLElement>("[data-delete-checked-entities]");
+    if (deleteChecked) {
       const checkedIds = checkedGridEntityIds(root);
+      if (checkedIds.length === 0) {
+        showToast(root, "Select rows to delete", "warning");
+        return;
+      }
+      if (!requireInlineConfirm(root, deleteChecked)) return;
       for (const entityId of checkedIds) {
         store.removeEntity(entityId);
       }
-      showToast(
-        root,
-        checkedIds.length > 0 ? `${plural(checkedIds.length, "card")} deleted` : "Select rows to delete",
-        checkedIds.length > 0 ? "success" : "warning",
-      );
+      showToast(root, `${plural(checkedIds.length, "card")} deleted`, "success");
       return;
     }
 
@@ -1039,6 +1053,7 @@ const wireEvents = (
 
     const deleteEntity = target.closest<HTMLElement>("[data-delete-entity]");
     if (deleteEntity) {
+      if (!requireInlineConfirm(root, deleteEntity)) return;
       store.removeEntity(deleteEntity.dataset.deleteEntity ?? "");
       showToast(root, "Card deleted", "success");
       return;
@@ -1490,8 +1505,6 @@ const deleteCurrentWorkspace = async (
   refreshRooms: () => void,
 ): Promise<void> => {
   const room = store.getState().workspace.room;
-  const confirmed = window.confirm(`Delete room "${room}" from this device?`);
-  if (!confirmed) return;
   store.destroy();
   await deleteWorkspaceRoom(room);
   showToast(root, "Workspace deleted", "success");
@@ -1579,6 +1592,7 @@ const openWorkspaceImportModal = (root: HTMLElement, file: WorkspaceExportFile):
 };
 
 const closeWorkspaceImportModal = (root: HTMLElement): boolean => {
+  clearInlineConfirms(root);
   const modal = root.querySelector<HTMLElement>("[data-workspace-import-modal]");
   const wasOpen = Boolean(modal && !modal.hidden);
   if (modal) modal.hidden = true;

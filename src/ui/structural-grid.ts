@@ -48,7 +48,7 @@ export const renderStructuralGrid = (state: SyncrelState, sort: GridSort | null 
         </div>
         <div class="grid-panel-actions" aria-label="Entity row actions">
           <button type="button" data-add-entity title="Create entity">New entity</button>
-          <button type="button" data-delete-checked-entities title="Delete checked rows">Delete checked</button>
+          <button type="button" data-delete-checked-entities data-confirm-text="Confirm delete rows" title="Delete checked rows">Delete checked</button>
         </div>
       </div>
       <div class="schema-workbench">
@@ -102,7 +102,7 @@ export const renderStructuralGrid = (state: SyncrelState, sort: GridSort | null 
                     return `<td><input data-field-key="${escapeHtml(field.key)}" data-field-entity="${escapeHtml(entity.id)}" value="${escapeHtml(readField(entity, field.key))}" /></td>`;
                   }).join("")}
                   <td class="grid-row-actions">
-                    <button type="button" data-delete-entity="${escapeHtml(entity.id)}" title="Delete ${escapeHtml(entity.name)}" aria-label="Delete ${escapeHtml(entity.name)}">Delete</button>
+                    <button type="button" data-delete-entity="${escapeHtml(entity.id)}" data-confirm-text="Confirm delete" title="Delete ${escapeHtml(entity.name)}" aria-label="Delete ${escapeHtml(entity.name)}">Delete</button>
                   </td>
                 </tr>
               `).join("")}

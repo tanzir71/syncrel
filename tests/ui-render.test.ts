@@ -369,6 +369,7 @@ describe("UI render contracts", () => {
     expect(top).toContain('data-rename-workspace');
     expect(top).toContain('data-new-workspace');
     expect(top).toContain('data-delete-workspace');
+    expect(top).toContain('data-confirm-text="Confirm delete"');
     expect(top).toContain('value="room-1" selected');
     expect(top).toContain("Acme · room-1");
     expect(top).toContain('value="discovery-room"');
@@ -468,15 +469,22 @@ describe("UI render contracts", () => {
 
   it("renders a whole-workspace file import modal with append and new-room choices", () => {
     const html = renderShell();
+    const source = appSource();
+    const css = styles();
 
     expect(html).toContain('data-workspace-import-modal');
     expect(html).toContain('aria-label="Import workspace file"');
     expect(html).toContain('data-workspace-import-summary');
     expect(html).toContain('data-workspace-import-action="append"');
     expect(html).toContain('data-workspace-import-action="new"');
+    expect(html).toContain('data-confirm-text="Create room"');
     expect(html).toContain('data-close-workspace-import');
     expect(html).toContain("Append to current workspace");
     expect(html).toContain("Create new workspace");
+    expect(source).toContain('from "./inline-confirm"');
+    expect(source).toContain("!requireInlineConfirm(root, workspaceImportAction)");
+    expect(source).not.toContain("window.confirm");
+    expect(css).toContain('[data-confirm-pending="true"]');
   });
 
   it("builds explicit edit and view share links for the current room", () => {
@@ -655,6 +663,7 @@ describe("UI render contracts", () => {
     expect(html).toContain('data-entity-inspector="feature-1"');
     expect(html).toContain('data-close-inspector');
     expect(html).toContain('class="map-card__delete" data-delete-entity="feature-1"');
+    expect(html).toContain('data-confirm-text="Confirm delete"');
     expect(html).toContain('title="Delete Usage billing"');
     expect(html).toContain('aria-label="Delete Usage billing"');
     expect(html).toContain('data-inspector-name="feature-1"');
@@ -1049,6 +1058,7 @@ describe("UI render contracts", () => {
     expect(html).toContain('class="grid-panel-actions"');
     expect(html).toContain('data-add-entity');
     expect(html).toContain('data-delete-checked-entities');
+    expect(html).toContain('data-confirm-text="Confirm delete rows"');
     expect(html).toContain('data-export-check-all');
     expect(html).toContain('data-grid-sort-key="name"');
     expect(html).toContain('aria-sort="ascending"');
