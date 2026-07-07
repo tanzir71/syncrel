@@ -17,6 +17,19 @@ export default defineConfig({
       input: {
         app: "index.html",
       },
+      output: {
+        manualChunks(id) {
+          const normalized = id.replaceAll("\\", "/");
+          if (
+            normalized.includes("/node_modules/yjs/") ||
+            normalized.includes("/node_modules/y-indexeddb/") ||
+            normalized.includes("/node_modules/y-webrtc/") ||
+            normalized.includes("/node_modules/lib0/")
+          ) {
+            return "sync";
+          }
+        },
+      },
     },
   },
 });
