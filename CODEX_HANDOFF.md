@@ -23,7 +23,7 @@ _Prepared 2026-07-07. This file is the execution contract for an autonomous codi
 **STATUS**
 
 ```
-Last completed task: 5.4 README deploy paths (6aef250)
+Last completed task: V.1 Playwright smoke suite (6ad95e6)
 Current phase: Verification harness
 Blocked tasks: (none)
 ```
@@ -177,7 +177,7 @@ Goal: anyone (including a beginner) deploys Syncrel to Vercel free tier in < 10 
 
 ## 9. Verification harness (build once, use every iteration)
 
-- [ ] **V.1 Playwright smoke suite.** Add `@playwright/test` (dev dep) + `tests/e2e/smoke.spec.ts`: (a) landing renders, primary CTA navigates to a room; (b) app boots seeded room, add a card via UI, card appears in grid; (c) 360px landing has no horizontal scroll; (d) 375px app route shows the mobile gate. Script: `"test:e2e": "playwright test"`. Run in the loop **only when a task touches UI** (it's slower than vitest). _Accept: suite green locally against `npm run preview`._
+- [x] **V.1 Playwright smoke suite.** Add `@playwright/test` (dev dep) + `tests/e2e/smoke.spec.ts`: (a) landing renders, primary CTA navigates to a room; (b) app boots seeded room, add a card via UI, card appears in grid; (c) 360px landing has no horizontal scroll; (d) 375px app route shows the mobile gate. Script: `"test:e2e": "playwright test"`. Run in the loop **only when a task touches UI** (it's slower than vitest). _Accept: suite green locally against `npm run preview`._ — 6ad95e6
 - [ ] **V.2 Bundle budget check.** Add `scripts/check-bundle.mjs` (plain Node, no deps) that fails if `dist/assets/app-*.js` exceeds 350 kB; wire as `npm run check:bundle` and call it after build in the loop gate. _Accept: script fails when threshold lowered artificially, passes at current size._
 - [ ] **V.3 Screenshot baseline.** Playwright captures `landing.png` + `workspace.png` into `tests/e2e/__screenshots__/` for manual eyeballing after visual tasks (no pixel-diff assertion — too flaky for a loop; the artifact is for the human). _Accept: screenshots regenerate with `npm run test:e2e`._
 
