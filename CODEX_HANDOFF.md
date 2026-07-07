@@ -23,7 +23,7 @@ _Prepared 2026-07-07. This file is the execution contract for an autonomous codi
 **STATUS**
 
 ```
-Last completed task: 2.6 Destructive-action guards (1e6b716)
+Last completed task: 2.7 Keyboard + focus polish (10f5105)
 Current phase: 2
 Blocked tasks: (none)
 ```
@@ -123,7 +123,7 @@ Goal: opening a room never looks broken, empty, or silent.
 - [x] **2.4 Mobile/small-viewport gate.** Below 768px on the app route, show a full-screen notice: "Syncrel is built for desktop browsers" with a copy-link button and the landing link. (A responsive app is out of scope — a graceful gate beats a broken layout.) _Accept: 375px viewport shows the gate, not overlapping panels._ — c127a2b
 - [x] **2.5 Toast/feedback consistency.** Every action that currently succeeds silently (copy link, export, import, snapshot save, CSV import, framework added, entity deleted) fires the existing share-toast pattern. Centralize into one `showToast(message, tone)` helper. _Accept: grep shows no user action path without feedback; helper unit-tested._ — a06ab7b
 - [x] **2.6 Destructive-action guards.** Entity delete, room delete, and "create new workspace over import" get a confirm step (inline confirm button swap, not `window.confirm`). _Accept: single click never destroys data._ — 1e6b716
-- [ ] **2.7 Keyboard + focus polish.** Visible `:focus-visible` outlines everywhere (2px solid `--blue`, offset 1px); `Esc` closes topmost panel/modal consistently; `?` opens a shortcuts overlay listing existing bindings (Cmd-K palette, Esc, arrows if any). _Accept: tab-through of command bar shows outlines; shortcuts overlay lists ≥ 5 real shortcuts._
+- [x] **2.7 Keyboard + focus polish.** Visible `:focus-visible` outlines everywhere (2px solid `--blue`, offset 1px); `Esc` closes topmost panel/modal consistently; `?` opens a shortcuts overlay listing existing bindings (Cmd-K palette, Esc, arrows if any). _Accept: tab-through of command bar shows outlines; shortcuts overlay lists ≥ 5 real shortcuts._ — 10f5105
 - [ ] **2.8 View-only mode clarity.** In `access=view`, show a persistent "Viewing" badge in the command bar with a "Request edit link" hint, and visually disable (not hide) editing affordances so the app still looks fully featured. _Accept: view mode is visually distinct and read-only paths throw no console errors._
 
 ---
