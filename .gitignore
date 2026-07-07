@@ -1,6 +1,9 @@
 node_modules/
 dist/
 deploy/
+.vercel/
+.env.local
+.env.*.local
 *.log
 .DS_Store
 .git_broken_ignore/
