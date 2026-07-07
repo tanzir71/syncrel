@@ -249,6 +249,7 @@ export const renderShell = (): string => `
     <div class="tutorial-spotlight" data-tutorial-spotlight></div>
     <section class="tutorial-card" data-tutorial-card role="dialog" aria-modal="false" aria-label="Syncrel tutorial"></section>
   </div>
+  ${renderMobileGate()}
 `;
 
 const renderChatPopoverShell = (): string => `
@@ -277,6 +278,20 @@ const renderSyncStatusPopoverShell = (): string => `
   <section class="sync-status-popover" data-sync-status-popover hidden>
     <strong data-sync-status-title>Local-first workspace</strong>
     <p data-sync-status-description>This workspace is saved in this browser.</p>
+  </section>
+`;
+
+const renderMobileGate = (): string => `
+  <section class="mobile-gate" data-mobile-gate aria-labelledby="mobile-gate-title">
+    <div class="mobile-gate__card">
+      ${renderBrandMark("mobile-gate__mark")}
+      <h1 id="mobile-gate-title">Syncrel is built for desktop browsers</h1>
+      <p>Open this room on a laptop or desktop to use the map, fields, specs, and panels without layout collisions.</p>
+      <div class="mobile-gate__actions">
+        <button type="button" data-copy-current-link>Copy link</button>
+        <a href="/">Landing page</a>
+      </div>
+    </div>
   </section>
 `;
 
@@ -785,6 +800,11 @@ const wireEvents = (
     const copyShare = target.closest<HTMLElement>("[data-copy-share-link]");
     if (copyShare) {
       copyShareLink(root, store, copyShare.dataset.copyShareLink === "view" ? "view" : "edit");
+      return;
+    }
+
+    if (target.closest("[data-copy-current-link]")) {
+      copyCurrentWorkspaceLink(root);
       return;
     }
 
@@ -1624,6 +1644,18 @@ const copyShareLink = (root: HTMLElement, store: SyncrelStore, access: ShareAcce
     );
   } else {
     showShareToast(root, `${access === "view" ? "View-only" : "Edit"} link ready`);
+  }
+};
+
+const copyCurrentWorkspaceLink = (root: HTMLElement): void => {
+  const write = navigator.clipboard?.writeText(window.location.href);
+  if (write) {
+    void write.then(
+      () => showShareToast(root, "Workspace link copied"),
+      () => showShareToast(root, "Copy failed"),
+    );
+  } else {
+    showShareToast(root, "Workspace link ready");
   }
 };
 

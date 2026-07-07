@@ -263,6 +263,26 @@ describe("UI render contracts", () => {
     expect(retried).toBe(true);
   });
 
+  it("renders a mobile gate for small app viewports with copy and landing actions", () => {
+    const html = renderShell();
+    const css = styles();
+    const source = appSource();
+
+    expect(html).toContain('class="mobile-gate"');
+    expect(html).toContain("Syncrel is built for desktop browsers");
+    expect(html).toContain("Open this room on a laptop or desktop");
+    expect(html).toContain("data-copy-current-link");
+    expect(html).toContain('<a href="/">Landing page</a>');
+    expect(css).toContain("@media (max-width: 767px)");
+    expect(css).toContain('body[data-route="app"] .mobile-gate');
+    expect(css).toContain("position: fixed;");
+    expect(css).toContain("z-index: 100;");
+    expect(css).toContain('body[data-route="app"] {\n    overflow: hidden;');
+    expect(source).toContain('target.closest("[data-copy-current-link]")');
+    expect(source).toContain("copyCurrentWorkspaceLink(root)");
+    expect(source).toContain("Workspace link copied");
+  });
+
   it("styles and describes the landing page as a crawlable product entry point", () => {
     const css = styles();
     const landingBodyRule = cssRule(css, 'body[data-route="landing"]');
