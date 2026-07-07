@@ -14,12 +14,16 @@ const uniqueRoom = (testInfo: TestInfo): string => {
   return `e2e-${testInfo.workerIndex}-${titleSlug}-${Date.now()}`.slice(0, 64);
 };
 
+const screenshotPath = (name: "landing.png" | "workspace.png"): string =>
+  `tests/e2e/__screenshots__/${name}`;
+
 test("landing renders and primary CTA navigates to a room", async ({ page }) => {
   const assertNoErrors = collectUnexpectedErrors(page);
 
   await page.goto("/");
   await expect(page.locator(".landing-shell")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Product strategy that stays connected." })).toBeVisible();
+  await page.screenshot({ path: screenshotPath("landing.png"), fullPage: true });
 
   await page.locator(".landing-actions [data-landing-app-link]").click();
 
@@ -35,6 +39,7 @@ test("app boots a seeded room, adds a card, and shows it in the grid", async ({ 
   await page.goto(`/?room=${uniqueRoom(testInfo)}&p2p=0`);
   await expect(page.locator(".app-shell")).toBeVisible();
   await expect(page.locator("[data-card-id]").first()).toBeVisible();
+  await page.screenshot({ path: screenshotPath("workspace.png"), fullPage: false });
 
   const cards = page.locator("[data-card-id]");
   const initialCardCount = await cards.count();
