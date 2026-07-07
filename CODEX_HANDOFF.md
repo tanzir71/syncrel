@@ -23,7 +23,7 @@ _Prepared 2026-07-07. This file is the execution contract for an autonomous codi
 **STATUS**
 
 ```
-Last completed task: 3.5 Spec editor affordances (871043d)
+Last completed task: 3.6 Poll display (78586a9)
 Current phase: 3
 Blocked tasks: (none)
 ```
@@ -137,7 +137,7 @@ Goal: the three lenses feel precise and fast, not prototype-y.
 - [x] **3.3 Relation inspector.** Selecting an edge opens a small inspector (in the existing tool-panel stack) to change its type/label or delete it. Uses existing mutations; add one if missing (`updateRelation`). _Accept: mutation covered in `tests/state-mutations.test.ts`; edge label editable end-to-end._ — 3a0ee93
 - [x] **3.4 Grid upgrade.** Column sort indicators (asc/desc arrows), sticky header row, row hover, and a computed-score column pinned when a framework is active. Virtualize only if row count > 200 (cheap: render window of 250 rows max with a "showing N of M" notice — no library). _Accept: sorting stable; 500-row synthetic state renders without jank (manual check + notice visible)._ — 136c4ea
 - [x] **3.5 Spec editor affordances.** Keep the `textarea` (bundle-size rule) but add: a slim toolbar (Insert poll, H1/H2 prefix, bullet prefix — text manipulation on the textarea), live word count, and a rendered read view toggle (existing markdown-ish renderer or a minimal one, escape-safe). View-only visitors see the rendered view by default. _Accept: XSS test — entity doc containing `<script>` renders inert (unit test)._ — 871043d
-- [ ] **3.6 Poll display.** Poll blocks inside the spec get result bars (CSS width %, vote counts, total voters) and a "voted" state for the current viewer id. _Accept: vote once ⇒ bar updates, second vote in same browser blocked (existing behavior) and visibly communicated._
+- [x] **3.6 Poll display.** Poll blocks inside the spec get result bars (CSS width %, vote counts, total voters) and a "voted" state for the current viewer id. _Accept: vote once ⇒ bar updates, second vote in same browser blocked (existing behavior) and visibly communicated._ — 78586a9
 - [ ] **3.7 styles.css structure pass.** Do not split files (keep single-file simplicity) but reorganize into clearly commented sections (tokens / base / landing / shell / map / grid / spec / panels / modals / utilities), delete dead selectors (verify by grepping class usage across `src/`), and ensure every hardcoded color is a token. _Accept: `npm run build` output CSS size same or smaller; no visual diffs on the seeded room (screenshot compare)._
 
 ---
