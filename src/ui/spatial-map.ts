@@ -24,6 +24,8 @@ const scoreBadgeByFramework: Partial<Record<FrameworkId, { key: string; label: s
   revenue: { key: "weightedPipelineValue", label: "Pipe", format: "currency" },
 };
 
+export type MapLayoutMode = "manual" | "score";
+
 // Card geometry. Anchors are the card centre offsets used to draw relations.
 export const CARD_WIDTH = 184;
 export const CARD_ANCHOR_X = CARD_WIDTH / 2; // 92
@@ -34,13 +36,54 @@ export const MAP_INFINITE_CANVAS_SIZE = 1000000;
 export const MAP_INFINITE_CANVAS_ORIGIN = MAP_INFINITE_CANVAS_SIZE / 2;
 export const MAP_PAN_MARGIN = MAP_INFINITE_CANVAS_ORIGIN;
 
-export const renderSpatialMap = (state: SyncrelState): string => {
+const SCORE_LAYOUT_START_X = 110;
+const SCORE_LAYOUT_START_Y = 120;
+const SCORE_LAYOUT_GAP_X = 240;
+const SCORE_LAYOUT_GAP_Y = 150;
+const SCORE_LAYOUT_COLUMNS = 4;
+
+export const layoutMapEntities = (
+  state: SyncrelState,
+  mode: MapLayoutMode = "manual",
+): SyncrelEntity[] => {
   const view = frameworkViewState(state);
+  const descriptor = activeFrameworkScoreDescriptor(view);
+  if (mode !== "score" || !descriptor) return view.entities;
+
+  return view.entities
+    .map((entity, index) => ({
+      entity,
+      index,
+      score: finiteNumberField(entity.fields[descriptor.key]),
+    }))
+    .sort((a, b) => {
+      if (a.score === null && b.score === null) return a.index - b.index;
+      if (a.score === null) return 1;
+      if (b.score === null) return -1;
+      if (a.score !== b.score) return b.score - a.score;
+      return a.index - b.index;
+    })
+    .map(({ entity }, index) => ({
+      ...entity,
+      position: {
+        x: SCORE_LAYOUT_START_X + (index % SCORE_LAYOUT_COLUMNS) * SCORE_LAYOUT_GAP_X,
+        y: SCORE_LAYOUT_START_Y + Math.floor(index / SCORE_LAYOUT_COLUMNS) * SCORE_LAYOUT_GAP_Y,
+      },
+    }));
+};
+
+export const renderSpatialMap = (state: SyncrelState, layoutMode: MapLayoutMode = "manual"): string => {
+  const view = frameworkViewState(state);
+  const activeLayoutMode = layoutMode === "score" && activeFrameworkScoreDescriptor(view) ? "score" : "manual";
+  const mapView = {
+    ...view,
+    entities: layoutMapEntities(view, activeLayoutMode),
+  };
   const selectedId = view.workspace.selectedEntityId;
-  const selectedEntity = selectedId ? view.entities.find((entity) => entity.id === selectedId) ?? null : null;
-  const relations = view.relations.map((relation) => {
-    const from = view.entities.find((entity) => entity.id === relation.fromId);
-    const to = view.entities.find((entity) => entity.id === relation.toId);
+  const selectedEntity = selectedId ? mapView.entities.find((entity) => entity.id === selectedId) ?? null : null;
+  const relations = mapView.relations.map((relation) => {
+    const from = mapView.entities.find((entity) => entity.id === relation.fromId);
+    const to = mapView.entities.find((entity) => entity.id === relation.toId);
     if (!from || !to) return "";
 
     const fx = from.position.x + CARD_ANCHOR_X;
@@ -74,19 +117,23 @@ export const renderSpatialMap = (state: SyncrelState): string => {
           <h2>Spatial Map</h2>
           <span>${view.entities.length} entities - ${view.relations.length} relations</span>
         </div>
-        <form class="connect-form" data-connect-form title="Pick a type, then drag a card's + handle onto another card - or use this fallback.">
-          <select name="targetId" aria-label="Relation target">
-            ${view.entities.map((entity) => `<option value="${escapeHtml(entity.id)}">${escapeHtml(entity.name)}</option>`).join("")}
-          </select>
-          <select name="type" data-link-type aria-label="Relation type">
-            ${relationTypeOptions(state)}
-          </select>
-          <button type="submit">Link</button>
-        </form>
+        <div class="map-panel-actions">
+          ${renderMapLayoutControl(view, activeLayoutMode)}
+          <form class="connect-form" data-connect-form title="Pick a type, then drag a card's + handle onto another card - or use this fallback.">
+            <select name="targetId" aria-label="Relation target">
+              ${view.entities.map((entity) => `<option value="${escapeHtml(entity.id)}">${escapeHtml(entity.name)}</option>`).join("")}
+            </select>
+            <select name="type" data-link-type aria-label="Relation type">
+              ${relationTypeOptions(state)}
+            </select>
+            <button type="submit">Link</button>
+          </form>
+        </div>
       </div>
       <div
         class="map-surface"
         data-map-surface
+        data-map-layout-active="${activeLayoutMode}"
         data-infinite-canvas="true"
         data-pan-surface="all-tools"
         data-pan-origin="centered"
@@ -105,8 +152,8 @@ export const renderSpatialMap = (state: SyncrelState): string => {
           </defs>
           ${relations}
         </svg>
-        ${view.entities.map((entity) => renderCard(entity, entity.id === selectedId, view.workspace.activeFramework)).join("")}
-        ${view.entities.length === 0 ? renderMapEmptyState() : ""}
+        ${mapView.entities.map((entity) => renderCard(entity, entity.id === selectedId, view.workspace.activeFramework)).join("")}
+        ${mapView.entities.length === 0 ? renderMapEmptyState() : ""}
           </div>
         </div>
         <div class="map-hint" data-map-hint><b>Scroll</b> to zoom - <b>Double-click</b> to create - drag empty canvas to pan forever - drag <b>+</b> to link</div>
@@ -115,8 +162,22 @@ export const renderSpatialMap = (state: SyncrelState): string => {
         <div class="axis axis--x">value / strategic pull</div>
         <div class="axis axis--y">effort / dependency pressure</div>
       </div>
-      ${selectedEntity ? renderEntityInspector(view, selectedEntity) : ""}
+      ${selectedEntity ? renderEntityInspector(mapView, selectedEntity) : ""}
     </section>
+  `;
+};
+
+const renderMapLayoutControl = (state: SyncrelState, activeLayoutMode: MapLayoutMode): string => {
+  const descriptor = activeFrameworkScoreDescriptor(state);
+  const scoreLabel = descriptor ? `${descriptor.label} score` : "Score";
+  return `
+    <label class="map-layout-control">
+      <span>Layout</span>
+      <select data-map-layout-mode data-map-layout-active="${activeLayoutMode}" aria-label="Map layout">
+        <option value="manual"${activeLayoutMode === "manual" ? " selected" : ""}>Manual</option>
+        <option value="score"${activeLayoutMode === "score" ? " selected" : ""}${descriptor ? "" : " disabled"}>${escapeHtml(scoreLabel)}</option>
+      </select>
+    </label>
   `;
 };
 
@@ -175,6 +236,12 @@ const frameworkScoreBadge = (
     title: `${descriptor.label} ${formattedValue}`,
   };
 };
+
+const activeFrameworkScoreDescriptor = (
+  state: SyncrelState,
+): { key: string; label: string; format?: "currency" } | null => (
+  state.workspace.activeFramework ? scoreBadgeByFramework[state.workspace.activeFramework] ?? null : null
+);
 
 const finiteNumberField = (value: unknown): number | null => {
   if (typeof value === "number" && Number.isFinite(value)) return value;

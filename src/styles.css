@@ -2449,11 +2449,47 @@ button[data-confirm-pending="true"]:hover {
   min-width: 0;
 }
 
+.map-panel-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.map-layout-control {
+  display: grid;
+  grid-template-columns: auto minmax(116px, 148px);
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.map-layout-control span {
+  color: var(--muted);
+  font-size: var(--fs-label);
+  font-weight: 760;
+  text-transform: uppercase;
+}
+
+.map-layout-control select {
+  height: var(--control-h-sm);
+  min-width: 0;
+  font-size: var(--fs-meta);
+}
+
 .connect-form {
   display: grid;
   grid-template-columns: minmax(96px, 1fr) 98px 46px;
   gap: 5px;
   width: min(380px, 58%);
+}
+
+.map-panel-actions .connect-form {
+  flex: 1 1 320px;
+  width: min(380px, 58vw);
 }
 
 .connect-form select {
@@ -4660,6 +4696,17 @@ button[data-confirm-pending="true"]:hover {
   .connect-form {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 56px;
     width: 100%;
+  }
+
+  .map-panel-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .map-layout-control {
+    grid-template-columns: auto minmax(126px, 1fr);
+    flex: 1 1 180px;
   }
 
   .entity-inspector {

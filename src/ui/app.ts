@@ -30,6 +30,7 @@ import {
 } from "../domain/workspace-file";
 import { renderFrameworkLibrary } from "./framework-library";
 import { renderSpatialMap, CARD_ANCHOR_X, CARD_ANCHOR_Y, MAP_WORLD_HEIGHT, MAP_WORLD_WIDTH } from "./spatial-map";
+import type { MapLayoutMode } from "./spatial-map";
 import { renderRelationInspector } from "./relation-inspector";
 import { normalizeRoadmapHorizon, roadmapHorizonLabel } from "../domain/roadmap";
 import { renderRoadmapLens } from "./roadmap-lens";
@@ -114,7 +115,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
       signature,
     );
     paint(regions.frameworks, "frameworks", renderFrameworkLibrary(state), signature);
-    paint(regions.map, "map", renderSpatialMap(state), signature);
+    paint(regions.map, "map", renderSpatialMap(state, getMapLayoutMode(root)), signature);
     paint(regions.relation, "relation", renderRelationInspector(state), signature);
     paint(regions.grid, "grid", renderStructuralGrid(state, getGridSort(root)), signature);
     paint(regions.roadmap, "roadmap", renderRoadmapLens(state), signature);
@@ -1260,6 +1261,13 @@ const wireEvents = (
       return;
     }
 
+    const mapLayoutMode = target.closest<HTMLSelectElement>("[data-map-layout-mode]");
+    if (mapLayoutMode) {
+      setMapLayoutMode(root, mapLayoutMode.value);
+      requestRender();
+      return;
+    }
+
     if (target instanceof HTMLSelectElement && target.dataset.relationType !== undefined) {
       store.patchRelation(target.dataset.relationType, { type: target.value });
       return;
@@ -2077,6 +2085,16 @@ const setGridSort = (root: HTMLElement, key: string): void => {
   const current = getGridSort(root);
   root.dataset.gridSortActiveKey = key;
   root.dataset.gridSortActiveDirection = current?.key === key && current.direction === "asc" ? "desc" : "asc";
+};
+
+const getMapLayoutMode = (root: HTMLElement): MapLayoutMode => (
+  root.dataset.mapLayoutMode === "score" ? "score" : "manual"
+);
+
+const setMapLayoutMode = (root: HTMLElement, mode: string | undefined): MapLayoutMode => {
+  const next: MapLayoutMode = mode === "score" ? "score" : "manual";
+  root.dataset.mapLayoutMode = next;
+  return next;
 };
 
 const getSpecViewMode = (root: HTMLElement, canEdit: boolean): SpecViewMode => (

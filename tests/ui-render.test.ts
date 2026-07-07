@@ -23,7 +23,7 @@ import {
 } from "../src/ui/boot";
 import { landingSnapshotUrl, landingWorkspaceUrl, renderLandingPage } from "../src/ui/landing";
 import { renderSettingsPanel } from "../src/ui/dialogs";
-import { renderSpatialMap } from "../src/ui/spatial-map";
+import { layoutMapEntities, renderSpatialMap } from "../src/ui/spatial-map";
 import { renderRelationInspector } from "../src/ui/relation-inspector";
 import { renderRoadmapLens } from "../src/ui/roadmap-lens";
 import { renderStructuralGrid, sortGridEntities } from "../src/ui/structural-grid";
@@ -1042,6 +1042,33 @@ describe("UI render contracts", () => {
     expect(html).toContain('class="axis axis--y"');
     expect(overlayIndex).toBeGreaterThan(worldIndex);
     expect(yAxisRule).toContain("top: 38px;");
+  });
+
+  it("lets the active framework score drive a deterministic map layout", () => {
+    const seed = createSeedState();
+    const manual = layoutMapEntities(seed, "manual");
+    const byScore = layoutMapEntities(seed, "score");
+    const html = renderSpatialMap(seed, "score");
+    const css = styles();
+    const source = appSource();
+
+    expect(manual.find((entity) => entity.id === "feature-usage-billing")?.position).toEqual({ x: 430, y: 190 });
+    expect(byScore.map((entity) => entity.id)).toEqual([
+      "feature-usage-billing",
+      "feature-linear-export",
+      "feature-inline-polls",
+      "goal-enterprise-growth",
+    ]);
+    expect(byScore.find((entity) => entity.id === "feature-usage-billing")?.position.x)
+      .toBeLessThan(byScore.find((entity) => entity.id === "feature-linear-export")?.position.x ?? 0);
+    expect(html).toContain('data-map-layout-mode');
+    expect(html).toContain('<option value="manual">Manual</option>');
+    expect(html).toContain('<option value="score" selected>RICE score</option>');
+    expect(html).toContain('data-map-layout-active="score"');
+    expect(css).toContain(".map-panel-actions");
+    expect(css).toContain(".map-layout-control");
+    expect(source).toContain("[data-map-layout-mode]");
+    expect(source).toContain("root.dataset.mapLayoutMode");
   });
 
   it("keeps the map hint pinned to the surface top-left outside the transformed world", () => {
