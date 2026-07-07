@@ -34,6 +34,11 @@ import { renderSpatialMap, CARD_ANCHOR_X, CARD_ANCHOR_Y, MAP_WORLD_HEIGHT, MAP_W
 import type { MapLayoutMode } from "./spatial-map";
 import { renderRelationInspector } from "./relation-inspector";
 import { normalizeRoadmapHorizon, roadmapHorizonLabel } from "../domain/roadmap";
+import {
+  workspaceTemplates,
+  workspaceTemplateUrl,
+  type WorkspaceTemplateId,
+} from "../domain/workspace-templates";
 import { renderRoadmapLens } from "./roadmap-lens";
 import { renderSpecEditor, type SpecViewMode } from "./spec-editor";
 import { renderStructuralGrid, type GridSort } from "./structural-grid";
@@ -1647,6 +1652,10 @@ const createWorkspace = (): void => {
   window.location.href = workspaceUrlForRoom(createWorkspaceRoomId());
 };
 
+const createWorkspaceFromTemplate = (templateId: WorkspaceTemplateId): void => {
+  window.location.href = workspaceTemplateUrl(templateId, createWorkspaceRoomId());
+};
+
 const renameCurrentWorkspace = (root: HTMLElement, store: SyncrelStore, refreshRooms: () => void): void => {
   const state = store.getState();
   const nextName = window.prompt("Rename workspace", state.workspace.name);
@@ -1822,6 +1831,7 @@ export const workspaceUrlForRoom = (room: string, href = window.location.href): 
   url.searchParams.set("room", room);
   url.searchParams.delete("access");
   url.searchParams.delete("share");
+  url.searchParams.delete("template");
   return url.toString();
 };
 
@@ -1855,6 +1865,7 @@ const READ_ONLY_BUTTON_SELECTOR = [
   "[data-undo]",
   "[data-redo]",
   '[data-command-action="create:feature"]',
+  '[data-command-action^="workspace-template:"]',
   '[data-command-action^="framework:"]',
   '[data-tool-mode="node"]',
   '[data-tool-mode="connector"]',
@@ -2862,6 +2873,11 @@ const renderCommandItems = (root: HTMLElement, store: SyncrelStore, query: strin
 
 const commandItems = (state: SyncrelState): Array<{ action: string; label: string; meta: string }> => [
   { action: "create:feature", label: "Create feature", meta: "Canvas entity" },
+  ...workspaceTemplates.map((template) => ({
+    action: `workspace-template:${template.id}`,
+    label: `New ${template.label}`,
+    meta: "Workspace template",
+  })),
   ...frameworkCatalog.map((framework) => ({
     action: `framework:${framework.id}`,
     label: `Run ${framework.shortLabel}`,
@@ -2884,6 +2900,12 @@ const executeCommand = (root: HTMLElement, store: SyncrelStore, action: string):
     showToast(root, "Card added", "success");
   } else if (action.startsWith("entity:")) {
     store.select(action.slice("entity:".length));
+  } else if (action.startsWith("workspace-template:")) {
+    if (guardReadOnlyAction(root)) {
+      closeCommandPalette(root);
+      return;
+    }
+    createWorkspaceFromTemplate(action.slice("workspace-template:".length) as WorkspaceTemplateId);
   } else if (action.startsWith("framework:")) {
     if (guardReadOnlyAction(root)) {
       closeCommandPalette(root);

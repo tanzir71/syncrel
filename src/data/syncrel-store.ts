@@ -37,6 +37,10 @@ import { createSeedState } from "./seed";
 import { loadLatestSnapshot, saveSnapshot } from "./persistence";
 import { WebsocketSyncProvider, type WebsocketSyncStatus } from "./websocket-sync";
 import { migrateLegacyFieldReferences } from "../domain/state-migrations";
+import {
+  createWorkspaceTemplateState,
+  workspaceTemplateIdFromUrl,
+} from "../domain/workspace-templates";
 import { ensureWorkspaceShareKeys, workspaceShareKeysFromUrl } from "../domain/share";
 import { deriveSyncStatus, type SyncStatusView } from "../domain/sync-status";
 import {
@@ -164,7 +168,8 @@ export class SyncrelStore {
     if (!store.root.has(ROOT_KEY)) {
       const localSnapshot = await loadLatestSnapshot(room);
       const snapshot = newestSnapshot(remoteSnapshot, localSnapshot);
-      const seed = createSeedState();
+      const templateId = workspaceTemplateIdFromUrl();
+      const seed = templateId ? createWorkspaceTemplateState(templateId, room) : createSeedState();
       store.commitState(ensureWorkspaceShareKeys(snapshot ?? { ...seed, workspace: { ...seed.workspace, room } }, shareKeys));
     } else {
       const state = store.getState();

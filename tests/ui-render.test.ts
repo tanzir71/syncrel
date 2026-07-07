@@ -150,6 +150,13 @@ describe("UI render contracts", () => {
     expect(html).toContain("Inline polls");
     expect(html).toContain("Fields table");
     expect(html).toContain("Starter notes");
+    expect(html).toContain('data-landing-template="feature-prioritization"');
+    expect(html).toContain('data-landing-template="story-map"');
+    expect(html).toContain('data-landing-template="revenue-expansion"');
+    expect(html).toContain("Feature prioritization");
+    expect(html).toContain("Story map");
+    expect(html).toContain("Revenue-expansion review");
+    expect(landingSource()).toContain("workspaceTemplateUrl");
   });
 
   it("renders comparison sections around Syncrel's differentiated workflow without mentioning content plumbing", () => {
@@ -555,6 +562,9 @@ describe("UI render contracts", () => {
     const source = appSource();
 
     expect(source).toContain("createWorkspaceRoomId()");
+    expect(source).toContain("workspace-template:");
+    expect(source).toContain("createWorkspaceFromTemplate");
+    expect(source).toContain("workspaceTemplateUrl");
     expect(source).not.toContain("Date.now().toString(36)");
   });
 
@@ -609,6 +619,8 @@ describe("UI render contracts", () => {
     expect(seed.workspace.id).toBe("workspace-syncrel-start");
     expect(seed.workspace.room).toBe("syncrel-start");
     expect(source).toContain('const room = "syncrel-start"');
+    expect(source).toContain("workspaceTemplateIdFromUrl");
+    expect(source).toContain("createWorkspaceTemplateState");
     expect(source).not.toContain("syncrel-demo");
   });
 

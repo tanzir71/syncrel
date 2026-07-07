@@ -948,6 +948,35 @@ body[data-route="landing"] #app {
   justify-content: end;
 }
 
+.landing-template-list {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--c5);
+  background: var(--p);
+}
+
+.landing-template-list a {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-right: 1px solid var(--c5);
+  color: var(--ink);
+}
+
+.landing-template-list a:last-child {
+  border-right: 0;
+}
+
+.landing-template-list strong {
+  font-size: 13px;
+}
+
+.landing-template-list a:hover {
+  background: var(--c8);
+}
+
 .landing-footer {
   display: flex;
   align-items: center;
@@ -1048,7 +1077,8 @@ body[data-route="landing"] #app {
   .landing-framework-band,
   .landing-comparison,
   .landing-negative,
-  .landing-start {
+  .landing-start,
+  .landing-template-list {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1057,7 +1087,8 @@ body[data-route="landing"] #app {
   .landing-workflow__share strong,
   .landing-workflow__share span,
   .landing-system-grid article,
-  .landing-comparison article {
+  .landing-comparison article,
+  .landing-template-list a {
     border-right: 0;
     border-bottom: 1px solid var(--c5);
   }
@@ -1074,7 +1105,8 @@ body[data-route="landing"] #app {
   .landing-workflow__steps article:last-child,
   .landing-workflow__share span:last-child,
   .landing-system-grid article:last-child,
-  .landing-comparison article:last-child {
+  .landing-comparison article:last-child,
+  .landing-template-list a:last-child {
     border-bottom: 0;
   }
 

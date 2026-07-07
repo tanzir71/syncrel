@@ -1,4 +1,5 @@
 import { createWorkspaceRoomId } from "../domain/share";
+import { workspaceTemplates, workspaceTemplateUrl } from "../domain/workspace-templates";
 import { renderBrandMark } from "./brand";
 
 type LandingAccess = "edit" | "view";
@@ -228,6 +229,13 @@ ${brandMark}
       <div class="landing-start__actions">
         <a class="landing-button landing-button--primary" href="${landingWorkspaceUrl(startRoom)}" data-landing-app-link>Try it now &mdash; no signup</a>
         <a class="landing-button landing-button--secondary" href="#compare">Compare first</a>
+      </div>
+      <div class="landing-template-list" aria-label="Workspace templates">
+        ${workspaceTemplates.map((template) => `
+          <a href="${workspaceTemplateUrl(template.id)}" data-landing-template="${template.id}" title="${template.description}">
+            <strong>${template.label}</strong>
+          </a>
+        `).join("")}
       </div>
     </section>
 
