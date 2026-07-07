@@ -29,6 +29,15 @@ const appSource = (): string => sourceText("../src/ui/app.ts");
 const landingSource = (): string => sourceText("../src/ui/landing.ts");
 const indexSource = (): string => sourceText("../index.html");
 const faviconSource = (): string => sourceText("../public/favicon.svg");
+const visibleWords = (html: string): string[] =>
+  html
+    .replace(/<script[\s\S]*?<\/script>/g, " ")
+    .replace(/<style[\s\S]*?<\/style>/g, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&[a-z0-9#]+;/gi, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
 const pngDimensions = (path: string): { width: number; height: number } => {
   const bytes = readFileSync(new URL(path, import.meta.url));
   return {
@@ -128,17 +137,25 @@ describe("UI render contracts", () => {
 
   it("renders comparison sections around Syncrel's differentiated workflow without mentioning content plumbing", () => {
     const html = renderLandingPage();
+    const compareBodies = Array.from(html.matchAll(/<div class="landing-comparison">([\s\S]*?)<\/div>/g))[0]?.[1] ?? "";
+    const compareSentences = Array.from(
+      compareBodies.matchAll(/<p>([\s\S]*?)<\/p>/g),
+      (match) => (match[1].match(/[.!?]+/g) ?? []).length,
+    );
 
     expect(html).toContain('id="compare"');
     expect(html).toContain("Syncrel vs Miro and FigJam");
     expect(html).toContain("Syncrel vs Eraser");
     expect(html).toContain("Syncrel vs Fibery and Notion");
     expect(html).toContain("Syncrel vs spreadsheets and forms");
-    expect(html).toContain("What Syncrel deliberately is not");
+    expect(html).toContain("What Syncrel is not");
     expect(html).toContain("not another generic whiteboard");
     expect(html).toContain("not a survey product");
     expect(html).toContain("technical product thinking");
     expect(html).not.toMatch(/\bseo\b/i);
+    expect(html).not.toMatch(/SYS\s+\d+/);
+    expect(compareSentences.every((count) => count <= 2)).toBe(true);
+    expect(visibleWords(html).length).toBeLessThanOrEqual(420);
   });
 
   it("renders creator support links in the landing footer", () => {
@@ -200,10 +217,10 @@ describe("UI render contracts", () => {
     expect(landingShellRule).not.toContain("linear-gradient");
     expect(headerRule).toContain("padding: 0 clamp(52px, 9vw, 176px);");
     expect(heroRule).toContain("grid-template-columns:");
-    expect(heroRule).toContain("padding: clamp(42px, 6vw, 76px) clamp(52px, 9vw, 176px) 52px;");
-    expect(heroHeadingRule).toContain("font-size: clamp(48px, 6vw, 86px);");
-    expect(heroLedeRule).toContain("font-size: clamp(20px, 2.4vw, 30px);");
-    expect(css).toContain("padding: clamp(46px, 6vw, 82px) clamp(52px, 9vw, 176px);");
+    expect(heroRule).toContain("padding: clamp(24px, 3vw, 38px) clamp(52px, 9vw, 176px) 28px;");
+    expect(heroHeadingRule).toContain("font-size: clamp(40px, 4.4vw, 60px);");
+    expect(heroLedeRule).toContain("font-size: clamp(18px, 1.8vw, 24px);");
+    expect(css).toContain("padding: clamp(20px, 2.2vw, 28px) clamp(52px, 9vw, 176px);");
     expect(css).toContain(".landing-product-preview");
     expect(css).toContain(".landing-workflow");
     expect(css).toContain(".landing-workflow__steps");
