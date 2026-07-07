@@ -1324,24 +1324,30 @@ describe("UI render contracts", () => {
     expect(html).toContain('class="spec-workspace"');
     expect(html).toContain('class="spec-editor-pane"');
     expect(html).toContain('class="spec-writing-surface"');
+    expect(html).toContain('data-spec-view="write"');
+    expect(html).toContain('class="spec-toolbar"');
     expect(html).toContain('class="spec-page__actions"');
     expect(html).not.toContain('class="spec-reading-pane"');
     expect(html).not.toContain('class="spec-command-strip"');
     expect(html).not.toContain("Canvas-linked writing surface");
     expect(html).toContain('data-toggle-spec-outline');
     expect(html).toContain('aria-expanded="false"');
-    expect(html).toContain('data-spec-insert="heading"');
-    expect(html).toContain('data-spec-insert="decision"');
+    expect(html).toContain('data-spec-view-toggle="write"');
+    expect(html).toContain('data-spec-view-toggle="read"');
+    expect(html).toContain('data-spec-insert="h1"');
+    expect(html).toContain('data-spec-insert="h2"');
+    expect(html).toContain('data-spec-insert="bullet"');
+    expect(html).not.toContain('data-spec-insert="heading"');
     expect(html).toContain('data-add-spec-poll');
     expect(html).toContain('placeholder="Write the spec');
     expect(html).toContain('class="spec-title-inline"');
     expect(html).toContain('aria-label="Spec title"');
     expect(html).toContain('data-spec-title="feature-1"');
+    expect(html).toContain('data-spec-word-count="feature-1"');
+    expect(html).toContain('data-spec-word-count-value="');
     expect(html).toContain('rows="12"');
     expect(html).not.toContain("<span>Title</span>");
     expect(html).not.toContain("<strong>Usage billing</strong>");
-    expect(html).not.toContain('data-spec-mode="write"');
-    expect(html).not.toContain('data-spec-mode="preview"');
     expect(html).toContain('data-spec-outline-collapsed="true"');
     expect(html).toContain('class="spec-outline"');
     expect(html).toContain('data-spec-outline-panel');
@@ -1359,9 +1365,43 @@ describe("UI render contracts", () => {
     expect(css).toContain("display: none;");
     expect(css).toContain(".spec-title-inline");
     expect(css).toContain(".spec-page__actions");
+    expect(css).toContain(".spec-toolbar");
+    expect(css).toContain(".spec-mode-toggle");
     expect(css).toContain("grid-template-rows: auto auto;");
     expect(css).toContain("height: auto;");
     expect(css).toContain(".spec-writing-surface textarea");
+    expect(appSource()).toContain("updateSpecWordCount(root, target)");
+    expect(appSource()).toContain("setSpecViewMode(root, specViewToggle.dataset.specViewToggle");
+    expect(appSource()).toContain('root.addEventListener("pointerdown"');
+    expect(appSource()).toContain("handleSpecViewToggle(root, store, requestRender");
+  });
+
+  it("renders escaped markdown in spec read view", () => {
+    const readState = state();
+    readState.entities[0].doc = [
+      "# Launch scope",
+      "Plain paragraph with <script>alert(1)</script> inside.",
+      "",
+      "## Risks",
+      "- <img src=x onerror=alert(1)>",
+    ].join("\n");
+
+    const html = renderSpecEditor(readState, false, "viewer-c", true, "read");
+    const css = styles();
+
+    expect(html).toContain('data-spec-view="read"');
+    expect(html).toContain('class="spec-reading-pane"');
+    expect(html).toContain('class="spec-rendered-doc"');
+    expect(html).toContain("<h1>Launch scope</h1>");
+    expect(html).toContain("<h2>Risks</h2>");
+    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(html).toContain("<li>&lt;img src=x onerror=alert(1)&gt;</li>");
+    expect(html).not.toContain("<script>");
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("<textarea");
+    expect(html).not.toContain("data-spec-doc");
+    expect(css).toContain(".spec-reading-pane");
+    expect(css).toContain(".spec-rendered-doc");
   });
 
   it("renders inline spec polls for doc readers to vote after reading", () => {
@@ -1419,9 +1459,13 @@ describe("UI render contracts", () => {
 
     const html = renderSpecEditor(pollState, false, "viewer-c", false);
 
+    expect(html).toContain('data-spec-view="read"');
+    expect(html).toContain('class="spec-reading-pane"');
     expect(html).toContain('data-spec-poll-vote="poll-1"');
-    expect(html).toContain('readonly');
+    expect(html).not.toContain("<textarea");
+    expect(html).not.toContain("data-spec-doc");
     expect(html).not.toContain('data-spec-insert="heading"');
+    expect(html).not.toContain('data-spec-insert="h1"');
     expect(html).not.toContain('data-add-spec-poll');
     expect(html).not.toContain('data-remove-spec-poll');
     expect(html).not.toContain('data-add-spec-poll-option');

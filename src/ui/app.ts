@@ -31,7 +31,7 @@ import {
 import { renderFrameworkLibrary } from "./framework-library";
 import { renderSpatialMap, CARD_ANCHOR_X, CARD_ANCHOR_Y, MAP_WORLD_HEIGHT, MAP_WORLD_WIDTH } from "./spatial-map";
 import { renderRelationInspector } from "./relation-inspector";
-import { renderSpecEditor } from "./spec-editor";
+import { renderSpecEditor, type SpecViewMode } from "./spec-editor";
 import { renderStructuralGrid, type GridSort } from "./structural-grid";
 import { renderSettingsPanel } from "./dialogs";
 import { escapeHtml, selectedEntity } from "./render-utils";
@@ -96,6 +96,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
 
   const render = (state: SyncrelState) => {
     latestState = state;
+    const canEditSpec = root.dataset.accessMode !== "view";
     paint(
       regions.commandBar,
       "commandBar",
@@ -116,7 +117,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
     paint(
       regions.spec,
       "spec",
-      renderSpecEditor(state, isSpecOutlineExpanded(root), specViewerId(), root.dataset.accessMode !== "view"),
+      renderSpecEditor(state, isSpecOutlineExpanded(root), specViewerId(), canEditSpec, getSpecViewMode(root, canEditSpec)),
       signature,
     );
     paint(regions.settings, "settings", renderSettingsPanel(state), signature);
@@ -800,6 +801,15 @@ const wireEvents = (
     return true;
   };
 
+  root.addEventListener("pointerdown", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const specViewToggle = target.closest<HTMLElement>("[data-spec-view-toggle]");
+    if (!specViewToggle) return;
+    event.preventDefault();
+    handleSpecViewToggle(root, store, requestRender, specViewToggle);
+  });
+
   root.addEventListener("click", (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
@@ -943,6 +953,12 @@ const wireEvents = (
 
     if (target.closest("[data-toggle-spec-outline]")) {
       toggleSpecOutline(root);
+      return;
+    }
+
+    const specViewToggle = target.closest<HTMLElement>("[data-spec-view-toggle]");
+    if (specViewToggle) {
+      handleSpecViewToggle(root, store, requestRender, specViewToggle);
       return;
     }
 
@@ -1354,6 +1370,7 @@ const wireEvents = (
     if (target instanceof HTMLTextAreaElement && target.dataset.specDoc !== undefined) {
       const id = target.dataset.specDoc;
       const value = target.value;
+      updateSpecWordCount(root, target);
       if (docTimer) window.clearTimeout(docTimer);
       docTimer = window.setTimeout(() => store.patchEntity(id, { doc: value }), 220);
       return;
@@ -1993,6 +2010,16 @@ const setGridSort = (root: HTMLElement, key: string): void => {
   root.dataset.gridSortActiveDirection = current?.key === key && current.direction === "asc" ? "desc" : "asc";
 };
 
+const getSpecViewMode = (root: HTMLElement, canEdit: boolean): SpecViewMode => (
+  canEdit && root.dataset.specViewMode === "read" ? "read" : canEdit ? "write" : "read"
+);
+
+const setSpecViewMode = (root: HTMLElement, mode: string | undefined): SpecViewMode => {
+  const next: SpecViewMode = mode === "read" ? "read" : "write";
+  root.dataset.specViewMode = next;
+  return next;
+};
+
 const setToolPanel = (root: HTMLElement, name: string, forceOpen?: boolean): void => {
   const panel = root.querySelector<HTMLElement>(`[data-tool-panel="${cssEscape(name)}"]`);
   const shouldOpen = forceOpen ?? Boolean(panel?.hidden);
@@ -2177,6 +2204,46 @@ const applySpecOutlineState = (root: HTMLElement, expanded: boolean): void => {
   toggle.classList.toggle("is-active", expanded);
 };
 
+const handleSpecViewToggle = (
+  root: HTMLElement,
+  store: SyncrelStore,
+  requestRender: () => void,
+  specViewToggle: HTMLElement,
+): void => {
+  const mode = setSpecViewMode(root, specViewToggle.dataset.specViewToggle);
+  flushSpecDocInput(root, store);
+  if (mode === "read") blurActiveTextControl();
+  requestRender();
+  if (mode === "write") focusSpecEditor(root);
+};
+
+const flushSpecDocInput = (root: HTMLElement, store: SyncrelStore): void => {
+  const textarea = root.querySelector<HTMLTextAreaElement>("[data-tool-panel=\"spec\"] [data-spec-doc]");
+  if (!textarea) return;
+  const id = textarea.dataset.specDoc;
+  if (!id) return;
+  if (docTimer) {
+    window.clearTimeout(docTimer);
+    docTimer = null;
+  }
+  updateSpecWordCount(root, textarea);
+  store.patchEntity(id, { doc: textarea.value });
+};
+
+const updateSpecWordCount = (root: HTMLElement, textarea: HTMLTextAreaElement): void => {
+  const id = textarea.dataset.specDoc;
+  if (!id) return;
+  const counter = root.querySelector<HTMLElement>(`[data-spec-word-count="${cssEscape(id)}"]`);
+  if (!counter) return;
+  const count = specWordCount(textarea.value);
+  counter.textContent = `${count} ${count === 1 ? "word" : "words"}`;
+  counter.dataset.specWordCountValue = String(count);
+};
+
+const specWordCount = (doc: string): number => (
+  doc.trim() ? doc.trim().split(/\s+/).length : 0
+);
+
 const insertSpecSnippet = (root: HTMLElement, store: SyncrelStore, kind: string): void => {
   const textarea = root.querySelector<HTMLTextAreaElement>("[data-tool-panel=\"spec\"] [data-spec-doc]");
   if (!textarea) return;
@@ -2192,10 +2259,17 @@ const insertSpecSnippet = (root: HTMLElement, store: SyncrelStore, kind: string)
   const cursor = start + prefix.length + snippet.length;
   textarea.setSelectionRange(cursor, cursor);
   textarea.focus();
+  updateSpecWordCount(root, textarea);
   store.patchEntity(id, { doc: next });
 };
 
 const specSnippet = (kind: string): string => {
+  if (kind === "h1") {
+    return "# Section\n";
+  }
+  if (kind === "h2") {
+    return "## Section\n";
+  }
   if (kind === "decision") {
     return "## Decision\n- Decision:\n- Why now:\n- Tradeoffs:\n";
   }
@@ -2205,7 +2279,7 @@ const specSnippet = (kind: string): string => {
   if (kind === "bullet") {
     return "- ";
   }
-  return "## Section\n";
+  return "";
 };
 
 const cssEscape = (value: string): string => (

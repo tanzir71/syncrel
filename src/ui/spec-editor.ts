@@ -2,11 +2,14 @@ import type { SpecPoll, SyncrelEntity, SyncrelState } from "../domain/types";
 import { frameworkViewState } from "../domain/framework-scope";
 import { escapeHtml } from "./render-utils";
 
+export type SpecViewMode = "write" | "read";
+
 export const renderSpecEditor = (
   state: SyncrelState,
   outlineExpanded = false,
   viewerId = "",
   canEdit = true,
+  viewMode: SpecViewMode = canEdit ? "write" : "read",
 ): string => {
   const view = frameworkViewState(state);
   const entity = view.workspace.selectedEntityId
@@ -24,27 +27,27 @@ export const renderSpecEditor = (
   const doc = entity.doc.trim() ? entity.doc : defaultSpec(entity);
   const wordCount = wordsIn(doc);
   const outlineId = `spec-outline-${escapeHtml(entity.id)}`;
+  const mode: SpecViewMode = canEdit && viewMode === "write" ? "write" : "read";
   return `
     <section class="panel panel--spec panel--spec-immersive">
-      <div class="spec-workspace" ${outlineExpanded ? 'data-spec-outline-expanded="true"' : 'data-spec-outline-collapsed="true"'}>
+      <div class="spec-workspace" data-spec-view="${mode}" ${outlineExpanded ? 'data-spec-outline-expanded="true"' : 'data-spec-outline-collapsed="true"'}>
         <aside class="spec-outline" id="${outlineId}" data-spec-outline-panel aria-label="Document outline" aria-hidden="${outlineExpanded ? "false" : "true"}">
           <strong>Outline</strong>
           <div>${renderOutline(doc)}</div>
         </aside>
-        <section class="spec-editor-pane" aria-label="Spec writing surface">
+        <section class="spec-editor-pane" aria-label="${mode === "write" ? "Spec writing surface" : "Spec read view"}">
           <div class="spec-page">
             <div class="spec-page__header">
-              <input
-                class="spec-title-inline"
-                type="text"
-                data-spec-title="${escapeHtml(entity.id)}"
-                value="${escapeHtml(entity.name)}"
-                aria-label="Spec title"
-                autocomplete="off"
-                ${canEdit ? "" : "readonly"}
-              />
+              ${mode === "write" ? `<input
+                  class="spec-title-inline"
+                  type="text"
+                  data-spec-title="${escapeHtml(entity.id)}"
+                  value="${escapeHtml(entity.name)}"
+                  aria-label="Spec title"
+                  autocomplete="off"
+                />` : `<h1 class="spec-read-title">${escapeHtml(entity.name)}</h1>`}
               <div class="spec-writing-meta">
-                <span>${wordCount} words</span>
+                <span data-spec-word-count="${escapeHtml(entity.id)}" data-spec-word-count-value="${wordCount}">${wordLabel(wordCount)}</span>
                 <span class="status-chip">${escapeHtml(entity.status)}</span>
               </div>
               <div class="spec-page__actions">
@@ -57,25 +60,31 @@ export const renderSpecEditor = (
                   title="${outlineExpanded ? "Hide document outline" : "Show document outline"}"
                 >Outline</button>
                 ${canEdit ? `
-                  <button type="button" data-spec-insert="heading">H2</button>
-                  <button type="button" data-spec-insert="bullet">List</button>
-                  <button type="button" data-spec-insert="decision">Decision</button>
-                  <button type="button" data-spec-insert="question">Question</button>
-                  <button type="button" data-add-spec-poll="${escapeHtml(entity.id)}">Poll</button>
+                  <div class="spec-mode-toggle" role="group" aria-label="Spec view">
+                    <button type="button" data-spec-view-toggle="write" aria-pressed="${mode === "write" ? "true" : "false"}" class="${mode === "write" ? "is-active" : ""}">Write</button>
+                    <button type="button" data-spec-view-toggle="read" aria-pressed="${mode === "read" ? "true" : "false"}" class="${mode === "read" ? "is-active" : ""}">Read</button>
+                  </div>
+                  ${mode === "write" ? `<div class="spec-toolbar" role="group" aria-label="Spec inserts">
+                    <button type="button" data-spec-insert="h1">H1</button>
+                    <button type="button" data-spec-insert="h2">H2</button>
+                    <button type="button" data-spec-insert="bullet">Bullet</button>
+                    <button type="button" data-add-spec-poll="${escapeHtml(entity.id)}">Insert poll</button>
+                  </div>` : ""}
                 ` : ""}
               </div>
             </div>
-            <div class="spec-writing-surface">
-              <textarea
-                data-spec-doc="${escapeHtml(entity.id)}"
-                spellcheck="true"
-                autocomplete="off"
-                autocapitalize="sentences"
-                rows="12"
-                placeholder="Write the spec. Start with context, decision, constraints, and open questions."
-                ${canEdit ? "" : "readonly"}
-              >${escapeHtml(doc)}</textarea>
-            </div>
+            ${mode === "write" ? `<div class="spec-writing-surface">
+                <textarea
+                  data-spec-doc="${escapeHtml(entity.id)}"
+                  spellcheck="true"
+                  autocomplete="off"
+                  autocapitalize="sentences"
+                  rows="12"
+                  placeholder="Write the spec. Start with context, decision, constraints, and open questions."
+                >${escapeHtml(doc)}</textarea>
+              </div>` : `<article class="spec-reading-pane">
+                <div class="spec-rendered-doc">${renderSpecMarkdown(doc)}</div>
+              </article>`}
             ${renderSpecPolls(entity, viewerId, canEdit)}
           </div>
         </section>
@@ -87,6 +96,50 @@ export const renderSpecEditor = (
 const wordsIn = (doc: string): number => (
   doc.trim() ? doc.trim().split(/\s+/).length : 0
 );
+
+const wordLabel = (count: number): string => `${count} ${count === 1 ? "word" : "words"}`;
+
+export const renderSpecMarkdown = (doc: string): string => {
+  const html: string[] = [];
+  let inList = false;
+  const closeList = (): void => {
+    if (!inList) return;
+    html.push("</ul>");
+    inList = false;
+  };
+
+  for (const line of doc.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      closeList();
+      continue;
+    }
+
+    const heading = trimmed.match(/^(#{1,3})\s+(.+)$/);
+    if (heading) {
+      closeList();
+      const level = heading[1].length;
+      html.push(`<h${level}>${escapeHtml(heading[2].trim())}</h${level}>`);
+      continue;
+    }
+
+    const bullet = trimmed.match(/^[-*]\s+(.+)$/);
+    if (bullet) {
+      if (!inList) {
+        html.push("<ul>");
+        inList = true;
+      }
+      html.push(`<li>${escapeHtml(bullet[1].trim())}</li>`);
+      continue;
+    }
+
+    closeList();
+    html.push(`<p>${escapeHtml(trimmed)}</p>`);
+  }
+
+  closeList();
+  return html.join("");
+};
 
 const renderSpecPolls = (entity: SyncrelEntity, viewerId: string, canEdit: boolean): string => {
   const polls = entity.polls ?? [];
