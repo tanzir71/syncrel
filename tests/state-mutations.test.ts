@@ -18,6 +18,7 @@ import {
   removeSpecPollOption,
   selectRelation,
   selectEntity,
+  setEntityHorizon,
   voteSpecPoll,
 } from "../src/data/mutations";
 import type { SyncrelState } from "../src/domain/types";
@@ -101,6 +102,25 @@ describe("state mutations", () => {
     const updated = next.entities.find((entity) => entity.id === "feature-1");
     expect(updated?.position).toEqual({ x: 240, y: 320 });
     expect(updated?.name).toBe("Usage-based billing");
+  });
+
+  it("moves an entity between roadmap horizons through a shared field", () => {
+    const next = setEntityHorizon(baseState(), "feature-1", "later", 35);
+
+    const updated = next.entities.find((entity) => entity.id === "feature-1");
+    expect(updated?.fields).toMatchObject({ impactScore: 0, horizon: "later" });
+    expect(updated?.updatedAt).toBe(35);
+    expect(next.workspace.updatedAt).toBe(35);
+  });
+
+  it("normalizes legacy roadmap horizon labels when a card is moved", () => {
+    const current = baseState();
+    current.entities[0].fields.horizon = "H2";
+
+    const next = setEntityHorizon(current, "feature-1", "next", 36);
+
+    expect(next.entities[0].fields.horizon).toBe("next");
+    expect(next.entities[0].updatedAt).toBe(36);
   });
 
   it("creates a semantic relation between two entities", () => {

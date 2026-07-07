@@ -31,6 +31,8 @@ import {
 import { renderFrameworkLibrary } from "./framework-library";
 import { renderSpatialMap, CARD_ANCHOR_X, CARD_ANCHOR_Y, MAP_WORLD_HEIGHT, MAP_WORLD_WIDTH } from "./spatial-map";
 import { renderRelationInspector } from "./relation-inspector";
+import { normalizeRoadmapHorizon, roadmapHorizonLabel } from "../domain/roadmap";
+import { renderRoadmapLens } from "./roadmap-lens";
 import { renderSpecEditor, type SpecViewMode } from "./spec-editor";
 import { renderStructuralGrid, type GridSort } from "./structural-grid";
 import { renderSettingsPanel } from "./dialogs";
@@ -88,6 +90,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
     map: region("map"),
     relation: region("relation"),
     grid: region("grid"),
+    roadmap: region("roadmap"),
     spec: region("spec"),
     settings: region("settings"),
     chat: region("chat"),
@@ -114,6 +117,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
     paint(regions.map, "map", renderSpatialMap(state), signature);
     paint(regions.relation, "relation", renderRelationInspector(state), signature);
     paint(regions.grid, "grid", renderStructuralGrid(state, getGridSort(root)), signature);
+    paint(regions.roadmap, "roadmap", renderRoadmapLens(state), signature);
     paint(
       regions.spec,
       "spec",
@@ -190,6 +194,7 @@ export const renderShell = (): string => `
         <div class="tool-panel-stack" data-tool-panel-stack>
           ${renderToolPanelShell("relation", "Relation")}
           ${renderToolPanelShell("grid", "Fields")}
+          ${renderToolPanelShell("roadmap", "Roadmap")}
           ${renderToolPanelShell("settings", "Settings & Data")}
         </div>
         ${renderSpecPanelShell()}
@@ -342,7 +347,7 @@ const renderFrameworkPopoverShell = (): string => `
 `;
 
 const renderToolPanelShell = (name: string, title: string): string => {
-  const panelClass = name === "grid" ? "tool-panel tool-panel--grid" : "tool-panel";
+  const panelClass = name === "grid" || name === "roadmap" ? `tool-panel tool-panel--${name}` : "tool-panel";
   return `
   <section class="${panelClass}" data-tool-panel="${escapeHtml(name)}" hidden>
     <div class="tool-panel__chrome">
@@ -657,6 +662,7 @@ export const renderBottomToolbar = (state: SyncrelState, activeTool: CanvasTool 
       ${renderToolModeButton("connector", "Link", "Drag from one card to another", activeTool)}
       ${renderToolModeButton("note", "Note", "Click the canvas to place notes", activeTool)}
       ${renderDrawerButton("grid", "Fields", "Open field schema and rows", "field", String(state.schema.fields.length))}
+      ${renderDrawerButton("roadmap", "Roadmap", "Open now next later roadmap", "roadmap", String(visibleFrameworkEntities(state).length))}
       ${renderDrawerButton("spec", "Spec", "Open selected card spec document", "spec", selected?.status ? selected.status.slice(0, 1).toUpperCase() : "-")}
       ${renderDrawerButton("settings", "More", "Open settings and data tools", "settings", "Data")}
     </div>
@@ -719,6 +725,7 @@ const renderDrawerButton = (
 type ToolbarIcon =
   | CanvasTool
   | "field"
+  | "roadmap"
   | "spec"
   | "settings"
   | "chat"
@@ -747,6 +754,7 @@ const iconSvg = (icon: ToolbarIcon): string => {
     connector: `<circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="12" r="2.5" /><path d="M8.5 12h7" />`,
     note: `<path d="M6 4h9l3 3v13H6V4z" /><path d="M15 4v4h4" /><path d="M9 12h6" /><path d="M9 16h4" />`,
     field: `<rect x="4" y="5" width="16" height="14" rx="1" /><path d="M4 10h16" /><path d="M9 5v14" /><path d="M15 5v14" />`,
+    roadmap: `<path d="M5 6h4v12H5z" /><path d="M10 6h4v12h-4z" /><path d="M15 6h4v12h-4z" /><path d="M7 9h1" /><path d="M12 12h1" /><path d="M17 15h1" />`,
     spec: `<path d="M6 4h8l4 4v12H6V4z" /><path d="M14 4v5h4" /><path d="M9 13h6" /><path d="M9 17h5" />`,
     settings: `<path d="M5 7h14" /><path d="M5 12h14" /><path d="M5 17h14" /><circle cx="9" cy="7" r="1.6" fill="currentColor" stroke="none" /><circle cx="15" cy="12" r="1.6" fill="currentColor" stroke="none" /><circle cx="11" cy="17" r="1.6" fill="currentColor" stroke="none" />`,
     chat: `<path d="M5 6h14v10H9l-4 4V6z" /><path d="M9 10h6" /><path d="M9 13h4" />`,
@@ -942,6 +950,12 @@ const wireEvents = (
     if (toolToggle) {
       toggleToolPanel(root, toolToggle.dataset.toolToggle ?? "");
       if (toolToggle.dataset.toolToggle === "spec") focusSpecEditor(root);
+      return;
+    }
+
+    const roadmapSelect = target.closest<HTMLElement>("[data-roadmap-select]");
+    if (roadmapSelect) {
+      store.select(roadmapSelect.dataset.roadmapSelect ?? null);
       return;
     }
 
@@ -1533,6 +1547,53 @@ const wireEvents = (
     }
   });
 
+  root.addEventListener("dragstart", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const card = target.closest<HTMLElement>("[data-roadmap-card]");
+    if (!card) return;
+    if (guardReadOnlyAction(root)) {
+      event.preventDefault();
+      return;
+    }
+    const entityId = card.dataset.roadmapCard ?? "";
+    if (!entityId) return;
+    root.dataset.roadmapDragEntity = entityId;
+    card.dataset.roadmapDragging = "true";
+    event.dataTransfer?.setData("text/plain", entityId);
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+  });
+
+  root.addEventListener("dragover", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const column = target.closest<HTMLElement>("[data-roadmap-column]");
+    if (!column || isViewOnlyMode(root)) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    markRoadmapDragOver(root, column);
+  });
+
+  root.addEventListener("drop", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const column = target.closest<HTMLElement>("[data-roadmap-column]");
+    if (!column || guardReadOnlyAction(root)) return;
+    event.preventDefault();
+    const entityId = event.dataTransfer?.getData("text/plain") || root.dataset.roadmapDragEntity || "";
+    const horizon = column.dataset.roadmapColumn ?? "";
+    if (entityId && horizon) {
+      store.setEntityHorizon(entityId, horizon);
+      store.select(entityId);
+      showToast(root, `Moved to ${roadmapHorizonLabel(normalizeRoadmapHorizon(horizon))}`, "success");
+    }
+    clearRoadmapDragState(root);
+  });
+
+  root.addEventListener("dragend", () => {
+    clearRoadmapDragState(root);
+  });
+
   window.addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase();
     const mod = event.metaKey || event.ctrlKey;
@@ -1990,7 +2051,7 @@ const openToolPanel = (root: HTMLElement, name: string): void => {
 };
 
 export const shouldKeepToolPanelOnCanvasClick = (openPanel: string | null | undefined): boolean => (
-  openPanel === "spec" || openPanel === "grid"
+  openPanel === "spec" || openPanel === "grid" || openPanel === "roadmap"
 );
 
 export const emptyCanvasClickEffect = (
@@ -2033,6 +2094,21 @@ const setToolPanel = (root: HTMLElement, name: string, forceOpen?: boolean): voi
   const shouldOpen = forceOpen ?? Boolean(panel?.hidden);
   root.dataset.openToolPanel = panel && shouldOpen ? name : "";
   applyToolPanelState(root);
+};
+
+const markRoadmapDragOver = (root: HTMLElement, column: HTMLElement): void => {
+  root.querySelectorAll<HTMLElement>("[data-roadmap-drag-over]").forEach((item) => {
+    delete item.dataset.roadmapDragOver;
+  });
+  column.dataset.roadmapDragOver = "true";
+};
+
+const clearRoadmapDragState = (root: HTMLElement): void => {
+  delete root.dataset.roadmapDragEntity;
+  root.querySelectorAll<HTMLElement>("[data-roadmap-drag-over], [data-roadmap-dragging]").forEach((item) => {
+    delete item.dataset.roadmapDragOver;
+    delete item.dataset.roadmapDragging;
+  });
 };
 
 const closeToolPanels = (root: HTMLElement): boolean => {

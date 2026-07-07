@@ -23,6 +23,7 @@ import {
   removeSpecPollOption,
   selectEntity,
   selectRelation,
+  setEntityHorizon,
   addSchemaField,
   addChatMessage,
   voteSpecPoll,
@@ -248,6 +249,10 @@ export class SyncrelStore {
 
   moveEntity(entityId: string, position: { x: number; y: number }): void {
     this.setState(moveEntity(this.getState(), entityId, position));
+  }
+
+  setEntityHorizon(entityId: string, horizon: string): void {
+    this.setState(setEntityHorizon(this.getState(), entityId, horizon));
   }
 
   addEntity(input: EntityInput = {}): void {

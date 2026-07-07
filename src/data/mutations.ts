@@ -11,6 +11,7 @@ import {
   type SyncrelState,
 } from "../domain/types";
 import { FRAMEWORK_CANVAS_FIELD } from "../domain/framework-scope";
+import { normalizeRoadmapHorizon, ROADMAP_HORIZON_FIELD, type RoadmapHorizon } from "../domain/roadmap";
 
 export interface EntityPatch {
   name?: string;
@@ -222,6 +223,35 @@ export const moveEntity = (
       ? { ...entity, position: { x: position.x, y: position.y }, updatedAt: now }
       : entity
   ));
+  next.workspace.updatedAt = now;
+  return next;
+};
+
+export const setEntityHorizon = (
+  state: SyncrelState,
+  entityId: string,
+  horizon: RoadmapHorizon | string,
+  now = Date.now(),
+): SyncrelState => {
+  const nextHorizon = normalizeRoadmapHorizon(horizon);
+  const next = cloneState(state);
+  let changed = false;
+
+  next.entities = next.entities.map((entity) => {
+    if (entity.id !== entityId) return entity;
+    if (entity.fields[ROADMAP_HORIZON_FIELD] === nextHorizon) return entity;
+    changed = true;
+    return {
+      ...entity,
+      fields: {
+        ...entity.fields,
+        [ROADMAP_HORIZON_FIELD]: nextHorizon,
+      },
+      updatedAt: now,
+    };
+  });
+
+  if (!changed) return state;
   next.workspace.updatedAt = now;
   return next;
 };

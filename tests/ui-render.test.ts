@@ -25,6 +25,7 @@ import { landingSnapshotUrl, landingWorkspaceUrl, renderLandingPage } from "../s
 import { renderSettingsPanel } from "../src/ui/dialogs";
 import { renderSpatialMap } from "../src/ui/spatial-map";
 import { renderRelationInspector } from "../src/ui/relation-inspector";
+import { renderRoadmapLens } from "../src/ui/roadmap-lens";
 import { renderStructuralGrid, sortGridEntities } from "../src/ui/structural-grid";
 import { renderSpecEditor } from "../src/ui/spec-editor";
 import { createSeedState } from "../src/data/seed";
@@ -350,6 +351,7 @@ describe("UI render contracts", () => {
     expect(html).toContain('data-sync-status-popover hidden');
     expect(frameworkIndex).toBeLessThan(stackIndex);
     expect(html).toContain('data-tool-panel="grid"');
+    expect(html).toContain('data-tool-panel="roadmap"');
     expect(html).toContain('data-tool-panel="spec"');
     expect(html).not.toContain('data-tool-panel="survey"');
     expect(html).not.toContain('data-tool-panel="feedback"');
@@ -414,6 +416,7 @@ describe("UI render contracts", () => {
     expect(bottom).toContain('aria-pressed="true"');
     expect(bottom).toContain('data-add-entity');
     expect(bottom).toContain('data-tool-toggle="grid"');
+    expect(bottom).toContain('data-tool-toggle="roadmap"');
     expect(bottom).toContain('data-tool-toggle="spec"');
     expect(bottom).not.toContain('data-tool-toggle="survey"');
     expect(bottom).not.toContain('data-tool-toggle="feedback"');
@@ -1106,6 +1109,47 @@ describe("UI render contracts", () => {
     expect(spec).toContain('class="spec-empty"');
     expect(spec).toContain("No spec yet; add or select a card to write beside the map.");
     expect(spec).not.toContain("No entity selected</strong>");
+  });
+
+  it("renders a Now Next Later roadmap lens from the same entity graph", () => {
+    const roadmapState = createSeedState();
+    roadmapState.entities = roadmapState.entities.map((entity, index) => ({
+      ...entity,
+      fields: {
+        ...entity.fields,
+        horizon: index === 0 ? "now" : index === 1 ? "next" : "later",
+      },
+    }));
+    const html = renderRoadmapLens(roadmapState);
+    const css = styles();
+    const source = appSource();
+    const seed = createSeedState();
+
+    expect(seed.schema.fields).toContainEqual({
+      key: "horizon",
+      label: "Roadmap",
+      type: "select",
+      options: ["now", "next", "later"],
+      defaultValue: "next",
+    });
+    expect(html).toContain('class="panel panel--roadmap"');
+    expect(html).toContain('data-roadmap-board');
+    expect(html).toContain('data-roadmap-column="now"');
+    expect(html).toContain('data-roadmap-column="next"');
+    expect(html).toContain('data-roadmap-column="later"');
+    expect(html).toContain('data-roadmap-card="goal-enterprise-growth"');
+    expect(html).toContain('draggable="true"');
+    expect(html).toContain('data-roadmap-select="feature-usage-billing"');
+    expect(html).toContain("Now");
+    expect(html).toContain("Next");
+    expect(html).toContain("Later");
+    expect(html).toContain("Usage-based billing");
+    expect(css).toContain(".roadmap-board");
+    expect(css).toContain('[data-roadmap-drag-over="true"]');
+    expect(css).toContain('#app[data-open-tool-panel="roadmap"] .tool-panel-stack');
+    expect(source).toContain('root.addEventListener("dragstart"');
+    expect(source).toContain("[data-roadmap-column]");
+    expect(source).toContain("store.setEntityHorizon");
   });
 
   it("keeps tutorial cards inside the viewport for full-canvas targets", () => {
