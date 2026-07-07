@@ -30,6 +30,7 @@ import {
 } from "../domain/workspace-file";
 import { renderFrameworkLibrary } from "./framework-library";
 import { renderSpatialMap, CARD_ANCHOR_X, CARD_ANCHOR_Y, MAP_WORLD_HEIGHT, MAP_WORLD_WIDTH } from "./spatial-map";
+import { renderRelationInspector } from "./relation-inspector";
 import { renderSpecEditor } from "./spec-editor";
 import { renderStructuralGrid, type GridSort } from "./structural-grid";
 import { renderSettingsPanel } from "./dialogs";
@@ -85,6 +86,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
     frameworkWelcome: region("frameworkWelcome"),
     frameworks: region("frameworks"),
     map: region("map"),
+    relation: region("relation"),
     grid: region("grid"),
     spec: region("spec"),
     settings: region("settings"),
@@ -109,6 +111,7 @@ export const mountApp = (root: HTMLElement, store: SyncrelStore): void => {
     );
     paint(regions.frameworks, "frameworks", renderFrameworkLibrary(state), signature);
     paint(regions.map, "map", renderSpatialMap(state), signature);
+    paint(regions.relation, "relation", renderRelationInspector(state), signature);
     paint(regions.grid, "grid", renderStructuralGrid(state, getGridSort(root)), signature);
     paint(
       regions.spec,
@@ -184,6 +187,7 @@ export const renderShell = (): string => `
         <div class="region region--map" data-region="map"></div>
         <div class="region region--framework-welcome" data-region="frameworkWelcome"></div>
         <div class="tool-panel-stack" data-tool-panel-stack>
+          ${renderToolPanelShell("relation", "Relation")}
           ${renderToolPanelShell("grid", "Fields")}
           ${renderToolPanelShell("settings", "Settings & Data")}
         </div>
@@ -1071,6 +1075,7 @@ const wireEvents = (
       if (!requireInlineConfirm(root, deleteRelation)) return;
       store.removeRelation(deleteRelation.dataset.deleteRelation ?? "");
       showToast(root, "Relation deleted", "success");
+      closeToolPanels(root);
       return;
     }
 
@@ -1099,6 +1104,7 @@ const wireEvents = (
     const relationHit = target.closest<SVGElement>("[data-relation-id]");
     if (relationHit) {
       store.selectRelation(relationHit.dataset.relationId ?? null);
+      openToolPanel(root, "relation");
       return;
     }
 
@@ -1211,11 +1217,6 @@ const wireEvents = (
       return;
     }
 
-    if (target instanceof HTMLInputElement && target.dataset.relationLabel !== undefined) {
-      store.patchRelation(target.dataset.relationLabel, { label: target.value });
-      return;
-    }
-
     if (target instanceof HTMLSelectElement && target.dataset.roomSwitch !== undefined) {
       switchWorkspace(target.value);
       return;
@@ -1317,6 +1318,11 @@ const wireEvents = (
 
     if (target instanceof HTMLInputElement && target.dataset.inlineTitle !== undefined) {
       store.patchEntity(target.dataset.inlineTitle, { name: target.value });
+      return;
+    }
+
+    if (target instanceof HTMLInputElement && target.dataset.relationLabel !== undefined) {
+      store.patchRelation(target.dataset.relationLabel, { label: target.value });
       return;
     }
 

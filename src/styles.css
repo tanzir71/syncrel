@@ -3138,40 +3138,58 @@ button[data-confirm-pending="true"]:hover {
 }
 
 .relation-inspector {
-  position: absolute;
-  top: 36px;
-  right: 10px;
-  z-index: 6;
   display: grid;
-  width: min(560px, calc(100% - 20px));
-  grid-template-columns: minmax(120px, 1fr) 118px minmax(120px, 160px) 24px;
-  gap: 5px;
-  align-items: center;
-  border: 1px solid #000000;
-  background: #ffffff;
-  box-shadow: 4px 4px 0 rgba(16, 17, 20, 0.12);
-  padding: 6px;
+  align-content: start;
+  gap: 12px;
+  height: 100%;
+  overflow: auto;
+  padding: 14px;
 }
 
-.relation-inspector span {
+.relation-inspector__summary {
+  display: grid;
+  gap: 3px;
+  border: 1px solid var(--soft-line);
+  background: #f8fafc;
+  padding: 10px;
+}
+
+.relation-inspector__summary span,
+.relation-inspector label span {
+  color: var(--muted);
+  font-size: var(--fs-label);
+  font-weight: 760;
+  text-transform: uppercase;
+}
+
+.relation-inspector__summary strong {
   min-width: 0;
   overflow: hidden;
-  color: #4d5564;
-  font-size: var(--fs-meta);
+  font-size: var(--fs-body);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.relation-inspector select,
-.relation-inspector input {
-  height: var(--control-h-sm);
-  font-size: var(--fs-meta);
+.relation-inspector label {
+  display: grid;
+  gap: 4px;
 }
 
-.relation-inspector button {
-  width: 24px;
-  min-height: var(--control-h-sm);
-  padding: 0;
+.relation-inspector select,
+.relation-inspector input {
+  width: 100%;
+  height: var(--control-h);
+  font-size: var(--fs-body);
+}
+
+.relation-inspector__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.relation-inspector__actions button {
+  border-color: var(--red);
+  color: var(--red);
 }
 
 .map-empty {

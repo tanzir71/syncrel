@@ -1,4 +1,4 @@
-import type { FrameworkId, SchemaField, SyncrelEntity, SyncrelRelation, SyncrelState } from "../domain/types";
+import type { FrameworkId, SchemaField, SyncrelEntity, SyncrelState } from "../domain/types";
 import { activeFrameworkFields } from "../domain/framework-fields";
 import { frameworkViewState } from "../domain/framework-scope";
 import { currencyFormat, escapeHtml, numberFormat } from "./render-utils";
@@ -38,7 +38,6 @@ export const renderSpatialMap = (state: SyncrelState): string => {
   const view = frameworkViewState(state);
   const selectedId = view.workspace.selectedEntityId;
   const selectedEntity = selectedId ? view.entities.find((entity) => entity.id === selectedId) ?? null : null;
-  const selectedRelation = view.relations.find((relation) => relation.id === view.workspace.selectedRelationId);
   const relations = view.relations.map((relation) => {
     const from = view.entities.find((entity) => entity.id === relation.fromId);
     const to = view.entities.find((entity) => entity.id === relation.toId);
@@ -59,7 +58,7 @@ export const renderSpatialMap = (state: SyncrelState): string => {
     const y1 = fy + (dy / len) * startGap;
     const x2 = tx - (dx / len) * endGap;
     const y2 = ty - (dy / len) * endGap;
-    const selected = relation.id === state.workspace.selectedRelationId;
+    const selected = relation.id === view.workspace.selectedRelationId;
 
     return `
       <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="map-link ${selected ? "is-selected" : ""}" marker-end="url(#map-arrowhead)" />
@@ -117,7 +116,6 @@ export const renderSpatialMap = (state: SyncrelState): string => {
         <div class="axis axis--y">effort / dependency pressure</div>
       </div>
       ${selectedEntity ? renderEntityInspector(view, selectedEntity) : ""}
-      ${selectedRelation ? renderRelationInspector(view, selectedRelation) : ""}
     </section>
   `;
 };
@@ -298,21 +296,6 @@ const renderInspectorField = (entity: SyncrelEntity, field: SchemaField): string
       <span>${escapeHtml(field.label)}</span>
       <input data-inspector-field-key="${escapeHtml(field.key)}" data-inspector-field-entity="${escapeHtml(entity.id)}" value="${escapeHtml(value)}" />
     </label>
-  `;
-};
-
-const renderRelationInspector = (state: SyncrelState, relation: SyncrelRelation): string => {
-  const from = state.entities.find((entity) => entity.id === relation.fromId);
-  const to = state.entities.find((entity) => entity.id === relation.toId);
-  return `
-    <form class="relation-inspector" data-relation-form data-relation-id="${escapeHtml(relation.id)}">
-      <span>${escapeHtml(from?.name ?? relation.fromId)} -> ${escapeHtml(to?.name ?? relation.toId)}</span>
-      <select data-relation-type="${escapeHtml(relation.id)}" aria-label="Relation type">
-        ${relationTypeOptions(state, relation.type)}
-      </select>
-      <input data-relation-label="${escapeHtml(relation.id)}" aria-label="Relation label" value="${escapeHtml(relation.label)}" />
-      <button type="button" data-delete-relation="${escapeHtml(relation.id)}" data-confirm-text="Confirm delete" title="Delete relation" aria-label="Delete relation">x</button>
-    </form>
   `;
 };
 

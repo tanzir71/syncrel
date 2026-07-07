@@ -24,6 +24,7 @@ import {
 import { landingSnapshotUrl, landingWorkspaceUrl, renderLandingPage } from "../src/ui/landing";
 import { renderSettingsPanel } from "../src/ui/dialogs";
 import { renderSpatialMap } from "../src/ui/spatial-map";
+import { renderRelationInspector } from "../src/ui/relation-inspector";
 import { renderStructuralGrid, sortGridEntities } from "../src/ui/structural-grid";
 import { renderSpecEditor } from "../src/ui/spec-editor";
 import { createSeedState } from "../src/data/seed";
@@ -778,6 +779,65 @@ describe("UI render contracts", () => {
     expect(html).toContain('class="map-card map-card--note "');
     expect(html).toContain('data-quick-source="note-1" data-quick-create="right"');
     expect(html).toContain('data-quick-source="note-1" data-quick-create="bottom"');
+  });
+
+  it("renders selected edge editing in the relation tool panel", () => {
+    const relationState = state();
+    relationState.workspace.selectedEntityId = null;
+    relationState.workspace.selectedRelationId = "rel-goal-1-feature-1-drives";
+    relationState.entities = [
+      {
+        id: "goal-1",
+        type: "goal",
+        name: "Enterprise growth",
+        status: "active",
+        fields: {},
+        doc: "# Enterprise growth",
+        position: { x: 20, y: 40 },
+        createdAt: 1,
+        updatedAt: 1,
+      },
+      ...relationState.entities,
+    ];
+    relationState.relations = [
+      {
+        id: "rel-goal-1-feature-1-drives",
+        fromId: "goal-1",
+        toId: "feature-1",
+        type: "drives",
+        label: "drives",
+        createdAt: 1,
+      },
+    ];
+    relationState.schema.relationTypes = [
+      { key: "drives", label: "drives", inverseLabel: "driven by" },
+      { key: "blocked-by", label: "blocked by", inverseLabel: "blocks" },
+    ];
+
+    const shell = renderShell();
+    const map = renderSpatialMap(relationState);
+    const inspector = renderRelationInspector(relationState);
+    const css = styles();
+    const relationInspectorRule = cssRule(css, ".relation-inspector");
+    const source = appSource();
+
+    expect(shell).toContain('data-tool-panel="relation"');
+    expect(shell).toContain('data-region="relation"');
+    expect(map).toContain('class="map-link is-selected"');
+    expect(map).not.toContain('class="relation-inspector"');
+    expect(inspector).toContain('class="relation-inspector"');
+    expect(inspector).toContain('data-relation-form');
+    expect(inspector).toContain('data-relation-id="rel-goal-1-feature-1-drives"');
+    expect(inspector).toContain("Enterprise growth");
+    expect(inspector).toContain("Usage billing");
+    expect(inspector).toContain('data-relation-type="rel-goal-1-feature-1-drives"');
+    expect(inspector).toContain('value="blocked-by"');
+    expect(inspector).toContain('data-relation-label="rel-goal-1-feature-1-drives"');
+    expect(inspector).toContain('data-delete-relation="rel-goal-1-feature-1-drives"');
+    expect(inspector).toContain('data-confirm-text="Confirm delete"');
+    expect(relationInspectorRule).not.toContain("position: absolute;");
+    expect(source).toContain('openToolPanel(root, "relation")');
+    expect(source).toContain("target.dataset.relationLabel !== undefined");
   });
 
   it("renders only the active framework canvas in map, grid, and spec surfaces", () => {
