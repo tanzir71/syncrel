@@ -1275,16 +1275,18 @@ describe("UI render contracts", () => {
       { ...gridState.entities[0], id: "low", name: "Beta", fields: { score: 2 } },
       { ...gridState.entities[0], id: "high", name: "Alpha", fields: { score: 9 } },
       { ...gridState.entities[0], id: "mid", name: "Gamma", fields: { score: 5 } },
+      { ...gridState.entities[0], id: "blank", name: "Delta", fields: {} },
     ];
 
     expect(sortGridEntities(gridState, { key: "name", direction: "asc" }).map((entity) => entity.id))
-      .toEqual(["high", "low", "mid"]);
+      .toEqual(["high", "low", "blank", "mid"]);
     expect(sortGridEntities(gridState, { key: "score", direction: "desc" }).map((entity) => entity.id))
-      .toEqual(["high", "mid", "low"]);
+      .toEqual(["high", "mid", "low", "blank"]);
 
     const html = renderStructuralGrid(gridState, { key: "score", direction: "desc" });
     expect(html.indexOf('data-row-id="high"')).toBeLessThan(html.indexOf('data-row-id="mid"'));
     expect(html.indexOf('data-row-id="mid"')).toBeLessThan(html.indexOf('data-row-id="low"'));
+    expect(html.indexOf('data-row-id="low"')).toBeLessThan(html.indexOf('data-row-id="blank"'));
 
     gridState.entities = [
       { ...gridState.entities[0], id: "first-tie", name: "Zulu", fields: { score: 5 } },
@@ -1598,6 +1600,7 @@ describe("UI render contracts", () => {
   it("renders settings without legacy survey vote imports", () => {
     const settings = renderSettingsPanel(state());
     const css = styles();
+    const source = appSource();
 
     expect(settings).toContain("Settings & data");
     expect(settings).toContain("Workspace file");
@@ -1607,6 +1610,12 @@ describe("UI render contracts", () => {
     expect(settings).toContain('data-import-workspace-file');
     expect(settings).toContain('type="file"');
     expect(settings).toContain('accept="application/json,.json,.syncrel.json"');
+    expect(settings).toContain("Grid CSV round-trip");
+    expect(settings).toContain("Export the current Fields view");
+    expect(settings).toContain('class="utility-group utility-group--grid-csv"');
+    expect(settings).toContain('data-export-grid-csv');
+    expect(settings).toContain('data-import-grid-csv-file');
+    expect(settings).toContain('accept="text/csv,.csv"');
     expect(settings).not.toContain('class="utility-group utility-group--votes"');
     expect(settings).not.toContain('data-vote-import');
     expect(settings).not.toContain('data-import-votes');
@@ -1617,7 +1626,11 @@ describe("UI render contracts", () => {
     expect(settings).not.toContain('data-export-csv');
     expect(settings).not.toContain('data-export-linear');
     expect(css).toContain(".workspace-file-picker");
+    expect(css).toContain(".utility-group--grid-csv");
     expect(css).toContain(".workspace-import-dialog");
+    expect(source).toContain("[data-export-grid-csv]");
+    expect(source).toContain("[data-import-grid-csv-file]");
+    expect(source).toContain("exportCurrentGridCsv");
   });
 
   it("renders a tabbed framework library with active and predefined frameworks", () => {

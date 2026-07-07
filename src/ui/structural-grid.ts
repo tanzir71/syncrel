@@ -149,7 +149,11 @@ export const sortGridEntities = (state: SyncrelState, sort: GridSort | null = nu
   return view.entities
     .map((entity, index) => ({ entity, index }))
     .sort((a, b) => {
-      const compared = compareGridValues(gridSortValue(a.entity, field), gridSortValue(b.entity, field));
+      const aValue = gridSortValue(a.entity, field);
+      const bValue = gridSortValue(b.entity, field);
+      const emptyCompared = compareGridEmptiness(aValue, bValue);
+      if (emptyCompared !== 0) return emptyCompared;
+      const compared = compareGridValues(aValue, bValue);
       if (compared !== 0) return compared * direction;
       return a.index - b.index;
     })
@@ -211,11 +215,9 @@ const gridSortValue = (entity: SyncrelEntity, field: SchemaField): unknown => {
 };
 
 const compareGridValues = (a: unknown, b: unknown): number => {
-  const aEmpty = a === null || a === undefined || a === "";
-  const bEmpty = b === null || b === undefined || b === "";
-  if (aEmpty && bEmpty) return 0;
-  if (aEmpty) return 1;
-  if (bEmpty) return -1;
+  const emptyCompared = compareGridEmptiness(a, b);
+  if (emptyCompared !== 0) return emptyCompared;
+  if (isEmptyGridValue(a) && isEmptyGridValue(b)) return 0;
 
   if (typeof a === "number" && typeof b === "number") return a - b;
   if (typeof a === "boolean" && typeof b === "boolean") return Number(a) - Number(b);
@@ -226,6 +228,19 @@ const compareGridValues = (a: unknown, b: unknown): number => {
 
   return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
 };
+
+const compareGridEmptiness = (a: unknown, b: unknown): number => {
+  const aEmpty = isEmptyGridValue(a);
+  const bEmpty = isEmptyGridValue(b);
+  if (aEmpty && bEmpty) return 0;
+  if (aEmpty) return 1;
+  if (bEmpty) return -1;
+  return 0;
+};
+
+const isEmptyGridValue = (value: unknown): boolean => (
+  value === null || value === undefined || value === ""
+);
 
 const renderSchemaBuilder = (state: SyncrelState): string => `
   <form class="schema-builder" data-schema-form>

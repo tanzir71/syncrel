@@ -4388,16 +4388,19 @@ button[data-confirm-pending="true"]:hover {
   width: 100%;
 }
 
-.utility-group--workspace-file {
+.utility-group--workspace-file,
+.utility-group--grid-csv {
   gap: 8px;
 }
 
-.utility-group--workspace-file > div:first-child {
+.utility-group--workspace-file > div:first-child,
+.utility-group--grid-csv > div:first-child {
   display: grid;
   gap: 4px;
 }
 
-.utility-group--workspace-file strong {
+.utility-group--workspace-file strong,
+.utility-group--grid-csv strong {
   font-size: var(--fs-head);
 }
 

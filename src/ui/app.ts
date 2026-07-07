@@ -28,6 +28,7 @@ import {
   workspaceFileName,
   type WorkspaceExportFile,
 } from "../domain/workspace-file";
+import { exportCurrentGridCsv } from "../domain/csv";
 import { renderFrameworkLibrary } from "./framework-library";
 import { renderSpatialMap, CARD_ANCHOR_X, CARD_ANCHOR_Y, MAP_WORLD_HEIGHT, MAP_WORLD_WIDTH } from "./spatial-map";
 import type { MapLayoutMode } from "./spatial-map";
@@ -1209,6 +1210,11 @@ const wireEvents = (
       return;
     }
 
+    if (target.closest("[data-export-grid-csv]")) {
+      exportCurrentGridCsvFile(root, store);
+      return;
+    }
+
     const row = target.closest<HTMLElement>("[data-row-id]");
     if (row && !target.closest("input, select, textarea, button, label")) {
       const id = row.dataset.rowId ?? null;
@@ -1253,6 +1259,11 @@ const wireEvents = (
       void handleWorkspaceImportFile(root, target, (file) => {
         pendingWorkspaceImport = file;
       });
+      return;
+    }
+
+    if (target instanceof HTMLInputElement && target.dataset.importGridCsvFile !== undefined) {
+      void handleGridCsvImportFile(root, store, target);
       return;
     }
 
@@ -1683,6 +1694,38 @@ const exportCurrentWorkspace = (root: HTMLElement, store: SyncrelStore): void =>
   showToast(root, "Workspace file downloaded", "success");
 };
 
+const exportCurrentGridCsvFile = (root: HTMLElement, store: SyncrelStore): void => {
+  const state = store.getState();
+  const exportedAt = Date.now();
+  downloadTextFile(
+    workspaceFileName(state, exportedAt).replace(/\.syncrel\.json$/, "-grid.csv"),
+    exportCurrentGridCsv(state, getGridSort(root)),
+    "text/csv",
+  );
+  showToast(root, "Current grid CSV downloaded", "success");
+};
+
+const handleGridCsvImportFile = async (
+  root: HTMLElement,
+  store: SyncrelStore,
+  input: HTMLInputElement,
+): Promise<void> => {
+  if (guardReadOnlyAction(root)) {
+    input.value = "";
+    return;
+  }
+  const file = input.files?.[0];
+  if (!file) return;
+  try {
+    store.importCsv(await file.text());
+    showToast(root, "Grid CSV imported", "success");
+  } catch {
+    showToast(root, "CSV import failed: choose a grid CSV file", "danger");
+  } finally {
+    input.value = "";
+  }
+};
+
 const handleWorkspaceImportFile = async (
   root: HTMLElement,
   input: HTMLInputElement,
@@ -1794,6 +1837,7 @@ const READ_ONLY_BUTTON_SELECTOR = [
   "[data-delete-workspace]",
   "[data-workspace-import-action]",
   "[data-import-workspace-file]",
+  "[data-import-grid-csv-file]",
   "[data-add-entity]",
   "[data-delete-entity]",
   "[data-delete-checked-entities]",

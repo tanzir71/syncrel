@@ -30,6 +30,22 @@ export const renderSettingsPanel = (state: SyncrelState): string => `
           <span><b>${state.schema.fields.length}</b> fields</span>
         </div>
       </div>
+      <div class="utility-group utility-group--grid-csv">
+        <div>
+          <strong>Grid CSV round-trip</strong>
+          <p class="dock-hint">Export the current Fields view with active framework columns and sort order, then import edited rows back as typed cards.</p>
+        </div>
+        <button type="button" data-export-grid-csv>Export current grid CSV</button>
+        <label class="workspace-file-picker">
+          <span>Import grid CSV</span>
+          <input
+            type="file"
+            data-import-grid-csv-file
+            accept="text/csv,.csv"
+            aria-label="Import grid CSV"
+          />
+        </label>
+      </div>
     </div>
   </section>
 `;
