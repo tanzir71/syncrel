@@ -22,16 +22,18 @@ import { renderSpecEditor } from "../src/ui/spec-editor";
 import { createSeedState } from "../src/data/seed";
 import type { SyncrelState } from "../src/domain/types";
 
-const styles = (): string => readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
-const appSource = (): string => readFileSync(new URL("../src/ui/app.ts", import.meta.url), "utf8");
-const indexSource = (): string => readFileSync(new URL("../index.html", import.meta.url), "utf8");
-const faviconSource = (): string => readFileSync(new URL("../public/favicon.svg", import.meta.url), "utf8");
+const sourceText = (path: string): string =>
+  readFileSync(new URL(path, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const styles = (): string => sourceText("../src/styles.css");
+const appSource = (): string => sourceText("../src/ui/app.ts");
+const indexSource = (): string => sourceText("../index.html");
+const faviconSource = (): string => sourceText("../public/favicon.svg");
 const faviconBrandParts = (): string[] => Array.from(
   faviconSource().matchAll(/<(?:rect|path)[^>]+>/g),
   (match) => match[0],
 );
-const mainSource = (): string => readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
-const storeSource = (): string => readFileSync(new URL("../src/data/syncrel-store.ts", import.meta.url), "utf8");
+const mainSource = (): string => sourceText("../src/main.ts");
+const storeSource = (): string => sourceText("../src/data/syncrel-store.ts");
 const cssRule = (css: string, selector: string): string => {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return css.match(new RegExp(`${escaped}\\s*\\{[\\s\\S]*?\\n\\}`))?.[0] ?? "";
