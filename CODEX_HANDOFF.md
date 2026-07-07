@@ -23,8 +23,8 @@ _Prepared 2026-07-07. This file is the execution contract for an autonomous codi
 **STATUS**
 
 ```
-Last completed task: 3.7 styles.css structure pass (c1c7e05)
-Current phase: 3
+Last completed task: 4.1 Now/Next/Later roadmap lens (3ab342a)
+Current phase: 4
 Blocked tasks: (none)
 ```
 
@@ -146,7 +146,7 @@ Goal: the three lenses feel precise and fast, not prototype-y.
 
 Order matters; stop when the loop budget runs out — earlier items carry more value.
 
-- [ ] **4.1 Now/Next/Later roadmap lens.** A fourth lightweight view (tab or panel) grouping entities by a `horizon` field (`now|next|later`, added to schema defaults) with drag between columns. Reuses existing entities/mutations — no new deps. This is the single most-expected PM artifact (Productboard/Airfocus table stakes). _Accept: mutation tests for horizon changes; view renders from same state as other lenses._
+- [x] **4.1 Now/Next/Later roadmap lens.** A fourth lightweight view (tab or panel) grouping entities by a `horizon` field (`now|next|later`, added to schema defaults) with drag between columns. Reuses existing entities/mutations — no new deps. This is the single most-expected PM artifact (Productboard/Airfocus table stakes). _Accept: mutation tests for horizon changes; view renders from same state as other lenses._ — 3ab342a
 - [ ] **4.2 Framework score sorting everywhere.** Active framework's computed score sortable in grid and selectable as map layout axis (some frameworks already lay out by score — make it explicit in a small "layout by" dropdown). _Accept: switching layout mode repositions cards deterministically (unit test on layout function)._
 - [ ] **4.3 CSV round-trip completeness.** Verify import handles quoted commas/newlines (tests exist in `tests/csv.test.ts` — extend), add export of the *current grid view* (respecting sort/framework fields), and surface both in Settings with copy explaining round-trip. _Accept: export → import → deep-equal entity fields._
 - [ ] **4.4 Workspace templates.** "New workspace from template" on the landing and command palette: 3 templates (Feature prioritization / Story map / Revenue-expansion review) built from existing framework seeds. Pure data, no deps. _Accept: each template opens with correct framework active and ≥ 5 seeded entities._
