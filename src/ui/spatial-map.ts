@@ -1,4 +1,4 @@
-import type { SchemaField, SyncrelEntity, SyncrelRelation, SyncrelState } from "../domain/types";
+import type { FrameworkId, SchemaField, SyncrelEntity, SyncrelRelation, SyncrelState } from "../domain/types";
 import { activeFrameworkFields } from "../domain/framework-fields";
 import { frameworkViewState } from "../domain/framework-scope";
 import { currencyFormat, escapeHtml, numberFormat } from "./render-utils";
@@ -11,6 +11,17 @@ const colorByType: Record<string, string> = {
   note: "map-card--note",
   deliverable: "map-card--deliverable",
   feedback: "map-card--note",
+};
+
+const scoreBadgeByFramework: Partial<Record<FrameworkId, { key: string; label: string; format?: "currency" }>> = {
+  rice: { key: "riceScore", label: "RICE" },
+  ice: { key: "iceScore", label: "ICE" },
+  "weighted-scoring": { key: "weightedScore", label: "Score" },
+  wsjf: { key: "wsjfScore", label: "WSJF" },
+  "cost-of-delay": { key: "cd3Score", label: "CD3" },
+  "opportunity-scoring": { key: "opportunityGap", label: "Gap" },
+  "pie-pxl": { key: "pieScore", label: "PIE" },
+  revenue: { key: "weightedPipelineValue", label: "Pipe", format: "currency" },
 };
 
 // Card geometry. Anchors are the card centre offsets used to draw relations.
@@ -95,7 +106,7 @@ export const renderSpatialMap = (state: SyncrelState): string => {
           </defs>
           ${relations}
         </svg>
-        ${view.entities.map((entity) => renderCard(entity, entity.id === selectedId)).join("")}
+        ${view.entities.map((entity) => renderCard(entity, entity.id === selectedId, view.workspace.activeFramework)).join("")}
         ${view.entities.length === 0 ? renderMapEmptyState() : ""}
           </div>
         </div>
@@ -111,9 +122,9 @@ export const renderSpatialMap = (state: SyncrelState): string => {
   `;
 };
 
-const renderCard = (entity: SyncrelEntity, selected: boolean): string => {
+const renderCard = (entity: SyncrelEntity, selected: boolean, activeFramework: FrameworkId | null): string => {
   const impact = typeof entity.fields.impactScore === "number" ? entity.fields.impactScore : 0;
-  const score = typeof entity.fields.riceScore === "number" ? entity.fields.riceScore : null;
+  const scoreBadge = frameworkScoreBadge(entity, activeFramework);
   const revenue = typeof entity.fields.weightedPipelineValue === "number"
     ? entity.fields.weightedPipelineValue
     : typeof entity.fields.contractValue === "number"
@@ -126,12 +137,16 @@ const renderCard = (entity: SyncrelEntity, selected: boolean): string => {
       style="left:${entity.position.x}px; top:${entity.position.y}px; --weight:${scale};"
       data-card-id="${escapeHtml(entity.id)}"
     >
-      <div class="map-card__type">${escapeHtml(entity.type)}</div>
+      <div class="map-card__head">
+        <div class="map-card__type">${escapeHtml(entity.type)}</div>
+        ${scoreBadge === null ? "" : `
+          <span class="map-card__score" data-framework-score-badge="${escapeHtml(activeFramework ?? "")}" title="${escapeHtml(scoreBadge.title)}"><b>${escapeHtml(scoreBadge.label)}</b><span>${escapeHtml(scoreBadge.value)}</span></span>
+        `}
+      </div>
       ${selected
-        ? `<input class="map-card__title-input" data-inline-title="${escapeHtml(entity.id)}" aria-label="Rename ${escapeHtml(entity.name)}" value="${escapeHtml(entity.name)}" />`
-        : `<h3>${escapeHtml(entity.name)}</h3>`}
+        ? `<input class="map-card__title-input" data-inline-title="${escapeHtml(entity.id)}" aria-label="Rename ${escapeHtml(entity.name)}" title="${escapeHtml(entity.name)}" value="${escapeHtml(entity.name)}" />`
+        : `<h3 class="map-card__title" title="${escapeHtml(entity.name)}">${escapeHtml(entity.name)}</h3>`}
       <div class="map-card__meta">
-        ${score === null ? "" : `<span>RICE ${numberFormat.format(score)}</span>`}
         ${revenue === null ? "" : `<span>${currencyFormat.format(revenue)}</span>`}
       </div>
       <div class="map-card__bar"><span style="width:${Math.max(8, scale * 100)}%"></span></div>
@@ -142,6 +157,32 @@ const renderCard = (entity: SyncrelEntity, selected: boolean): string => {
       <span class="map-card__handle" data-connect-handle title="Drag onto another card to link" aria-hidden="true">+</span>
     </article>
   `;
+};
+
+const frameworkScoreBadge = (
+  entity: SyncrelEntity,
+  activeFramework: FrameworkId | null,
+): { label: string; value: string; title: string } | null => {
+  if (!activeFramework) return null;
+  const descriptor = scoreBadgeByFramework[activeFramework];
+  if (!descriptor) return null;
+  const value = finiteNumberField(entity.fields[descriptor.key]);
+  if (value === null) return null;
+  const formattedValue = descriptor.format === "currency"
+    ? currencyFormat.format(value)
+    : numberFormat.format(value);
+  return {
+    label: descriptor.label,
+    value: formattedValue,
+    title: `${descriptor.label} ${formattedValue}`,
+  };
+};
+
+const finiteNumberField = (value: unknown): number | null => {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value !== "string" || value.trim() === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
 };
 
 const renderMapEmptyState = (): string => `

@@ -708,6 +708,29 @@ describe("UI render contracts", () => {
     expect(inspectorCloseRule).not.toContain("margin-right: -");
   });
 
+  it("renders active framework score badges and clamps long map-card titles", () => {
+    const seededHtml = renderSpatialMap(createSeedState());
+    const longTitleState = state();
+    longTitleState.workspace.selectedEntityId = null;
+    longTitleState.entities[0].name = "Usage billing workflow for enterprise finance teams with a title that keeps going";
+    const longTitleHtml = renderSpatialMap(longTitleState);
+    const css = styles();
+    const selectedRule = cssRule(css, ".map-card.is-selected");
+    const titleRule = cssRule(css, ".map-card__title");
+    const titleInputRule = cssRule(css, ".map-card__title-input");
+
+    expect(seededHtml).toContain('data-framework-score-badge="rice"');
+    expect(seededHtml).toContain("<b>RICE</b><span>800</span>");
+    expect(longTitleHtml).toContain('<h3 class="map-card__title"');
+    expect(longTitleHtml).toContain("Usage billing workflow for enterprise finance teams");
+    expect(selectedRule).toContain("outline: 2px solid var(--ink);");
+    expect(titleRule).toContain("display: -webkit-box;");
+    expect(titleRule).toContain("-webkit-line-clamp: 2;");
+    expect(titleRule).toContain("overflow: hidden;");
+    expect(titleRule).toContain("text-overflow: ellipsis;");
+    expect(titleInputRule).toContain("text-overflow: ellipsis;");
+  });
+
   it("keeps spec access visible for selected note cards", () => {
     const noteState = state();
     noteState.workspace.selectedEntityId = "note-1";

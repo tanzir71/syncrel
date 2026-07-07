@@ -2639,8 +2639,10 @@ button[data-confirm-pending="true"]:hover {
 }
 
 .map-card.is-selected {
-  border-color: var(--blue);
-  box-shadow: 4px 4px 0 rgba(21, 93, 252, 0.16), inset 0 0 0 1px var(--blue);
+  border-color: #202229;
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+  box-shadow: 4px 4px 0 rgba(16, 17, 20, 0.12);
 }
 
 .map-card.is-link-target {
@@ -2673,21 +2675,74 @@ button[data-confirm-pending="true"]:hover {
   border-left: 4px solid var(--red);
 }
 
+.map-card__head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-right: 12px;
+}
+
 .map-card__type {
+  min-width: 0;
+  overflow: hidden;
   color: var(--muted);
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.04em;
+  text-overflow: ellipsis;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
-.map-card h3 {
+.map-card__score {
+  display: inline-flex;
+  max-width: 92px;
+  height: 17px;
+  min-width: 0;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+  border: 1px solid var(--line);
+  background: #f6f8fb;
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: 1;
+  overflow: hidden;
+  padding: 0 5px;
+  white-space: nowrap;
+}
+
+.map-card__score b {
+  color: var(--muted);
+  font: inherit;
+}
+
+.map-card__score span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.map-card__title {
+  display: -webkit-box;
   margin: 4px 0 7px;
+  max-height: calc(2 * 1.2em);
+  overflow: hidden;
   font-size: 13px;
   line-height: 1.2;
+  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .map-card__title-input {
+  box-sizing: border-box;
+  width: 100%;
   height: 23px;
   margin: 3px 0 6px;
   border-color: var(--blue);
@@ -2695,7 +2750,10 @@ button[data-confirm-pending="true"]:hover {
   font-size: 13px;
   font-weight: 760;
   line-height: 1.2;
+  overflow: hidden;
   padding: 0 5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .map-card__meta {
