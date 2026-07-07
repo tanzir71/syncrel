@@ -2510,7 +2510,7 @@ button[data-confirm-pending="true"]:hover {
 }
 
 .map-surface[data-active-tool="connector"] {
-  cursor: cell;
+  cursor: crosshair;
 }
 
 .map-world-frame {

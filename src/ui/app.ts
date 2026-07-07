@@ -37,6 +37,7 @@ import { escapeHtml, selectedEntity } from "./render-utils";
 import { renderBrandMark } from "./brand";
 import { showToast } from "./toast";
 import { clearInlineConfirms, requireInlineConfirm } from "./inline-confirm";
+import { createRafCoalescer } from "./raf-coalescer";
 
 let docTimer: number | null = null;
 const DRAG_THRESHOLD = 3;
@@ -2711,6 +2712,7 @@ const startPan = (root: HTMLElement, surface: HTMLElement, event: PointerEvent):
   const origin = getMapCamera(root);
   const zoom = getMapZoom(root);
   let moved = false;
+  const cameraWriter = createRafCoalescer<MapCamera>((camera) => setMapCamera(root, camera));
 
   const move = (moveEvent: PointerEvent) => {
     const dx = moveEvent.clientX - startX;
@@ -2719,7 +2721,7 @@ const startPan = (root: HTMLElement, surface: HTMLElement, event: PointerEvent):
     moved = true;
     surface.dataset.justPanned = "1";
     surface.classList.add("is-panning");
-    setMapCamera(root, {
+    cameraWriter.schedule({
       x: origin.x - dx / zoom,
       y: origin.y - dy / zoom,
     });
@@ -2730,6 +2732,7 @@ const startPan = (root: HTMLElement, surface: HTMLElement, event: PointerEvent):
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", finish);
     window.removeEventListener("pointercancel", finish);
+    cameraWriter.flush();
     surface.classList.remove("is-panning");
     if (moved) window.setTimeout(() => {
       if (surface.dataset.justPanned === "1") delete surface.dataset.justPanned;
@@ -2750,6 +2753,10 @@ const startMove = (root: HTMLElement, store: SyncrelStore, card: HTMLElement, id
   const origin = { ...entity.position };
   const zoom = getMapZoom(root);
   let moved = false;
+  const cardWriter = createRafCoalescer<{ x: number; y: number }>((position) => {
+    card.style.left = `${position.x}px`;
+    card.style.top = `${position.y}px`;
+  });
 
   try {
     card.setPointerCapture(event.pointerId);
@@ -2763,14 +2770,14 @@ const startMove = (root: HTMLElement, store: SyncrelStore, card: HTMLElement, id
     if (!moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
     moved = true;
     card.classList.add("is-dragging");
-    card.style.left = `${origin.x + dx}px`;
-    card.style.top = `${origin.y + dy}px`;
+    cardWriter.schedule({ x: origin.x + dx, y: origin.y + dy });
   };
 
   const finish = (upEvent: PointerEvent) => {
     window.removeEventListener("pointermove", move);
     window.removeEventListener("pointerup", finish);
     window.removeEventListener("pointercancel", finish);
+    cardWriter.flush();
     card.classList.remove("is-dragging");
     try {
       card.releasePointerCapture(upEvent.pointerId);

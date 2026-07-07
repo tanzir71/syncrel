@@ -1044,6 +1044,7 @@ describe("UI render contracts", () => {
 
   it("renders the spatial map as an infinite camera surface instead of a finite scroll frame", () => {
     const html = renderSpatialMap(state());
+    const source = appSource();
     const css = styles();
 
     expect(html).toContain('data-infinite-canvas="true"');
@@ -1057,6 +1058,11 @@ describe("UI render contracts", () => {
     expect(css).toContain(".map-surface {\n  position: relative;\n  overflow: hidden;");
     expect(css).toContain(".map-world-frame {\n  position: absolute;\n  inset: 0;");
     expect(css).toContain("zoom: var(--map-zoom);");
+    expect(css).toContain('.map-surface[data-active-tool="connector"]');
+    expect(css).toContain("cursor: crosshair;");
+    expect(source).toContain('import { createRafCoalescer } from "./raf-coalescer"');
+    expect(source).toContain("createRafCoalescer<MapCamera>");
+    expect(source).toContain("setMapZoom(root, next, { clientX: event.clientX, clientY: event.clientY })");
     expect(css).not.toContain("will-change: transform;");
     expect(css).not.toContain(".map-surface {\n  position: relative;\n  overflow: auto;");
     expect(css).not.toContain("width: 1100px;\n  height: 780px;");
