@@ -23,7 +23,7 @@ _Prepared 2026-07-07. This file is the execution contract for an autonomous codi
 **STATUS**
 
 ```
-Last completed task: 5.1 Vercel static deploy (2436788)
+Last completed task: 5.2 Vercel rooms API (0c1e692)
 Current phase: 5
 Blocked tasks: (none)
 ```
@@ -169,7 +169,7 @@ Goal: anyone (including a beginner) deploys Syncrel to Vercel free tier in < 10 
   }
   ```
   The app is a single `index.html` with query-param routing, so the rewrite is a safety net, not a requirement. _Accept: `npx vercel build` (or Vercel preview deploy) serves the landing and `/?room=x`._ — 2436788
-- [ ] **5.2 Port the rooms API to `api/`.** Vercel auto-deploys functions from `api/`. Create `api/rooms/[roomId].ts` and `api/rooms/[roomId]/votes.ts` that call the **existing transport-agnostic** `handleRoomRequest(request, recordStore)` from `netlify/functions/_shared/room-api.ts` (move the shared module to `server/room-api.ts` and re-export from the Netlify path so both import it). Implement `RoomRecordStore` against **Upstash Redis via the Vercel Marketplace** (`@upstash/redis`, REST-based, works in serverless; free tier 500K commands/month) using env vars `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`. If env vars are absent, the API returns `503 { ok:false, error:"persistence not configured" }` and the client silently stays local-first (verify `remote-persistence.ts` already tolerates failures — it should; fix if not). _Accept: `tests/remote-room-api.test.ts` runs against the store interface with an in-memory fake; no behavior change for Netlify._
+- [x] **5.2 Port the rooms API to `api/`.** Vercel auto-deploys functions from `api/`. Create `api/rooms/[roomId].ts` and `api/rooms/[roomId]/votes.ts` that call the **existing transport-agnostic** `handleRoomRequest(request, recordStore)` from `netlify/functions/_shared/room-api.ts` (move the shared module to `server/room-api.ts` and re-export from the Netlify path so both import it). Implement `RoomRecordStore` against **Upstash Redis via the Vercel Marketplace** (`@upstash/redis`, REST-based, works in serverless; free tier 500K commands/month) using env vars `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`. If env vars are absent, the API returns `503 { ok:false, error:"persistence not configured" }` and the client silently stays local-first (verify `remote-persistence.ts` already tolerates failures — it should; fix if not). _Accept: `tests/remote-room-api.test.ts` runs against the store interface with an in-memory fake; no behavior change for Netlify._ — 0c1e692
 - [ ] **5.3 `DEPLOY_VERCEL.md`.** Beginner-oriented, numbered steps: fork/clone → `npm i -g vercel` → `vercel` → connect Upstash from Vercel Marketplace (optional step, clearly marked "skip for local-only mode") → set env vars → `vercel --prod`. Include a troubleshooting table (build fails on `tsc`, blank page = wrong output dir, API 503 = env vars). _Accept: doc exists, every command copy-pasteable, no secrets._
 - [ ] **5.4 README refresh.** Update README: deploy badges/sections for Vercel (primary), Netlify, and shared hosting (PHP); the sync-modes matrix (local-only / P2P / relay / server persistence) in one table. _Accept: README accurately reflects the three deploy paths and current scripts._
 
