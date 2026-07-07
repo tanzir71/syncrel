@@ -208,6 +208,7 @@ describe("UI render contracts", () => {
     expect(css).toContain(".landing-workflow");
     expect(css).toContain(".landing-workflow__steps");
     expect(css).toContain(".landing-workflow__share");
+    expect(css).toContain("grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));");
     expect(css).toContain("transform: translateX(-50%) rotate(90deg);");
     expect(css).toContain(".landing-comparison");
     expect(css).toContain(".landing-shell .landing-button--primary");
