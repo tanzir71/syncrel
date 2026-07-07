@@ -29,6 +29,13 @@ const appSource = (): string => sourceText("../src/ui/app.ts");
 const landingSource = (): string => sourceText("../src/ui/landing.ts");
 const indexSource = (): string => sourceText("../index.html");
 const faviconSource = (): string => sourceText("../public/favicon.svg");
+const pngDimensions = (path: string): { width: number; height: number } => {
+  const bytes = readFileSync(new URL(path, import.meta.url));
+  return {
+    width: bytes.readUInt32BE(16),
+    height: bytes.readUInt32BE(20),
+  };
+};
 const faviconBrandParts = (): string[] => Array.from(
   faviconSource().matchAll(/<(?:rect|path)[^>]+>/g),
   (match) => match[0],
@@ -208,8 +215,12 @@ describe("UI render contracts", () => {
     expect(index).toContain('name="description"');
     expect(index).toContain("canvas-first product strategy workspace");
     expect(index).toContain('property="og:title"');
+    expect(index).toContain('property="og:image" content="/og-image.png"');
+    expect(index).toContain('property="og:url"');
     expect(index).toContain('name="twitter:card"');
+    expect(index).toContain('name="twitter:image" content="/og-image.png"');
     expect(index).toContain('<link rel="icon" href="/favicon.svg?v=syncrel-triangle" />');
+    expect(pngDimensions("../public/og-image.png")).toEqual({ width: 1200, height: 630 });
   });
 
   it("renders the canvas as the persistent workspace and moves tools into bottom panels", () => {
