@@ -4,6 +4,8 @@ const legacyFieldAliases: Record<string, string> = {
   saudiEnterprise: "enterpriseAccount",
 };
 
+export const SYNCREL_GRANULAR_STORAGE_VERSION = 2;
+
 const legacyFieldKeys = new Set(Object.keys(legacyFieldAliases));
 
 const riceStarterDefaults: Record<string, Record<string, number>> = {
@@ -51,6 +53,10 @@ export const migrateLegacyFieldReferences = (state: SyncrelState): SyncrelState 
   }
   return hasCollapsedRiceStarter ? repairCollapsedRiceStarter(next) : next;
 };
+
+export const migrateStoredState = (state: SyncrelState): SyncrelState => (
+  migrateLegacyFieldReferences(state)
+);
 
 const needsRiceStarterRepair = (entity: SyncrelEntity): boolean => {
   const role = riceStarterRole(entity);

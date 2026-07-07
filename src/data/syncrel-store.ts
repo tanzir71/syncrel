@@ -4,7 +4,16 @@ import { WebrtcProvider, type Awareness } from "y-webrtc";
 import { FrameworkManager } from "../domain/framework-manager";
 import { exportLinearIssues } from "../domain/linear-exporter";
 import { exportGridCsv, importGridCsv } from "../domain/csv";
-import type { FrameworkId, RelationPatch, SyncrelState } from "../domain/types";
+import type {
+  FrameworkId,
+  RelationPatch,
+  RelationType,
+  SchemaField,
+  SyncrelChatMessage,
+  SyncrelEntity,
+  SyncrelRelation,
+  SyncrelState,
+} from "../domain/types";
 import {
   addEntity,
   addSpecPoll,
@@ -36,7 +45,7 @@ import {
 import { createSeedState } from "./seed";
 import { loadLatestSnapshot, saveSnapshot } from "./persistence";
 import { WebsocketSyncProvider, type WebsocketSyncStatus } from "./websocket-sync";
-import { migrateLegacyFieldReferences } from "../domain/state-migrations";
+import { migrateStoredState, SYNCREL_GRANULAR_STORAGE_VERSION } from "../domain/state-migrations";
 import type { PresenceUser } from "../domain/presence";
 import {
   createWorkspaceTemplateState,
@@ -71,7 +80,14 @@ interface SetStateOptions {
   allowReadOnlyWrite?: boolean;
 }
 
-const ROOT_KEY = "state";
+const LEGACY_ROOT_KEY = "state";
+const STORAGE_VERSION_KEY = "storageVersion";
+const WORKSPACE_MAP_KEY = "syncrel:workspace";
+const ENTITIES_MAP_KEY = "syncrel:entities";
+const ENTITY_ORDER_ARRAY_KEY = "syncrel:entity-order";
+const RELATIONS_ARRAY_KEY = "syncrel:relations";
+const SCHEMA_MAP_KEY = "syncrel:schema";
+const CHAT_ARRAY_KEY = "syncrel:chat";
 const REMOTE_SNAPSHOT_DELAY = 8000;
 const asWebrtcEventSource = (provider: WebrtcProvider | null): WebrtcEventSource | null =>
   provider as unknown as WebrtcEventSource | null;
@@ -79,6 +95,12 @@ const asWebrtcEventSource = (provider: WebrtcProvider | null): WebrtcEventSource
 export class SyncrelStore {
   private readonly doc: Y.Doc;
   private readonly root: Y.Map<unknown>;
+  private readonly workspaceMap: Y.Map<unknown>;
+  private readonly entitiesMap: Y.Map<Y.Map<unknown>>;
+  private readonly entityOrderArray: Y.Array<string>;
+  private readonly relationsArray: Y.Array<unknown>;
+  private readonly schemaMap: Y.Map<unknown>;
+  private readonly chatArray: Y.Array<unknown>;
   private readonly persistence: IndexeddbPersistence;
   private readonly webrtc: WebrtcProvider | null;
   private readonly awareness: Awareness | null;
@@ -117,6 +139,11 @@ export class SyncrelStore {
     this.emitSyncStatus();
   };
 
+  private readonly onDocChange = (): void => {
+    this.updateLocalPresence();
+    this.emit();
+  };
+
   private constructor(
     doc: Y.Doc,
     persistence: IndexeddbPersistence,
@@ -126,6 +153,12 @@ export class SyncrelStore {
   ) {
     this.doc = doc;
     this.root = this.doc.getMap("syncrel");
+    this.workspaceMap = this.doc.getMap(WORKSPACE_MAP_KEY);
+    this.entitiesMap = this.doc.getMap(ENTITIES_MAP_KEY) as Y.Map<Y.Map<unknown>>;
+    this.entityOrderArray = this.doc.getArray(ENTITY_ORDER_ARRAY_KEY);
+    this.relationsArray = this.doc.getArray(RELATIONS_ARRAY_KEY);
+    this.schemaMap = this.doc.getMap(SCHEMA_MAP_KEY);
+    this.chatArray = this.doc.getArray(CHAT_ARRAY_KEY);
     this.persistence = persistence;
     this.webrtc = webrtc;
     this.awareness = webrtc?.awareness ?? null;
@@ -134,11 +167,16 @@ export class SyncrelStore {
     const eventedWebrtc = asWebrtcEventSource(webrtc);
     this.webrtcConnected = eventedWebrtc?.connected ?? false;
     this.websocketStatus = websocket?.getStatus() ?? "closed";
-    this.undoManager = new Y.UndoManager(this.root, { captureTimeout: 0 });
-    this.root.observe(() => {
-      this.updateLocalPresence();
-      this.emit();
-    });
+    this.undoManager = new Y.UndoManager([
+      this.workspaceMap,
+      this.entitiesMap,
+      this.entityOrderArray,
+      this.relationsArray,
+      this.schemaMap,
+      this.chatArray,
+    ], { captureTimeout: 0 });
+    this.migrateLegacyStorageIfNeeded();
+    this.doc.on("update", this.onDocChange);
     this.updateLocalPresence();
     this.awareness?.on("change", this.onPresenceChange);
     eventedWebrtc?.on("status", this.onWebrtcStatus);
@@ -175,11 +213,12 @@ export class SyncrelStore {
       persistence.on("synced", done);
       window.setTimeout(done, 650);
     });
+    store.migrateLegacyStorageIfNeeded();
 
     const shareKeys = workspaceShareKeysFromUrl();
     const remoteAccess = remoteAccessFromUrl();
     const remoteSnapshot = await loadRemoteRoomSnapshot(room, remoteAccess);
-    if (!store.root.has(ROOT_KEY)) {
+    if (!store.hasPersistedState()) {
       const localSnapshot = await loadLatestSnapshot(room);
       const snapshot = newestSnapshot(remoteSnapshot, localSnapshot);
       const templateId = workspaceTemplateIdFromUrl();
@@ -196,8 +235,10 @@ export class SyncrelStore {
   }
 
   getState(): SyncrelState {
-    const value = this.root.get(ROOT_KEY);
-    if (value && typeof value === "object") return migrateLegacyFieldReferences(value as SyncrelState);
+    const granular = this.readGranularState();
+    if (granular) return migrateStoredState(granular);
+    const legacy = this.readLegacyState();
+    if (legacy) return migrateStoredState(legacy);
     return createSeedState();
   }
 
@@ -259,7 +300,9 @@ export class SyncrelStore {
   }
 
   private commitState(state: SyncrelState): void {
-    this.root.set(ROOT_KEY, state);
+    this.doc.transact(() => {
+      this.writeGranularState(migrateStoredState(state));
+    });
     this.queueSnapshot();
   }
 
@@ -393,6 +436,7 @@ export class SyncrelStore {
     if (this.snapshotTimer) window.clearTimeout(this.snapshotTimer);
     if (this.remoteSnapshotTimer) window.clearTimeout(this.remoteSnapshotTimer);
     this.undoManager.destroy();
+    this.doc.off("update", this.onDocChange);
     this.awareness?.off("change", this.onPresenceChange);
     const eventedWebrtc = asWebrtcEventSource(this.webrtc);
     eventedWebrtc?.off("status", this.onWebrtcStatus);
@@ -434,8 +478,7 @@ export class SyncrelStore {
   }
 
   private updateLocalPresence(): void {
-    const raw = this.root.get(ROOT_KEY) as SyncrelState | undefined;
-    const selectedEntityId = raw?.workspace?.selectedEntityId ?? null;
+    const selectedEntityId = this.getState().workspace.selectedEntityId ?? null;
     const presence: PresenceUser = {
       ...this.localPresence,
       selectedEntityId,
@@ -443,6 +486,64 @@ export class SyncrelStore {
     };
     this.awareness?.setLocalStateField("syncrel", presence);
     this.websocket?.setLocalPresence(presence);
+  }
+
+  private hasPersistedState(): boolean {
+    return this.root.get(STORAGE_VERSION_KEY) === SYNCREL_GRANULAR_STORAGE_VERSION || this.readLegacyState() !== null;
+  }
+
+  private migrateLegacyStorageIfNeeded(): void {
+    const legacy = this.readLegacyState();
+    if (!legacy) return;
+    if (this.root.get(STORAGE_VERSION_KEY) === SYNCREL_GRANULAR_STORAGE_VERSION) {
+      this.root.delete(LEGACY_ROOT_KEY);
+      return;
+    }
+    this.doc.transact(() => {
+      this.writeGranularState(migrateStoredState(legacy));
+    });
+  }
+
+  private readLegacyState(): SyncrelState | null {
+    const value = this.root.get(LEGACY_ROOT_KEY);
+    return value && typeof value === "object" ? value as SyncrelState : null;
+  }
+
+  private readGranularState(): SyncrelState | null {
+    if (this.root.get(STORAGE_VERSION_KEY) !== SYNCREL_GRANULAR_STORAGE_VERSION) return null;
+    const workspace = mapRecord(this.workspaceMap) as SyncrelState["workspace"];
+    if (typeof workspace.room !== "string") return null;
+    const orderedIds = this.entityOrderArray.toArray();
+    const orderedEntities = orderedIds
+      .map((id) => {
+        const entityMap = this.entitiesMap.get(id);
+        return entityMap instanceof Y.Map ? entityFromYMap(id, entityMap) : null;
+      })
+      .filter((entity): entity is SyncrelEntity => entity !== null);
+    const orderedIdSet = new Set(orderedIds);
+    const unorderedEntities = Array.from(this.entitiesMap.entries())
+      .filter(([id, entityMap]) => !orderedIdSet.has(id) && entityMap instanceof Y.Map)
+      .map(([id, entityMap]) => entityFromYMap(id, entityMap));
+    const chat = arrayRecords<SyncrelChatMessage>(this.chatArray);
+    return {
+      version: 1,
+      workspace,
+      entities: [...orderedEntities, ...unorderedEntities],
+      relations: arrayRecords<SyncrelRelation>(this.relationsArray),
+      ...(chat.length > 0 ? { chat } : {}),
+      schema: schemaFromYMap(this.schemaMap),
+    };
+  }
+
+  private writeGranularState(state: SyncrelState): void {
+    this.root.set(STORAGE_VERSION_KEY, SYNCREL_GRANULAR_STORAGE_VERSION);
+    this.root.delete(LEGACY_ROOT_KEY);
+    syncPlainMap(this.workspaceMap, state.workspace as unknown as Record<string, unknown>);
+    syncEntityOrder(this.entityOrderArray, state.entities.map((entity) => entity.id));
+    syncEntities(this.entitiesMap, state.entities);
+    syncArray(this.relationsArray, state.relations);
+    syncSchema(this.schemaMap, state.schema);
+    syncArray(this.chatArray, state.chat ?? []);
   }
 
   private queueSnapshot(): void {
@@ -462,6 +563,158 @@ export class SyncrelStore {
     }, REMOTE_SNAPSHOT_DELAY);
   }
 }
+
+const syncPlainMap = (target: Y.Map<unknown>, source: Record<string, unknown>): void => {
+  for (const key of Array.from(target.keys())) {
+    if (!(key in source) || source[key] === undefined) target.delete(key);
+  }
+  for (const [key, value] of Object.entries(source)) {
+    if (value === undefined) {
+      target.delete(key);
+    } else {
+      setMapValue(target, key, cloneJson(value));
+    }
+  }
+};
+
+const mapRecord = (map: Y.Map<unknown>): Record<string, unknown> => {
+  const record: Record<string, unknown> = {};
+  for (const [key, value] of map.entries()) record[key] = cloneJson(value);
+  return record;
+};
+
+const syncArray = <T>(target: Y.Array<unknown>, values: T[]): void => {
+  if (target.length > 0) target.delete(0, target.length);
+  if (values.length > 0) target.insert(0, values.map(cloneJson));
+};
+
+const arrayRecords = <T>(array: Y.Array<unknown>): T[] => array.toArray().map((value) => cloneJson(value) as T);
+
+const syncEntityOrder = (target: Y.Array<string>, ids: string[]): void => {
+  if (target.length > 0) target.delete(0, target.length);
+  if (ids.length > 0) target.insert(0, ids);
+};
+
+const syncEntities = (target: Y.Map<Y.Map<unknown>>, entities: SyncrelEntity[]): void => {
+  const nextIds = new Set(entities.map((entity) => entity.id));
+  for (const id of Array.from(target.keys())) {
+    if (!nextIds.has(id)) target.delete(id);
+  }
+  for (const entity of entities) {
+    let entityMap = target.get(entity.id);
+    if (!(entityMap instanceof Y.Map)) {
+      entityMap = createEntityMap();
+      target.set(entity.id, entityMap);
+    }
+    syncEntity(entityMap, entity);
+  }
+};
+
+const createEntityMap = (): Y.Map<unknown> => {
+  const entityMap = new Y.Map<unknown>();
+  entityMap.set("fields", new Y.Map<unknown>());
+  entityMap.set("position", new Y.Map<unknown>());
+  entityMap.set("doc", new Y.Text());
+  entityMap.set("polls", new Y.Array<unknown>());
+  return entityMap;
+};
+
+const syncEntity = (target: Y.Map<unknown>, entity: SyncrelEntity): void => {
+  const scalars: Record<string, unknown> = {
+    id: entity.id,
+    type: entity.type,
+    name: entity.name,
+    status: entity.status,
+    createdAt: entity.createdAt,
+    updatedAt: entity.updatedAt,
+  };
+  for (const [key, value] of Object.entries(scalars)) setMapValue(target, key, value);
+  syncPlainMap(childMap(target, "fields"), entity.fields);
+  syncPlainMap(childMap(target, "position"), entity.position as unknown as Record<string, unknown>);
+  syncText(childText(target, "doc"), entity.doc);
+  syncArray(childArray(target, "polls"), entity.polls ?? []);
+};
+
+const entityFromYMap = (fallbackId: string, map: Y.Map<unknown>): SyncrelEntity => {
+  const position = mapRecord(childMap(map, "position"));
+  const polls = arrayRecords<NonNullable<SyncrelEntity["polls"]>[number]>(childArray(map, "polls"));
+  return {
+    id: stringValue(map.get("id"), fallbackId),
+    type: stringValue(map.get("type"), "feature") as SyncrelEntity["type"],
+    name: stringValue(map.get("name"), "Untitled"),
+    status: stringValue(map.get("status"), "planned") as SyncrelEntity["status"],
+    fields: mapRecord(childMap(map, "fields")),
+    doc: childText(map, "doc").toString(),
+    ...(polls.length > 0 ? { polls } : {}),
+    position: {
+      x: numberValue(position.x, 0),
+      y: numberValue(position.y, 0),
+    },
+    createdAt: numberValue(map.get("createdAt"), Date.now()),
+    updatedAt: numberValue(map.get("updatedAt"), Date.now()),
+  };
+};
+
+const syncSchema = (target: Y.Map<unknown>, schema: SyncrelState["schema"]): void => {
+  syncArray(childArray(target, "fields"), schema.fields);
+  syncArray(childArray(target, "relationTypes"), schema.relationTypes);
+};
+
+const schemaFromYMap = (map: Y.Map<unknown>): SyncrelState["schema"] => ({
+  fields: arrayRecords<SchemaField>(childArray(map, "fields")),
+  relationTypes: arrayRecords<RelationType>(childArray(map, "relationTypes")),
+});
+
+const childMap = (parent: Y.Map<unknown>, key: string): Y.Map<unknown> => {
+  const value = parent.get(key);
+  if (value instanceof Y.Map) return value;
+  const map = new Y.Map<unknown>();
+  parent.set(key, map);
+  return map;
+};
+
+const childArray = (parent: Y.Map<unknown>, key: string): Y.Array<unknown> => {
+  const value = parent.get(key);
+  if (value instanceof Y.Array) return value;
+  const array = new Y.Array<unknown>();
+  parent.set(key, array);
+  return array;
+};
+
+const childText = (parent: Y.Map<unknown>, key: string): Y.Text => {
+  const value = parent.get(key);
+  if (value instanceof Y.Text) return value;
+  const text = new Y.Text();
+  parent.set(key, text);
+  return text;
+};
+
+const syncText = (target: Y.Text, text: string): void => {
+  if (target.toString() === text) return;
+  if (target.length > 0) target.delete(0, target.length);
+  if (text.length > 0) target.insert(0, text);
+};
+
+const stringValue = (value: unknown, fallback: string): string => (
+  typeof value === "string" ? value : fallback
+);
+
+const numberValue = (value: unknown, fallback: number): number => (
+  typeof value === "number" && Number.isFinite(value) ? value : fallback
+);
+
+const setMapValue = (target: Y.Map<unknown>, key: string, value: unknown): void => {
+  if (jsonEqual(target.get(key), value)) return;
+  target.set(key, value);
+};
+
+const jsonEqual = (first: unknown, second: unknown): boolean => (
+  JSON.stringify(first) === JSON.stringify(second)
+);
+
+const cloneJson = <T>(value: T): T => (
+  value === undefined ? value : JSON.parse(JSON.stringify(value)) as T
+);
 
 const newestSnapshot = (
   first: SyncrelState | null | undefined,
