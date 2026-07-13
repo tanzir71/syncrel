@@ -13,6 +13,32 @@ The root URL is a lightweight landing page. Any URL with a `room` query opens th
 - **Roadmap Lens** for Now / Next / Later grouping.
 - **Settings utilities** for export, CSV round trips, and engineering handoff JSON.
 
+## Architecture
+
+Syncrel is **static-first with optional layers**: the core app is a bundle of static files that works entirely from browser storage; P2P sync and server persistence are add-ons, not requirements.
+
+```
+                Browser (the whole app)
+┌────────────────────────────────────────────────────┐
+│  Vite + TypeScript app (no frontend framework)      │
+│  Spatial Map · Structural Grid · Spec Doc · Roadmap │
+│            │                                        │
+│  One relational entity graph (cards, relations,     │
+│  scores, specs, polls) stored as a Yjs CRDT         │
+│            │                                        │
+│  y-indexeddb ── local persistence (works offline)   │
+│  Dexie ──────── local snapshots                     │
+└──────┬─────────────────────┬───────────────────────┘
+       │ optional            │ optional
+       ▼                     ▼
+  y-webrtc P2P          server persistence (pick one):
+  room sync             • Vercel + Upstash Redis (api/rooms/*)
+  (?p2p=1 / ?p2p=0)     • Netlify Blobs (netlify/functions)
+  or ?wss= relay        • PHP shared hosting (save.php → rooms/*.json)
+```
+
+All three server targets share the same handler logic (`server/room-api.ts` for Vercel/Netlify), and every layer degrades gracefully: missing Upstash env vars return `503` and the browser simply stays local-first.
+
 ## Tech Stack
 
 - Vite + TypeScript, no frontend framework.
