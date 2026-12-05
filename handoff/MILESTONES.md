@@ -6,7 +6,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 
 ```
 Current milestone: M1 (M0.3 and M0.4 wait for the owner)
-Last completed task: M1.2
+Last completed task: M1.3
 Live site: (set in M0.4)
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
 Blocked tasks: M0.3, M0.4 (Pages needs a public repo or GitHub Pro)
@@ -62,14 +62,14 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
 **Goal:** tokens, type, icons and every component from Figma are rendered on `/gallery/`, so they can be compared with `design/system/`.
 
 - [x] **M1.1** Self-host the fonts with `@fontsource-variable/inter` and `@fontsource/geist-mono`: Latin subset, `font-display: swap`. `bb16f31`
-- [x] **M1.2** Copy `handoff/design/tokens.css` to `src/viewer/styles/tokens.css`. Add `base.css`:
+- [x] **M1.2** Copy `handoff/design/tokens.css` to `src/viewer/styles/tokens.css`. Add `base.css`: `3d99929`
   - box-sizing;
   - square corners;
   - no italics;
   - a focus-visible ring (2px ink outline, 2px offset);
   - scrollbar styling;
   - `prefers-reduced-motion` handling.
-- [ ] **M1.3** Add `src/viewer/ui/icons.ts`: the 41 icons plus `help`, as inline SVG at 16px, stroke 1.25, `currentColor`.
+- [x] **M1.3** Add `src/viewer/ui/icons.ts`: the 41 icons plus `help`, as inline SVG at 16px, stroke 1.25, `currentColor`.
   - Match `design/system/icons.png`. Export the SVGs from Figma node `4:2` if the Figma MCP server is connected; otherwise redraw them.
 - [ ] **M1.4** Add the glyph, status, score meter and score chip, as described in DESIGN.md §3 and §4.
 - [ ] **M1.5** Add the entity card: seven types, Default and Selected, matching `design/system/entity-cards.png`. Include the semantic zoom tiers.

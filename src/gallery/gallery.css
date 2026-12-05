@@ -1,0 +1,18 @@
+.gallery-icons {
+  display: grid;
+  grid-template-columns: repeat(8, 96px);
+  gap: var(--space-16) var(--space-8);
+  margin-top: var(--space-24);
+  color: var(--text-secondary);
+}
+
+.gallery-icons figure {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-6);
+}
+
+.gallery-icons figcaption {
+  color: var(--text-muted);
+  font-size: 10px;
+}
