@@ -4,6 +4,7 @@
 import type { EntityType } from "../../domain/types";
 import { capitalise, listWords } from "../../model/framework-copy";
 import type { NewLink } from "../../model/edits";
+import type { RelationKind } from "../../format/types";
 import type { Card } from "../../model/types";
 import { kbd } from "../ui/controls";
 import { ENTITY_META } from "../ui/entity";
@@ -88,3 +89,10 @@ export const quickAddMenuHtml = (card: Pick<Card, "id" | "type">, id: string): s
 /** The option a key picks in an open quick-add menu, if any. */
 export const quickAddForKey = (menu: HTMLElement, key: string): HTMLElement | null =>
   key.length === 1 ? menu.querySelector<HTMLElement>(`[data-key="${CSS.escape(key.toUpperCase())}"]`) : null;
+
+/**
+ * The link the connect tool draws from one card to another: feedback is a signal, a feature
+ * hands off to a deliverable, and anything else drives. Blocks is chosen in the Links tab.
+ */
+export const relationBetween = (from: Pick<Card, "type">, to: Pick<Card, "type">): RelationKind =>
+  from.type === "feedback" ? "signal" : from.type === "feature" && to.type === "deliverable" ? "handoff" : "drives";

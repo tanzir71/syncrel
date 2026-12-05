@@ -10,6 +10,7 @@ import { formatSrc, githubSource, parseSrc } from "../sources/github";
 import { type PlanSource, describeSourceError } from "../sources/types";
 import { createActivity } from "../store/activity";
 import { type Store, type SyncStatus, createStore, initialState } from "../store/app-state";
+import { createEditHistory } from "./edit/history";
 import { PLAN_PATH, applyEdit, createWriteQueue } from "./edit/writer";
 import { installDropZone } from "./open/drop-zone";
 import { closeOpenDialog, showOpenDialog } from "./open/open-dialog";
@@ -74,6 +75,8 @@ export const startViewer = (element: HTMLElement): Viewer => {
   /** The edit the notice offers to try again. */
   let failedEdit: PlanEdit | null = null;
   const queue = createWriteQueue();
+  /** The person's own edits, for Undo and Redo. */
+  const steps = createEditHistory();
   let stopWatching: (() => void) | null = null;
   let settleTimer: number | undefined;
   const activity = createActivity();
@@ -122,6 +125,7 @@ export const startViewer = (element: HTMLElement): Viewer => {
       current = source;
       texts = files;
       failedEdit = null;
+      steps.clear();
       parsed = parsePlanFolder(files);
       const graph = buildGraph(parsed);
       const live = source.info.kind === "folder" || source.info.kind === "github";
@@ -137,6 +141,7 @@ export const startViewer = (element: HTMLElement): Viewer => {
         },
         error: null,
         notice: null,
+        history: steps.counts(),
       });
       // A card the plan doesn't have, or a lens that doesn't exist, drops out of the link.
       writeView("replace");
@@ -197,24 +202,42 @@ export const startViewer = (element: HTMLElement): Viewer => {
   /**
    * Writes one edit to plan.md through the writer, then shows the plan as written. Resolves true
    * when the plan has the change (or already had it); false when it was not saved, which the
-   * notice explains with a Retry.
+   * notice explains (with a Retry for an edit; Undo and Redo can only be tried again by hand).
    */
-  const edit = (planEdit: PlanEdit): Promise<boolean> => {
+  const write = (next: () => PlanEdit | null, kind: "edit" | "undo" | "redo"): Promise<boolean> => {
     const source = current;
     return queue(async () => {
-      if (!source || current !== source || !parsed || source.info.readOnly) return false;
+      // Undo and Redo pick their step once the writes before them are done.
+      const planEdit = next();
+      if (!planEdit || !source || current !== source || !parsed || source.info.readOnly) return false;
       const outcome = await applyEdit(source, planEdit);
       if (current !== source || !parsed) return false;
       if (outcome.status === "conflict" || outcome.status === "failed") {
-        failedEdit = planEdit;
-        store.set({ notice: { message: outcome.message, retry: true } });
+        failedEdit = kind === "edit" ? planEdit : null;
+        const message =
+          kind !== "edit" && outcome.status === "conflict"
+            ? `plan.md changed since your last edit, so ${kind === "undo" ? "Undo" : "Redo"} would overwrite those changes. Nothing was changed.`
+            : outcome.message;
+        store.set({ notice: { message, retry: kind === "edit" } });
         return false;
       }
       failedEdit = null;
       if (outcome.status === "saved") {
+        if (kind === "edit") steps.record({ before: outcome.before, after: outcome.after });
+        else if (kind === "undo") steps.undone();
+        else steps.redone();
         texts = { ...texts, [PLAN_PATH]: outcome.after };
         parsed = reparsePlanFolder(parsed, texts, [PLAN_PATH]);
-        store.set({ graph: buildGraph(parsed), sync: { ...store.get().sync, updatedAt: Date.now(), author: "You" }, notice: null });
+        const graph = buildGraph(parsed);
+        const selected = store.get().selected;
+        store.set({
+          graph,
+          // Undoing an added card takes its selection with it.
+          selected: selected !== null && graph.cards.some((card) => card.id === selected) ? selected : null,
+          sync: { ...store.get().sync, updatedAt: Date.now(), author: "You" },
+          notice: null,
+          history: steps.counts(),
+        });
       } else if (store.get().notice) {
         store.set({ notice: null });
       }
@@ -222,10 +245,16 @@ export const startViewer = (element: HTMLElement): Viewer => {
     });
   };
 
+  const edit = (planEdit: PlanEdit): Promise<boolean> => write(() => planEdit, "edit");
+  const undo = (): void => void write(() => steps.undo(), "undo");
+  const redo = (): void => void write(() => steps.redo(), "redo");
+
   mountShell(element, store, {
     openPlan: () => void openPlan(),
     canEditFolders: canPickFolders(),
     edit,
+    undo,
+    redo,
     retryEdit: () => {
       if (failedEdit) void edit(failedEdit);
     },

@@ -5,13 +5,14 @@
 import type { EntityType } from "../../domain/types";
 import { CARD_WIDTH, type Layout, layoutGraph } from "../../model/layout";
 import type { PlanGraph } from "../../model/types";
-import type { AppState } from "../../store/app-state";
+import { type AppState, type MapTool, SELECT_TOOL } from "../../store/app-state";
 import { quickAddForKey, quickAddMenuHtml, quickAddOptions } from "../edit/quick-add";
 import { isEditable } from "../shell/banner";
 import { closeMenu, closeMenuWithin } from "../shell/menu";
 import { zoomTier } from "../ui/entity-card";
 import { icon } from "../ui/icons";
 import type { Rect } from "./edges";
+import { DOCK_HTML, moveInDock, updateDock } from "./dock";
 import { boundsOf, drawCards, drawEdges, measureCards } from "./scene";
 import {
   IDENTITY,
@@ -49,7 +50,9 @@ const MAP_HTML = `
     <button type="button" class="zoom-level" data-zoom="reset" title="Back to 100%"></button>
     <button type="button" class="zoom-button" data-zoom="in" aria-label="Zoom in" title="Zoom in">${icon("zoomIn", { size: 14 })}</button>
     <button type="button" class="zoom-button" data-zoom="fit" aria-label="Fit the plan on screen" title="Fit the plan on screen">${icon("fit", { size: 14 })}</button>
-  </div>`;
+  </div>
+  <p class="map-hint" role="status"></p>
+  ${DOCK_HTML}`;
 
 /** Keys typed into these never pan the map. */
 const isTyping = (target: EventTarget | null): boolean =>
@@ -67,6 +70,12 @@ export interface MapActions {
   select(id: string | null): void;
   /** Adds a card linked to `from` (the + handle). */
   addLinked?(from: string, type: EntityType): Promise<void>;
+  /** The dock: change tool, add a card of a type, link two cards, undo and redo. */
+  setTool?(tool: MapTool): void;
+  addOfType?(type: EntityType): Promise<void>;
+  connect?(from: string, to: string): Promise<void>;
+  undo?(): void;
+  redo?(): void;
 }
 
 export const createMapView = (memory: MapMemory | null = null, actions: MapActions = { select: () => {} }): MapView => {
@@ -79,6 +88,8 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
   const tip = element.querySelector<HTMLElement>(".edge-tip") as HTMLElement;
   const handle = element.querySelector<HTMLButtonElement>(".quick-add-handle") as HTMLButtonElement;
   const addLayer = element.querySelector<HTMLElement>("[data-quick-add-layer]") as HTMLElement;
+  const dock = element.querySelector<HTMLElement>(".dock") as HTMLElement;
+  const hint = element.querySelector<HTMLElement>(".map-hint") as HTMLElement;
 
   let view: Viewport = memory?.view ?? IDENTITY;
   let content: Rect = { x: 0, y: 0, width: 0, height: 0 };
@@ -102,6 +113,9 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
   let rects = new Map<string, Rect>();
   /** The card the + handle belongs to, when the plan can be edited. */
   let handleFor: string | null = null;
+  let tool: MapTool = SELECT_TOOL;
+  /** Card names, for the connect tool's hint. */
+  let labels = new Map<string, string>();
 
   const size = () => ({ width: canvas.clientWidth, height: canvas.clientHeight });
 
@@ -143,6 +157,29 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
       menu.style.left = `${x + 36}px`;
       menu.style.top = `${rect.y * view.zoom + view.y}px`;
     }
+  };
+
+  /** The hand moves the map from anywhere; connect waits for two cards and says which it needs. */
+  const showTool = (next: MapTool): void => {
+    tool = next;
+    canvas.classList.toggle("is-hand", tool.kind === "hand");
+    canvas.classList.toggle("is-connecting", tool.kind === "connect");
+    const from = tool.kind === "connect" ? tool.from : null;
+    for (const slot of world.querySelectorAll<HTMLElement>("[data-card-slot]")) slot.classList.toggle("is-connect-source", slot.dataset.cardSlot === from);
+    const text =
+      tool.kind !== "connect"
+        ? ""
+        : from
+          ? `Choose the card to link ${labels.get(from) ?? from} to. Esc stops.`
+          : "Choose the card to link from. Esc stops.";
+    if (hint.textContent !== text) hint.textContent = text;
+  };
+
+  /** A card picked with the connect tool: the first is where the link starts, the second ends it. */
+  const connectTo = (id: string): void => {
+    if (tool.kind !== "connect") return;
+    if (!tool.from) actions.setTool?.({ kind: "connect", from: id });
+    else if (tool.from !== id) void actions.connect?.(tool.from, id);
   };
 
   /** Points the + handle at the selected card, with the types that may come next. */
@@ -270,11 +307,22 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
     const target = event.target as HTMLElement;
     const button = target.closest<HTMLElement>("[data-zoom]");
     if (button) zoomButton(button.dataset.zoom);
+    const toolButton = target.closest<HTMLElement>("[data-tool]")?.dataset.tool as MapTool["kind"] | undefined;
+    if (toolButton) actions.setTool?.(toolButton === "connect" ? { kind: "connect", from: null } : { kind: toolButton });
+    const dockAdd = target.closest<HTMLElement>("[data-dock-add]")?.dataset.dockAdd as EntityType | undefined;
+    if (dockAdd) void actions.addOfType?.(dockAdd);
+    const history = target.closest<HTMLElement>("[data-dock]")?.dataset.dock;
+    if (history === "undo") actions.undo?.();
+    else if (history === "redo") actions.redo?.();
     const add = target.closest<HTMLElement>("[data-quick-add]")?.dataset.quickAdd as EntityType | undefined;
     if (add && handleFor) {
       closeMenu(false);
       void actions.addLinked?.(handleFor, add);
     }
+  });
+
+  dock.addEventListener("keydown", (event) => {
+    if (moveInDock(dock, event.key)) event.preventDefault();
   });
 
   // In the Add linked card menu, the letter beside a type picks it.
@@ -346,6 +394,12 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
     }
     const target = event.target as Element;
     const card = target.closest<HTMLElement>("[data-card-id]");
+    if (tool.kind === "hand") return;
+    if (tool.kind === "connect") {
+      if (card?.dataset.cardId) connectTo(card.dataset.cardId);
+      else if (!target.closest("g.edge")) actions.setTool?.(SELECT_TOOL);
+      return;
+    }
     if (card) {
       select(card.dataset.cardId ?? null);
       return;
@@ -363,7 +417,7 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
     pressedAt = { x: event.clientX, y: event.clientY };
     if (event.button !== 0 && event.button !== 1) return;
     const onBackground = event.target === canvas || event.target === world;
-    if (!onBackground && !spaceHeld && event.button !== 1) return;
+    if (!onBackground && !spaceHeld && tool.kind !== "hand" && event.button !== 1) return;
     event.preventDefault();
     canvas.focus({ preventScroll: true });
     drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
@@ -386,6 +440,11 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
 
   canvas.addEventListener("keydown", (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "Escape" && tool.kind !== "select") {
+      event.preventDefault();
+      actions.setTool?.(SELECT_TOOL);
+      return;
+    }
     if (event.key === "Escape" && (selectedEdge !== null || drawn?.selected)) {
       event.preventDefault();
       select(null);
@@ -394,7 +453,8 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
     const card = (event.target as Element).closest?.<HTMLElement>("[data-card-id]");
     if (card && (event.key === "Enter" || event.key === " ")) {
       event.preventDefault();
-      select(card.dataset.cardId ?? null);
+      if (tool.kind === "connect") connectTo(card.dataset.cardId ?? "");
+      else select(card.dataset.cardId ?? null);
       return;
     }
     if (event.target !== canvas) return;
@@ -441,6 +501,7 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
     update(state) {
       const graph = state.graph;
       if (!graph) return;
+      updateDock(dock, state);
       // Only what the map shows matters: the sync pill changing doesn't redraw it.
       if (drawn && drawn.graph === graph && drawn.hidden === state.hidden && state.source === source) {
         if (drawn.selected !== state.selected) {
@@ -450,6 +511,7 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
           clicked = null;
         }
         showHandle(state);
+        if (state.tool !== tool) showTool(state.tool);
         return;
       }
       const active = document.activeElement;
@@ -471,6 +533,8 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
       // A new card, a renamed one or a changed type: the handle's menu is written afresh.
       handleFor = null;
       showHandle(state);
+      labels = new Map(graph.cards.map((card) => [card.id, card.label]));
+      showTool(state.tool);
     },
     memory: () => ({ source: source ?? null, view }),
     destroy() {

@@ -40,6 +40,11 @@ export interface SyncState {
   author?: string;
 }
 
+/** The dock's tools: select cards, move around with the hand, or connect two cards. */
+export type MapTool = { kind: "select" } | { kind: "hand" } | { kind: "connect"; from: string | null };
+
+export const SELECT_TOOL: MapTool = { kind: "select" };
+
 /** An edit that did not save, in plain words, with a way to try it again. */
 export interface Notice {
   message: string;
@@ -60,6 +65,12 @@ export interface AppState {
   error: string | null;
   /** An edit that did not save. */
   notice: Notice | null;
+  /** The map's tool, from the dock or a shortcut. */
+  tool: MapTool;
+  /** The card type added last, for N. */
+  lastType: EntityType;
+  /** How many of the person's edits can be undone and redone. */
+  history: { undo: number; redo: number };
 }
 
 export const initialState = (patch: Partial<AppState> = {}): AppState => ({
@@ -72,6 +83,9 @@ export const initialState = (patch: Partial<AppState> = {}): AppState => ({
   sync: { status: "loading", updatedAt: null },
   error: null,
   notice: null,
+  tool: SELECT_TOOL,
+  lastType: "feature",
+  history: { undo: 0, redo: 0 },
   ...patch,
 });
 

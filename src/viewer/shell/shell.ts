@@ -2,8 +2,8 @@
 // when the state it shows changes, keeping keyboard focus where it was.
 
 import type { EntityType } from "../../domain/types";
-import { type PlanEdit, addCard } from "../../model/edits";
-import { type AppState, type LensId, type MapLayout, type Store, LENS_IDS, isLensId } from "../../store/app-state";
+import { type PlanEdit, addCard, linkCards } from "../../model/edits";
+import { type AppState, type LensId, type MapLayout, type MapTool, type Store, LENS_IDS, SELECT_TOOL, isLensId } from "../../store/app-state";
 import { isEditable, readOnlyBanner } from "./banner";
 import { frameworkBar } from "./framework-bar";
 import { closeMenu, closeMenuWithin, installMenus, toggleMenu } from "./menu";
@@ -12,7 +12,11 @@ import { syncDetail, syncSentence, topBar } from "./topbar";
 import { type MapMemory, type MapView, createMapView } from "../map/map-view";
 import { type OutlineView, createOutlineView } from "../outline/outline-view";
 import { type InspectorView, createInspectorView } from "../inspector/inspector-view";
-import { newCardLabel, quickAddOptions } from "../edit/quick-add";
+import { type NewLink } from "../../model/edits";
+import { newCardLabel, quickAddOptions, relationBetween } from "../edit/quick-add";
+import { isMenuOpen } from "./menu";
+import { isSearchOpen, openSearch } from "./search";
+import { commandFor, isTypingTarget } from "./shortcuts";
 import { esc } from "../ui/html";
 import { icon } from "../ui/icons";
 
@@ -82,13 +86,27 @@ interface Views {
   select(id: string | null): void;
   /** Adds a card linked to another, as the + handle and "Add linked card" offer. */
   addLinked(from: string, type: EntityType): Promise<void>;
+  /** The dock's Add: a card of a type, linked to the selected card when the type comes next. */
+  addOfType(type: EntityType): Promise<void>;
+  connect(from: string, to: string): Promise<void>;
+  setTool(tool: MapTool): void;
+  undo(): void;
+  redo(): void;
 }
 
 const renderWorkspace = (regions: Regions, views: Views, state: AppState): void => {
   if (state.graph && state.lens === "map") {
     if (!views.map) {
       closeMenuWithin(regions.workspace);
-      views.map = createMapView(views.mapMemory, { select: views.select, addLinked: views.addLinked });
+      views.map = createMapView(views.mapMemory, {
+        select: views.select,
+        addLinked: views.addLinked,
+        addOfType: views.addOfType,
+        connect: views.connect,
+        setTool: views.setTool,
+        undo: views.undo,
+        redo: views.redo,
+      });
       regions.workspace.replaceChildren(views.map.element);
     }
     views.map.update(state);
@@ -124,7 +142,7 @@ const render = (regions: Regions, views: Views, state: AppState, previous: AppSt
   if (state.graph && state.lens === "map" && changed(state, previous, ["graph", "lens", "hidden", "selected"])) {
     views.outline.update(state);
   }
-  if (changed(state, previous, ["graph", "lens", "layout", "hidden", "selected", "sync", "error"])) {
+  if (changed(state, previous, ["graph", "lens", "layout", "hidden", "selected", "sync", "error", "tool", "history", "lastType"])) {
     renderWorkspace(regions, views, state);
   }
   if (changed(state, previous, ["graph", "selected", "sync", "source"])) views.inspector.update(state);
@@ -148,6 +166,46 @@ const tickSync = (regions: Regions, views: Views, state: AppState): void => {
 
 const toggleType = (hidden: readonly EntityType[], type: EntityType): EntityType[] =>
   hidden.includes(type) ? hidden.filter((candidate) => candidate !== type) : [...hidden, type];
+
+/** Runs a shortcut. Returns whether it did anything, so the key's own meaning can stand otherwise. */
+const runCommand = (command: NonNullable<ReturnType<typeof commandFor>>, store: Store, views: Views, search: () => void): boolean => {
+  const state = store.get();
+  if (!state.graph) return false;
+  const editable = isEditable(state);
+  switch (command.kind) {
+    case "search":
+      search();
+      return true;
+    case "lens":
+      store.set({ lens: command.lens });
+      return true;
+    case "new":
+      if (!editable) return false;
+      void views.addOfType(state.lastType);
+      return true;
+    case "link":
+      if (!editable || state.lens !== "map") return false;
+      views.setTool({ kind: "connect", from: state.selected });
+      return true;
+    case "spec":
+      if (!state.selected) return false;
+      store.set({ lens: "spec" });
+      return true;
+    case "undo":
+      if (!editable || state.history.undo === 0) return false;
+      views.undo();
+      return true;
+    case "redo":
+      if (!editable || state.history.redo === 0) return false;
+      views.redo();
+      return true;
+    case "escape":
+      if (state.tool.kind !== "select") views.setTool(SELECT_TOOL);
+      else if (state.selected) store.set({ selected: null });
+      else return false;
+      return true;
+  }
+};
 
 const bindEvents = (root: HTMLElement, regions: Regions, store: Store, actions: ShellActions): void => {
   root.addEventListener("click", (event) => {
@@ -176,7 +234,8 @@ const bindEvents = (root: HTMLElement, regions: Regions, store: Store, actions: 
     else if (action === "open-plan") {
       closeMenu(false);
       actions.openPlan();
-    } else if (action === "retry-edit") actions.retryEdit?.();
+    } else if (action === "search") actions.search?.();
+    else if (action === "retry-edit") actions.retryEdit?.();
     else if (action === "dismiss-notice") store.set({ notice: null });
   });
 
@@ -209,6 +268,10 @@ export interface ShellActions {
   edit?(edit: PlanEdit): Promise<boolean>;
   /** Tries the edit that did not save again. */
   retryEdit?(): void;
+  undo?(): void;
+  redo?(): void;
+  /** Opens search; the shell fills this in itself. */
+  search?(): void;
 }
 
 const NO_EDITS = async (): Promise<boolean> => false;
@@ -233,27 +296,79 @@ export const mountShell = (
     notice: region("notice"),
   };
   installMenus();
-  bindEvents(root, regions, store, actions);
+  const openSearchDialog = () => {
+    const graph = store.get().graph;
+    if (!graph) return;
+    openSearch({
+      graph,
+      editable: isEditable(store.get()),
+      pick: (result) => {
+        if (result.kind === "card") store.set({ selected: result.card.id });
+        else if (result.kind === "lens") store.set({ lens: result.lens });
+        else void views.addOfType(result.type);
+      },
+    });
+  };
+  bindEvents(root, regions, store, { ...actions, search: openSearchDialog });
   const select = (id: string | null) => store.set({ selected: id });
   const outline = createOutlineView({ select, setHidden: (hidden) => store.set({ hidden }) });
   regions.outline.replaceChildren(outline.element);
-  const addLinked = async (from: string, type: EntityType): Promise<void> => {
-    const card = store.get().graph?.cards.find((entry) => entry.id === from);
-    const choice = card ? quickAddOptions(card).find((entry) => entry.type === type) : undefined;
-    if (!choice) return;
-    const added = addCard(type, newCardLabel(type), choice.link ?? undefined);
-    if (!(await (actions.edit ?? NO_EDITS)(added.edit))) return;
-    // The new card shows even if its type was switched off, and opens ready to be named.
+  const edit = actions.edit ?? NO_EDITS;
+  /** Adds a card, then selects it ready to be named, even if its type was switched off. */
+  const add = async (type: EntityType, link: NewLink | undefined): Promise<void> => {
+    store.set({ lastType: type });
+    const added = addCard(type, newCardLabel(type), link);
+    if (!(await edit(added.edit))) return;
     inspector.beginRename(added.id());
-    store.set({ selected: added.id(), hidden: store.get().hidden.filter((entry) => entry !== type) });
+    store.set({ selected: added.id(), hidden: store.get().hidden.filter((entry) => entry !== type), tool: SELECT_TOOL });
   };
-  const inspector = createInspectorView({ select, openLens: (lens) => store.set({ lens }), edit: actions.edit ?? NO_EDITS, addLinked });
+  const optionFrom = (from: string | null, type: EntityType) => {
+    const card = from ? store.get().graph?.cards.find((entry) => entry.id === from) : undefined;
+    return card ? quickAddOptions(card).find((entry) => entry.type === type) : undefined;
+  };
+  const addLinked = async (from: string, type: EntityType): Promise<void> => {
+    const choice = optionFrom(from, type);
+    if (choice) await add(type, choice.link ?? undefined);
+  };
+  const addOfType = (type: EntityType): Promise<void> => add(type, optionFrom(store.get().selected, type)?.link ?? undefined);
+  const connect = async (from: string, to: string): Promise<void> => {
+    const cards = store.get().graph?.cards ?? [];
+    const source = cards.find((entry) => entry.id === from);
+    const target = cards.find((entry) => entry.id === to);
+    if (!source || !target) return;
+    store.set({ tool: SELECT_TOOL });
+    if (await edit(linkCards(from, to, relationBetween(source, target)))) store.set({ selected: from });
+  };
+  const setTool = (tool: MapTool) => store.set({ tool });
+  const inspector = createInspectorView({ select, openLens: (lens) => store.set({ lens }), edit, addLinked });
   regions.inspector.replaceChildren(inspector.element);
-  const views: Views = { map: null, mapMemory: null, outline, inspector, select, addLinked };
+  const views: Views = {
+    map: null,
+    mapMemory: null,
+    outline,
+    inspector,
+    select,
+    addLinked,
+    addOfType,
+    connect,
+    setTool,
+    undo: () => actions.undo?.(),
+    redo: () => actions.redo?.(),
+  };
+  // Shortcuts (DESIGN.md §7). Keys typed into a field stay there, except Ctrl+K.
+  const onShortcut = (event: KeyboardEvent) => {
+    if (event.defaultPrevented || isMenuOpen() || isSearchOpen() || event.repeat) return;
+    const command = commandFor(event);
+    if (!command || (command.kind !== "search" && isTypingTarget(event.target))) return;
+    if (command.kind === "search" && (event.target as HTMLElement | null)?.closest?.("dialog")) return;
+    if (runCommand(command, store, views, openSearchDialog)) event.preventDefault();
+  };
+  document.addEventListener("keydown", onShortcut);
   render(regions, views, store.get(), null, actions);
   const unsubscribe = store.subscribe((state, previous) => render(regions, views, state, previous, actions));
   const timer = window.setInterval(() => tickSync(regions, views, store.get()), 1000);
   return () => {
+    document.removeEventListener("keydown", onShortcut);
     unsubscribe();
     window.clearInterval(timer);
     views.map?.destroy();
