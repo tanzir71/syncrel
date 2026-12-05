@@ -1,3 +1,4 @@
+import "../viewer/styles/fonts.css";
 import "../viewer/placeholder.css";
 import { renderBuildStamp } from "../viewer/ui/build-stamp";
 

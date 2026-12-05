@@ -6,7 +6,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 
 ```
 Current milestone: M1 (M0.3 and M0.4 wait for the owner)
-Last completed task: M0.6
+Last completed task: M1.1
 Live site: (set in M0.4)
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
 Blocked tasks: M0.3, M0.4 (Pages needs a public repo or GitHub Pro)
@@ -61,7 +61,7 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
 
 **Goal:** tokens, type, icons and every component from Figma are rendered on `/gallery/`, so they can be compared with `design/system/`.
 
-- [ ] **M1.1** Self-host the fonts with `@fontsource-variable/inter` and `@fontsource/geist-mono`: Latin subset, `font-display: swap`.
+- [x] **M1.1** Self-host the fonts with `@fontsource-variable/inter` and `@fontsource/geist-mono`: Latin subset, `font-display: swap`.
 - [ ] **M1.2** Copy `handoff/design/tokens.css` to `src/viewer/styles/tokens.css`. Add `base.css`:
   - box-sizing;
   - square corners;

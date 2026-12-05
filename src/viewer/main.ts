@@ -1,3 +1,4 @@
+import "./styles/fonts.css";
 import "./placeholder.css";
 import { renderBuildStamp } from "./ui/build-stamp";
 
