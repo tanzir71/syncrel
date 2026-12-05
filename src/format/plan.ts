@@ -4,6 +4,7 @@
 // Writers return new source text and change as few lines as they can: a cell, a task
 // box or a question box rewrites one line; a new card row adds one line.
 
+import { setCheckboxMark } from "./checkbox";
 import { frontmatterValue, parseFrontmatter, writeFrontmatter } from "./frontmatter";
 import { findMermaidFence, parseMapBlock } from "./mermaid";
 import { appendLines, insertLines, issue, lineAt, removeLines, replaceLine, toSource } from "./source";
@@ -38,7 +39,6 @@ const H2 = /^##\s+(.*?)\s*#*\s*$/;
 const H3 = /^###\s+(\S+)(?:\s+(.*?))?\s*$/;
 const ITEM = /^(\s*)[-*+]\s+(.*)$/;
 const BOX = /^\[([ xX~!])\]\s*(.*)$/;
-const BOX_MARK = /^(\s*[-*+]\s+\[)([ xX~!])(\])/;
 const DATE = /^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?$/;
 
 const indentWidth = (text: string): number => {
@@ -435,11 +435,7 @@ export const removeCardRow = (source: SourceText, plan: PlanFile, id: string): S
 
 // ---------- Writing tasks and questions ----------
 
-const setBox = (source: SourceText, line: number, mark: string): SourceText => {
-  const text = lineAt(source, line);
-  const next = text.replace(BOX_MARK, `$1${mark}$3`);
-  return next === text ? source : replaceLine(source, line, next);
-};
+const setBox = setCheckboxMark;
 
 const findTask = (plan: PlanFile, taskId: string): Task => {
   for (const phase of plan.phases) {

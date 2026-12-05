@@ -1,0 +1,65 @@
+// review.md: notes from the person to the agent, newest first. Syncrel only adds notes;
+// the agent ticks them and writes what it did after "done:". See ARCHITECTURE.md §4.5.
+
+import { CHECKBOX_LINE, isChecked } from "./checkbox";
+import { insertLines, issue, lineAt, toSource } from "./source";
+import type { FormatIssue, ReviewFile, ReviewNote, SourceText } from "./types";
+import { PART_SEPARATOR } from "./vocab";
+
+export const REVIEW_INTRO = [
+  "# Review notes",
+  'Read these before your next step. When you have dealt with a note, change [ ] to [x] and say what you did after "done:".',
+];
+
+const DONE = /\s+done:\s*/i;
+
+export const parseReview = (text: string, file = "review.md"): ReviewFile => parseReviewSource(toSource(text), file);
+
+export const parseReviewSource = (source: SourceText, file = "review.md"): ReviewFile => {
+  const issues: FormatIssue[] = [];
+  const notes: ReviewNote[] = [];
+  for (let line = 1; line <= source.lines.length; line += 1) {
+    const text = lineAt(source, line);
+    const box = CHECKBOX_LINE.exec(text);
+    if (!box || box[1].length >= 2) continue;
+    const parts = box[3].split(PART_SEPARATOR);
+    if (parts.length < 3) {
+      issues.push(issue(file, line, 'A review note reads "- [ ] <date time> · <what it is about> · <note>".', "warning"));
+    }
+    const date = parts.length >= 3 ? parts[0].trim() : "";
+    const subject = parts.length >= 3 ? parts[1].trim() : parts.length === 2 ? parts[0].trim() : "";
+    let rest = parts.slice(parts.length >= 3 ? 2 : parts.length === 2 ? 1 : 0).join(PART_SEPARATOR);
+    let reply: string | undefined;
+    const done = [...rest.matchAll(new RegExp(DONE.source, "gi"))].at(-1);
+    if (done?.index !== undefined) {
+      reply = rest.slice(done.index + done[0].length).trim();
+      rest = rest.slice(0, done.index);
+    }
+    notes.push({ done: isChecked(box[2]), date, subject, text: rest.trim(), ...(reply !== undefined ? { reply } : {}), line });
+  }
+  return { source, notes, issues };
+};
+
+export interface NewReviewNote {
+  date: string;
+  subject: string;
+  text: string;
+}
+
+export const reviewNoteLine = (note: NewReviewNote): string =>
+  `- [ ] ${note.date}${PART_SEPARATOR}${note.subject}${PART_SEPARATOR}${note.text.replace(/[\r\n]+/g, " ").trim()}`;
+
+/** Adds a note at the top of the list, newest first. Existing lines do not change. */
+export const addReviewNote = (review: Pick<ReviewFile, "source" | "notes">, note: NewReviewNote): SourceText => {
+  const line = reviewNoteLine(note);
+  const first = review.notes[0];
+  if (first) return insertLines(review.source, first.line - 1, [line]);
+  // No notes yet: after the intro, with a blank line between.
+  let last = review.source.lines.length;
+  while (last > 0 && lineAt(review.source, last).trim() === "") last -= 1;
+  if (last === 0) return insertLines(review.source, 0, [...REVIEW_INTRO, "", line]);
+  return insertLines(review.source, last, ["", line]);
+};
+
+/** The text of a new review file. */
+export const writeNewReview = (): string => `${REVIEW_INTRO.join("\n")}\n`;
