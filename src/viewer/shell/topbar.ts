@@ -49,6 +49,7 @@ const planMenu = (state: AppState): string => {
         ${kind ? `<span class="menu-caption">${esc(kind)}</span>` : ""}
       </div>
       <button type="button" class="menu-item" role="menuitem" data-action="open-plan">${icon("outline", { size: 14 })}<span>Open another plan</span></button>
+      <button type="button" class="menu-item" role="menuitem" data-action="transfer">${icon("download", { size: 14 })}<span>Import and export…</span></button>
       <div class="menu-footer">${renderBuildStamp()}</div>
     </div>
   </div>`;

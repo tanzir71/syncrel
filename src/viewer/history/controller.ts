@@ -39,12 +39,14 @@ export interface Versions {
   exit(): void;
   /** Writes a version's files back as a new change. Resolves whether every file was saved. */
   restore(id: number): Promise<boolean>;
+  /** Runs writes that make one change, such as an import, and saves them as one version. */
+  record(words: string, writes: () => Promise<boolean>): Promise<boolean>;
 }
 
-/** Who wrote a change Syncrel didn't make: the newest session in log.md. */
 /** The session log and review notes are journals: a restore keeps what was said since. */
 const JOURNALS = new Set(["log.md", "review.md"]);
 
+/** Who wrote a change Syncrel didn't make: the newest session in log.md. */
 export const outsideAuthor = (graph: PlanGraph): string => graph.log[0]?.author || "Your agent";
 
 export const createVersions = (deps: VersionsDeps): Versions => {
@@ -54,7 +56,7 @@ export const createVersions = (deps: VersionsDeps): Versions => {
   let model: Helpers | null = null;
   /** The version compared with, kept so a comparison with now follows the plan as it changes. */
   let base: { id: number; graph: PlanGraph } | null = null;
-  /** While a restore writes its files, they are saved as one version. */
+  /** While a restore or an import writes its files, they are saved as one version. */
   let restoring = false;
   let chain: Promise<unknown> = Promise.resolve();
 
@@ -129,6 +131,20 @@ export const createVersions = (deps: VersionsDeps): Versions => {
     if (!state.compare && previous.compare) base = null;
   });
 
+  /** Runs the writes with per-file versions held back, then saves one version. Runs inside the queue. */
+  const asOne = async (words: string, writes: () => Promise<boolean>): Promise<boolean> => {
+    let saved = false;
+    restoring = true;
+    try {
+      saved = await writes();
+    } finally {
+      restoring = false;
+    }
+    const graph = store.get().graph;
+    if (versions && graph) await add(deps.files(), graph, "You", words);
+    return saved;
+  };
+
   const newestId = (): number | null => store.get().versions?.snapshots[0]?.id ?? null;
 
   return {
@@ -182,22 +198,18 @@ export const createVersions = (deps: VersionsDeps): Versions => {
         const history = await load();
         const files = await versions.files(id);
         if (!files) return false;
-        const name = label(id);
-        let saved = true;
-        restoring = true;
-        try {
+        const saved = await asOne(`Restored ${label(id)}`, async () => {
+          let all = true;
           for (const path of history.changedPaths(deps.files(), files)) {
             if (!(path in files) || JOURNALS.has(path)) continue;
             const text = files[path];
-            saved = (await deps.editFile(path, () => text, { create: true })) && saved;
+            all = (await deps.editFile(path, () => text, { create: true })) && all;
           }
-        } finally {
-          restoring = false;
-        }
-        const graph = store.get().graph;
-        if (graph) await add(deps.files(), graph, "You", `Restored ${name}`);
+          return all;
+        });
         store.set({ compare: null });
         return saved;
       }),
+    record: (words, writes) => queue(() => asOne(words, writes)),
   };
 };

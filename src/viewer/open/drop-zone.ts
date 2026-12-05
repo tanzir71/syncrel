@@ -8,8 +8,11 @@ const OVERLAY_HTML = `<div class="drop-overlay-box">
     <p class="drop-overlay-text">A .syncrel folder, a PLAN.md or a Mermaid file. Dropped files open read-only.</p>
   </div>`;
 
+/** What the overlay says, when a drop will do something else than open a plan. */
+export type DropWords = () => { title: string; text: string } | null;
+
 /** Shows the overlay while files are dragged over the page and hands the drop to `onDrop`. */
-export const installDropZone = (onDrop: (data: DataTransfer) => void): (() => void) => {
+export const installDropZone = (onDrop: (data: DataTransfer) => void, words?: DropWords): (() => void) => {
   const overlay = document.createElement("div");
   overlay.className = "drop-overlay";
   overlay.hidden = true;
@@ -26,6 +29,11 @@ export const installDropZone = (onDrop: (data: DataTransfer) => void): (() => vo
   const enter = (event: DragEvent) => {
     if (!hasFiles(event)) return;
     event.preventDefault();
+    if (depth === 0) {
+      const said = words?.();
+      (overlay.querySelector(".drop-overlay-title") as HTMLElement).textContent = said?.title ?? "Drop to open the plan";
+      (overlay.querySelector(".drop-overlay-text") as HTMLElement).textContent = said?.text ?? "A .syncrel folder, a PLAN.md or a Mermaid file. Dropped files open read-only.";
+    }
     depth += 1;
     overlay.hidden = false;
   };

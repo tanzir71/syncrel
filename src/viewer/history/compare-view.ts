@@ -11,10 +11,20 @@ import { icon } from "../ui/icons";
 
 /** "Comparing now with 19:41 · 3 changes · Restore 19:41 · Back to now". */
 export const compareBannerHtml = (compare: CompareState, canRestore: boolean): string => {
-  const count = compare.diff.count;
+  const count = compare.diff.count + (compare.importing?.phases ?? 0);
+  const counted = count === 0 ? "No changes" : `${count} ${count === 1 ? "change" : "changes"}`;
+  if (compare.importing) {
+    const { name, mode } = compare.importing;
+    return `<div class="compare-banner" role="region" aria-label="Bringing in">
+    ${icon("download", { size: 14 })}
+    <p class="compare-title" role="status">${mode === "replace" ? "Replacing this plan with" : "Bringing in"} ${esc(name)} <span class="compare-count">${counted}, not saved yet</span></p>
+    ${button({ label: "Save to plan", kind: "primary", attrs: { "data-compare-action": "save" } })}
+    ${button({ label: "Cancel", kind: "ghost", attrs: { "data-compare-action": "exit" } })}
+  </div>`;
+  }
   return `<div class="compare-banner" role="region" aria-label="Comparing versions">
     ${icon("history", { size: 14 })}
-    <p class="compare-title" role="status">Comparing ${esc(compare.viewingLabel)} with ${esc(compare.baseLabel)} <span class="compare-count">${count === 0 ? "No changes" : `${count} ${count === 1 ? "change" : "changes"}`}</span></p>
+    <p class="compare-title" role="status">Comparing ${esc(compare.viewingLabel)} with ${esc(compare.baseLabel)} <span class="compare-count">${counted}</span></p>
     ${canRestore ? button({ label: `Restore ${compare.baseLabel}`, kind: "secondary", attrs: { "data-compare-action": "restore" } }) : ""}
     ${button({ label: "Back to now", kind: "ghost", attrs: { "data-compare-action": "exit" } })}
   </div>`;

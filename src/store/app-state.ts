@@ -82,6 +82,9 @@ export interface CompareState {
   /** The two versions as the banner names them, such as "19:59" and "19:41". */
   viewingLabel: string;
   baseLabel: string;
+  /** Something brought in, shown on the map until it is saved (base and viewing are unused). */
+  /** An import under review; `phases` counts the phases it adds, which the map doesn't show. */
+  importing?: { name: string; mode: "add" | "replace"; phases?: number };
 }
 
 export interface AgentWrite {

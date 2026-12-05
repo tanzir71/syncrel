@@ -18,8 +18,13 @@ import { PLAN_PATH, applyEdit, createWriteQueue } from "./edit/writer";
 import { installDropZone } from "./open/drop-zone";
 import { closeOpenDialog, showOpenDialog } from "./open/open-dialog";
 import { createVersions, outsideAuthor } from "./history/controller";
+import { isEditable } from "./shell/banner";
+import type { PendingImport } from "./transfer/transfer-dialog";
 import { mountShell } from "./shell/shell";
 import { DEFAULT_LENS, readViewState, sourceKey, viewSearch } from "./url-state";
+
+/** Files Import and export can bring in. */
+const IMPORTABLE = /\.(mmd|mermaid|md|markdown|csv|json)$/i;
 
 export interface Viewer {
   store: Store;
@@ -366,6 +371,43 @@ export const startViewer = (element: HTMLElement): Viewer => {
     });
   };
   const versions = createVersions({ store, source: () => current, files: () => texts, editFile: (path, fileEdit, options) => editFile(path, fileEdit, options) });
+  /** Something brought in from Import and export, on the map until it is saved or cancelled. */
+  let pendingImport: PendingImport | null = null;
+
+  /** Opens Import and export (a lazy chunk); with a dropped file, brings it in. */
+  const openTransfer = (file?: File): void => {
+    void import("./transfer/transfer-dialog").then(({ showTransferDialog }) =>
+      showTransferDialog(
+        {
+          state: () => store.get(),
+          files: () => texts,
+          review: (pending) => {
+            pendingImport = pending;
+            const importing = { name: pending.name, mode: pending.mode, phases: pending.phases };
+            store.set({ compare: { viewing: null, base: -1, diff: pending.diff, viewingLabel: "", baseLabel: "", importing }, lens: "map", selected: null, trace: null, agentOpen: false, historyOpen: false });
+          },
+        },
+        file ? { file } : {},
+      ),
+    );
+  };
+
+  /** Writes what was brought in as one change: one version, and one step for Undo. */
+  const saveImport = (): void => {
+    const pending = pendingImport;
+    if (!pending || !store.get().compare?.importing) return;
+    pendingImport = null;
+    void versions
+      .record(`Imported ${pending.name}`, async () => {
+        let saved = await write(() => pending.edit, "edit");
+        for (const [path, text] of Object.entries(pending.files)) saved = (await editFile(path, () => text, { create: true })) && saved;
+        return saved;
+      })
+      .then(() => {
+        if (store.get().compare?.importing) store.set({ compare: null });
+      });
+  };
+
   const undo = (): void => void write(() => steps.undo(), "undo");
   const redo = (): void => void write(() => steps.redo(), "redo");
 
@@ -385,12 +427,27 @@ export const startViewer = (element: HTMLElement): Viewer => {
     viewVersion: (id) => void versions.view(id),
     exitCompare: () => versions.exit(),
     restoreVersion: (id) => versions.restore(id),
+    openTransfer: () => openTransfer(),
+    saveImport,
   });
-  installDropZone((data) => {
-    const items = captureDrop(data);
-    closeOpenDialog();
-    void load(() => dropSource(items)).then((opened) => opened && clearSourceFromUrl());
-  });
+  // One file dropped on a plan that can be edited is brought into it; anything else opens on its own.
+  const importsDrop = (): boolean => isEditable(store.get()) && !store.get().compare;
+  installDropZone(
+    (data) => {
+      const items = captureDrop(data);
+      const single = items.files.length === 1 && !items.entries.some((entry) => entry.isDirectory) ? items.files[0] : null;
+      if (single && importsDrop() && IMPORTABLE.test(single.name)) {
+        openTransfer(single);
+        return;
+      }
+      closeOpenDialog();
+      void load(() => dropSource(items)).then((opened) => opened && clearSourceFromUrl());
+    },
+    () =>
+      importsDrop()
+        ? { title: "Drop to bring it into this plan", text: "A Mermaid, markdown, CSV or JSON file. You review its cards before they are saved. A folder opens as its own plan." }
+        : null,
+  );
 
   /** Opens the plan the URL names, or the Open a plan dialog when it names none. */
   const openFromUrl = (): void => {

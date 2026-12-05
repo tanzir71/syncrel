@@ -97,7 +97,7 @@ export interface MapActions {
   /** Trace playback: Back, Play, Pause, Next and Exit. */
   trace?(command: TraceCommand): void;
   /** Comparing versions: Restore the older one, or go back to now. */
-  compare?(command: "restore" | "exit"): void;
+  compare?(command: "restore" | "exit" | "save"): void;
 }
 
 export const createMapView = (memory: MapMemory | null = null, actions: MapActions = { select: () => {} }): MapView => {
@@ -497,7 +497,7 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
     if (history === "undo") actions.undo?.();
     else if (history === "redo") actions.redo?.();
     const compare = target.closest<HTMLElement>("[data-compare-action]")?.dataset.compareAction;
-    if (compare === "restore" || compare === "exit") actions.compare?.(compare);
+    if (compare === "restore" || compare === "exit" || compare === "save") actions.compare?.(compare);
     const trace = target.closest<HTMLButtonElement>("[data-trace]");
     if (trace && !trace.disabled) actions.trace?.(trace.dataset.trace as TraceCommand);
     const add = target.closest<HTMLElement>("[data-quick-add]")?.dataset.quickAdd as EntityType | undefined;

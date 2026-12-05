@@ -136,7 +136,7 @@ interface Views {
   /** The playback bar's commands. */
   traceControl(command: TraceCommand): void;
   /** The compare banner's Restore and Back to now. */
-  compareControl(command: "restore" | "exit"): void;
+  compareControl(command: "restore" | "exit" | "save"): void;
 }
 
 const renderWorkspace = (regions: Regions, views: Views, state: AppState): void => {
@@ -230,7 +230,7 @@ const render = (regions: Regions, views: Views, state: AppState, previous: AppSt
     regions.banner.hidden = banner === "";
     // Editing controls carry data-edit; CSS hides them while the plan is read-only, and while
     // the map shows an older version.
-    regions.shell.dataset.editable = String(isEditable(state) && !(state.compare && state.compare.viewing !== null));
+    regions.shell.dataset.editable = String(isEditable(state) && !(state.compare && (state.compare.viewing !== null || state.compare.importing)));
   }
   if (changed(state, previous, ["graph", "source", "lens", "sync", "review", "agentOpen", "historyOpen"])) patch(regions.topbar, topBar(state));
   regions.framework.hidden = !state.graph;
@@ -377,6 +377,9 @@ const bindEvents = (root: HTMLElement, regions: Regions, store: Store, actions: 
     else if (action === "open-plan") {
       closeMenu(false);
       actions.openPlan();
+    } else if (action === "transfer") {
+      closeMenu(false);
+      actions.openTransfer?.();
     } else if (action === "search") actions.search?.();
     else if (action === "framework") actions.guide?.({ toggle: true });
     else if (action === "how-it-works") actions.guide?.({});
@@ -432,6 +435,10 @@ export interface ShellActions {
   exitCompare?(): void;
   /** Writes a version back as a new change; resolves whether it was saved. */
   restoreVersion?(id: number): Promise<boolean>;
+  /** Opens Import and export, from the plan menu. */
+  openTransfer?(): void;
+  /** Saves what was brought in, shown on the map. */
+  saveImport?(): void;
   /** Opens search; the shell fills this in itself. */
   search?(): void;
   /** Opens the framework guide (or closes it, with toggle); the shell fills this in itself. */
@@ -660,6 +667,7 @@ export const mountShell = (
       const compare = store.get().compare;
       if (!compare) return;
       if (command === "exit") actions.exitCompare?.();
+      else if (command === "save") actions.saveImport?.();
       else void actions.restoreVersion?.(compare.base);
     },
   };
