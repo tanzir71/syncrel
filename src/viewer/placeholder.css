@@ -1,36 +1,29 @@
-/* Temporary styles for the M0 placeholder pages. Replaced by tokens.css and base.css in M1. */
+/* Temporary layout for the placeholder pages, until the shell and the gallery replace them. */
 .placeholder-page {
-  margin: 0;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  font-family: "Inter", system-ui, sans-serif;
 }
 
 .placeholder-page main {
   flex: 1;
   display: grid;
   place-content: center;
-  gap: 8px;
-  padding: 24px;
+  gap: var(--space-8);
+  padding: var(--space-24);
   text-align: center;
 }
 
-.placeholder-page h1 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 600;
-}
-
 .placeholder-page p {
-  margin: 0;
-  font-size: 14px;
+  color: var(--text-secondary);
 }
 
 .build-stamp {
-  padding: 8px 16px;
-  font-family: "Geist Mono", ui-monospace, monospace;
+  padding: var(--space-8) var(--space-16);
+  font-family: var(--font-mono);
   font-variant-ligatures: none;
   font-size: 11px;
+  line-height: 16px;
+  color: var(--text-muted);
   text-align: right;
 }

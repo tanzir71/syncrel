@@ -1,4 +1,4 @@
-import "../viewer/styles/fonts.css";
+import "../viewer/styles/index.css";
 import "../viewer/placeholder.css";
 import { renderBuildStamp } from "../viewer/ui/build-stamp";
 
@@ -7,7 +7,7 @@ if (root) {
   document.body.classList.add("placeholder-page");
   root.outerHTML = `
     <main>
-      <h1>Syncrel component gallery</h1>
+      <h1 class="t-title-24">Syncrel component gallery</h1>
       <p>Every component and design token will be shown here.</p>
     </main>
     ${renderBuildStamp()}

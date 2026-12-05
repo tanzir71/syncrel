@@ -1,4 +1,4 @@
-import "./styles/fonts.css";
+import "./styles/index.css";
 import "./placeholder.css";
 import { renderBuildStamp } from "./ui/build-stamp";
 
@@ -7,7 +7,7 @@ if (root) {
   document.body.classList.add("placeholder-page");
   root.outerHTML = `
     <main>
-      <h1>Syncrel</h1>
+      <h1 class="t-title-24">Syncrel</h1>
       <p>The new Syncrel viewer is being built here.</p>
     </main>
     ${renderBuildStamp()}
