@@ -7,8 +7,8 @@
     "file": "assets/entity-card-DYGBiM0y.css",
     "src": "_entity-card-!~{008}~.js"
   },
-  "_entity-card-BYvzN8k6.js": {
-    "file": "assets/entity-card-BYvzN8k6.js",
+  "_entity-card-D1begpHY.js": {
+    "file": "assets/entity-card-D1begpHY.js",
     "name": "entity-card",
     "css": [
       "assets/entity-card-DYGBiM0y.css"
@@ -43,30 +43,30 @@
     ]
   },
   "app/index.html": {
-    "file": "assets/viewer-CYSt_AM-.js",
+    "file": "assets/viewer-BZGoBs16.js",
     "name": "viewer",
     "src": "app/index.html",
     "isEntry": true,
     "imports": [
       "_modulepreload-polyfill-B5Qt9EMX.js",
-      "_entity-card-BYvzN8k6.js",
+      "_entity-card-D1begpHY.js",
       "_framework-manager-CMRvlUMY.js"
     ],
     "dynamicImports": [
       "src/store/recent.ts"
     ],
     "css": [
-      "assets/viewer-BuVISXZU.css"
+      "assets/viewer-SIQThEhU.css"
     ]
   },
   "gallery/index.html": {
-    "file": "assets/gallery-CbpQ-uub.js",
+    "file": "assets/gallery-Cqu9EpuA.js",
     "name": "gallery",
     "src": "gallery/index.html",
     "isEntry": true,
     "imports": [
       "_modulepreload-polyfill-B5Qt9EMX.js",
-      "_entity-card-BYvzN8k6.js"
+      "_entity-card-D1begpHY.js"
     ],
     "css": [
       "assets/gallery-DBz8cY9D.css"
