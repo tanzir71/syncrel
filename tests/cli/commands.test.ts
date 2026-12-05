@@ -1,7 +1,8 @@
 import { cp, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { AGENTS_SECTION, SYNCREL, VIEWER_URL, WORKFLOW, hasAgentsSection, withAgentsSection } from "../../src/cli/agents";
 import { findPlanDir, readPlanFiles, shownPath } from "../../src/cli/folder";
 import { USAGE, run } from "../../src/cli/main";
 
@@ -179,14 +180,72 @@ describe("syncrel command line", () => {
     expect((await syncrel(dir, "next")).out).toContain(upNext);
   });
 
-  it("init starts a plan once and leaves an existing one alone", async () => {
+  it("init starts a plan and AGENTS.md once and leaves them alone after", async () => {
     const dir = await tempDir();
     const result = await syncrel(dir, "init", "--name", "Test plan");
-    expect(result).toMatchObject({ code: 0, out: "Started .syncrel/ for Test plan: plan.md, log.md, review.md and rules.md.\n" });
+    expect(result.code).toBe(0);
+    expect(result.out.split("\n")).toEqual([
+      "Started .syncrel/ for Test plan: plan.md, log.md, review.md and rules.md.",
+      'Wrote AGENTS.md with a "Keeping the plan" section that tells your agent how to keep the plan.',
+      `Next: ask your agent to plan, then open this folder in Syncrel to read and review it: ${VIEWER_URL}`,
+      "",
+    ]);
     const plan = await readFile(join(dir, ".syncrel", "plan.md"), "utf8");
     expect(plan).toContain("# Test plan");
+    const agents = await readFile(join(dir, "AGENTS.md"), "utf8");
+    expect(agents).toBe(`# Agent instructions\n\n${AGENTS_SECTION}`);
     expect((await syncrel(dir, "check")).code).toBe(0);
-    expect((await syncrel(dir, "init")).out).toBe(".syncrel/plan.md is already here. Nothing was changed.\n");
+    expect((await syncrel(dir, "init")).out).toBe('Already set up: .syncrel/plan.md and the "Keeping the plan" section of AGENTS.md. Nothing was changed.\n');
     expect(await readFile(join(dir, ".syncrel", "plan.md"), "utf8")).toBe(plan);
+    expect(await readFile(join(dir, "AGENTS.md"), "utf8")).toBe(agents);
+  });
+
+  it("init sets up at the top of the git repo and keeps what is already in AGENTS.md", async () => {
+    const dir = await tempDir();
+    await mkdir(join(dir, ".git"));
+    await writeFile(join(dir, "AGENTS.md"), "# Agents\r\n\r\nUse pnpm.\r\n");
+    const inner = join(dir, "packages", "web");
+    await mkdir(inner, { recursive: true });
+    const result = await syncrel(inner, "init");
+    expect(result.out).toContain(`Started ../../.syncrel/ for ${basename(dir)}:`);
+    expect(result.out).toContain('Added a "Keeping the plan" section to ../../AGENTS.md');
+    const agents = await readFile(join(dir, "AGENTS.md"), "utf8");
+    expect(agents.startsWith("# Agents\r\n\r\nUse pnpm.\r\n\r\n## Keeping the plan\r\n")).toBe(true);
+    expect(agents.split("## Keeping the plan")).toHaveLength(2);
+    expect((await syncrel(dir, "next")).code).toBe(0);
+  });
+
+  it("init --ci writes the checks workflow once", async () => {
+    const dir = await exampleRepo();
+    await writeFile(join(dir, "AGENTS.md"), "# Agents\n\n## Keeping the Plan\n\nOur own words.\n");
+    const result = await syncrel(dir, "init", "--ci");
+    expect(result.out.split("\n").slice(0, 2)).toEqual([
+      "Wrote .github/workflows/syncrel-check.yml: GitHub runs the plan checks whenever .syncrel/ changes.",
+      'Kept what was already here: .syncrel/plan.md and the "Keeping the plan" section of AGENTS.md.',
+    ]);
+    const workflow = await readFile(join(dir, ".github", "workflows", "syncrel-check.yml"), "utf8");
+    expect(workflow).toBe(WORKFLOW);
+    expect(workflow).toContain(`run: npx --yes github:tanzir71/syncrel check`);
+    expect(await readFile(join(dir, "AGENTS.md"), "utf8")).toBe("# Agents\n\n## Keeping the Plan\n\nOur own words.\n");
+    expect((await syncrel(dir, "init", "--ci")).out).toContain("Nothing was changed.");
+  });
+});
+
+describe("the AGENTS.md section", () => {
+  it("tells the agent to read review.md, keep the format, log each session and run the checks", () => {
+    expect(AGENTS_SECTION).toContain("reading `.syncrel/review.md`");
+    expect(AGENTS_SECTION).toContain("Keep `.syncrel/plan.md` in its format");
+    expect(AGENTS_SECTION).toContain("one entry per session at the top of `.syncrel/log.md`");
+    expect(AGENTS_SECTION).toContain(`Run \`${SYNCREL} check\` before you end the session`);
+  });
+
+  it("is added once, after what is there", () => {
+    expect(withAgentsSection(null)).toBe(`# Agent instructions\n\n${AGENTS_SECTION}`);
+    expect(withAgentsSection("  \n")).toBe(`# Agent instructions\n\n${AGENTS_SECTION}`);
+    const added = withAgentsSection("# Agents\n\nUse pnpm.\n\n\n");
+    expect(added).toBe(`# Agents\n\nUse pnpm.\n\n${AGENTS_SECTION}`);
+    expect(withAgentsSection(added ?? "")).toBeNull();
+    expect(hasAgentsSection("## keeping the plan  ")).toBe(true);
+    expect(hasAgentsSection("### Keeping the plan tidy")).toBe(false);
   });
 });

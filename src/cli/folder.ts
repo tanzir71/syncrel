@@ -26,6 +26,31 @@ export const findPlanDir = async (start: string): Promise<string | null> => {
   }
 };
 
+/** The top of the git repo `start` is in (the folder holding `.git`), or `start` itself outside one. */
+export const findRepoRoot = async (start: string): Promise<string> => {
+  let dir = resolve(start);
+  for (;;) {
+    try {
+      await stat(join(dir, ".git"));
+      return dir;
+    } catch {
+      // Not here; look one folder up.
+    }
+    const parent = dirname(dir);
+    if (parent === dir) return resolve(start);
+    dir = parent;
+  }
+};
+
+/** A file's text, or null when there is no such file. */
+export const readText = async (path: string): Promise<string | null> => ((await isFile(path)) ? readFile(path, "utf8") : null);
+
+/** Writes a file anywhere in the repo, making its folder when needed. */
+export const writeText = async (path: string, text: string): Promise<void> => {
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, text, "utf8");
+};
+
 /** The plan's markdown files, keyed as the viewer keys them: "plan.md", "specs/SR-14-usage-billing.md". */
 export const readPlanFiles = async (planDir: string): Promise<Record<string, string>> => {
   const files: Record<string, string> = {};
@@ -41,11 +66,7 @@ export const readPlanFiles = async (planDir: string): Promise<Record<string, str
 };
 
 /** Writes one file of the plan, making its folder when needed. */
-export const writePlanFile = async (planDir: string, path: string, text: string): Promise<void> => {
-  const target = join(planDir, ...path.split("/"));
-  await mkdir(dirname(target), { recursive: true });
-  await writeFile(target, text, "utf8");
-};
+export const writePlanFile = (planDir: string, path: string, text: string): Promise<void> => writeText(join(planDir, ...path.split("/")), text);
 
 /** A path as a person types it from `cwd`, with forward slashes. */
 export const shownPath = (cwd: string, path: string): string => relative(cwd, path).split(sep).join("/") || ".";

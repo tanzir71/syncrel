@@ -9,10 +9,12 @@ import { parsePlan, setTaskState, writeNewPlan } from "../format/plan";
 import { noteDate, parseReview, writeNewReview } from "../format/review";
 import { writeDefaultRules } from "../format/rules";
 import { fromSource, toSource } from "../format/source";
+import { listWords } from "../model/framework-copy";
 import { graphFromFolder } from "../model/graph";
 import { type PlacedTask, nextTask, progressOf } from "../model/progress";
 import type { PlanGraph } from "../model/types";
-import { PLAN_DIR, findPlanDir, isFile, readPlanFiles, shownPath, writePlanFile } from "./folder";
+import { AGENTS_FILE, VIEWER_URL, WORKFLOW, WORKFLOW_FILE, withAgentsSection } from "./agents";
+import { PLAN_DIR, findPlanDir, findRepoRoot, isFile, readPlanFiles, readText, shownPath, writePlanFile, writeText } from "./folder";
 
 export interface Io {
   /** Where the command runs. */
@@ -49,21 +51,60 @@ const json = (io: Io, value: unknown): void => io.out(`${JSON.stringify(value, n
 
 // ---------- init ----------
 
+/**
+ * Sets a repo up for Syncrel, at the top of its git repo: .syncrel/ from the templates, the
+ * "Keeping the plan" section of AGENTS.md and, with --ci, the checks workflow. Anything already
+ * there is kept as it is, so running it again changes nothing.
+ */
 export const init = async (io: Io, flags: Flags): Promise<number> => {
-  const dir = join(io.cwd, PLAN_DIR);
-  if (await isFile(join(dir, "plan.md"))) {
-    io.out(`${PLAN_DIR}/plan.md is already here. Nothing was changed.\n`);
+  const root = await findRepoRoot(io.cwd);
+  const where = (path: string) => shownPath(io.cwd, join(root, ...path.split("/")));
+  const dir = join(root, PLAN_DIR);
+  const changed: string[] = [];
+  const kept: string[] = [];
+
+  if (await isFile(join(dir, "plan.md"))) kept.push(where(`${PLAN_DIR}/plan.md`));
+  else {
+    const name = typeof flags.name === "string" && flags.name.trim() ? flags.name.trim() : basename(root);
+    const files: Record<string, string> = {
+      "plan.md": writeNewPlan(name),
+      "log.md": writeNewLog(),
+      "review.md": writeNewReview(),
+      "rules.md": writeDefaultRules(),
+    };
+    for (const [path, text] of Object.entries(files)) if (!(await isFile(join(dir, path)))) await writePlanFile(dir, path, text);
+    changed.push(`Started ${where(PLAN_DIR)}/ for ${name}: plan.md, log.md, review.md and rules.md.`);
+  }
+
+  const agentsPath = join(root, AGENTS_FILE);
+  const agents = await readText(agentsPath);
+  const withSection = withAgentsSection(agents);
+  if (withSection === null) kept.push(`the "Keeping the plan" section of ${where(AGENTS_FILE)}`);
+  else {
+    await writeText(agentsPath, withSection);
+    changed.push(
+      agents === null
+        ? `Wrote ${where(AGENTS_FILE)} with a "Keeping the plan" section that tells your agent how to keep the plan.`
+        : `Added a "Keeping the plan" section to ${where(AGENTS_FILE)} that tells your agent how to keep the plan.`,
+    );
+  }
+
+  if (flags.ci) {
+    const workflowPath = join(root, ...WORKFLOW_FILE.split("/"));
+    if (await isFile(workflowPath)) kept.push(where(WORKFLOW_FILE));
+    else {
+      await writeText(workflowPath, WORKFLOW);
+      changed.push(`Wrote ${where(WORKFLOW_FILE)}: GitHub runs the plan checks whenever .syncrel/ changes.`);
+    }
+  }
+
+  if (!changed.length) {
+    io.out(`Already set up: ${listWords(kept)}. Nothing was changed.\n`);
     return 0;
   }
-  const name = typeof flags.name === "string" && flags.name.trim() ? flags.name.trim() : basename(io.cwd);
-  const files: Record<string, string> = {
-    "plan.md": writeNewPlan(name),
-    "log.md": writeNewLog(),
-    "review.md": writeNewReview(),
-    "rules.md": writeDefaultRules(),
-  };
-  for (const [path, text] of Object.entries(files)) if (!(await isFile(join(dir, path)))) await writePlanFile(dir, path, text);
-  io.out(`Started ${PLAN_DIR}/ for ${name}: plan.md, log.md, review.md and rules.md.\n`);
+  if (kept.length) changed.push(`Kept what was already here: ${listWords(kept)}.`);
+  changed.push(`Next: ask your agent to plan, then open this folder in Syncrel to read and review it: ${VIEWER_URL}`);
+  lines(io, changed);
   return 0;
 };
 

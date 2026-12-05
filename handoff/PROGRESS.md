@@ -6,7 +6,7 @@ Live site: https://tanzir71.github.io/syncrel/app/ (the viewer) and https://tanz
 
 ## Questions for the owner
 
-None open.
+- **2. `npx syncrel` needs syncrel on npm** (asked 2026-12-06, M10.2). The design and ARCHITECTURE.md §10 say `npx syncrel init` and `npx syncrel check`, but there is no `syncrel` package on npm yet, so those commands fail today. If someone else later published a package with that name, they would run that instead. For now, everything the command line writes into a repo (the AGENTS.md section and the `--ci` workflow) says `npx github:tanzir71/syncrel …`, which works once `redesign` is merged into `master`. It is one line to change (`SYNCREL` in `src/cli/agents.ts`). The viewer's "Start a plan in a repo" box still shows the design's `npx syncrel init`. Would you like to publish `syncrel` to npm (I won't do that without you), or should the viewer show `npx github:tanzir71/syncrel init` instead?
 
 Answered:
 

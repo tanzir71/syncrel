@@ -11,7 +11,8 @@ export const USAGE = `Syncrel keeps a plan in .syncrel/ next to your code, for y
 Usage: syncrel <command> [options]
 
 Commands:
-  init [--name <plan name>]   Start .syncrel/ with a plan, a log, review notes and rules
+  init [--name <name>] [--ci]  Start .syncrel/ and the AGENTS.md section that tells your agent
+                              how to keep the plan; --ci adds a GitHub workflow for the checks
   next [--json]               The task to work on: its phase, card, spec and done-when list
   check [--json]              Run the plan's rules; exits with 1 when one fails
   done <task-id>              Tick a task in plan.md, for example: syncrel done 2.4
@@ -25,7 +26,7 @@ Run it anywhere inside a repo that has a .syncrel/ folder.
 type Option = { type: "string" | "boolean" };
 
 const OPTIONS: Record<string, Record<string, Option>> = {
-  init: { name: { type: "string" } },
+  init: { name: { type: "string" }, ci: { type: "boolean" } },
   next: { json: { type: "boolean" } },
   check: { json: { type: "boolean" } },
   done: {},
