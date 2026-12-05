@@ -21,5 +21,5 @@ ${t.next.map(o=>`- ${o}`).join(`
 
 ## Reader feedback
 ${t.poll}
-`;export{x as F,Me as S,V as a,Fe as b,v as c,Le as d,Pe as e,S as f,Ee as g,E as m,F as v};
-//# sourceMappingURL=framework-manager-CMRvlUMY.js.map
+`;export{x as F,Me as S,S as a,Fe as b,v as c,Le as d,Pe as e,V as f,Ee as g,E as m,F as v};
+//# sourceMappingURL=framework-manager-DA3YRgzu.js.map
