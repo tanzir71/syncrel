@@ -68,7 +68,22 @@ const MILESTONE_ROUTES = {
     },
   ],
   M6: [
-    { name: "fields", path: "app/?example=q3-product-strategy&lens=fields" },
+    { name: "fields", path: "app/?example=q3-product-strategy&lens=fields&card=F1" },
+    {
+      name: "fields-why",
+      path: "app/?example=q3-product-strategy&lens=fields&card=F1",
+      setup: async (page) => {
+        await page.locator('[data-score-tip="F4"]').hover();
+        await page.locator(".fields-tip").waitFor();
+      },
+    },
+    {
+      name: "fields-all-inputs",
+      path: "app/?example=q3-product-strategy&lens=fields&card=F2",
+      setup: async (page) => {
+        await page.getByRole("button", { name: "All inputs" }).click();
+      },
+    },
     { name: "roadmap", path: "app/?example=q3-product-strategy&lens=roadmap" },
   ],
   M7: [

@@ -5,7 +5,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 ## STATUS
 
 ```
-Current milestone: M6
+Current milestone: M7
 Last completed task: M6.2
 Live site: https://tanzir71.github.io/syncrel/app/
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
@@ -177,7 +177,7 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
   - the unscored count in the toolbar;
   - score hover "Why #2?" in plain words with "Show the math";
   - editable cells that write through the writer.
-- [x] **M6.2** Roadmap (`03-roadmap.png`):
+- [x] **M6.2** Roadmap (`03-roadmap.png`): `d159fb7`
   - Now, Next and Later with shape markers and capacity bars in person-weeks;
   - lanes from impacts;
   - drag between cells writes `horizon`;

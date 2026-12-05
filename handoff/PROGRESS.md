@@ -14,6 +14,47 @@ Answered:
 
 ## Entries
 
+### M6. Fields and Roadmap lenses · 2026-12-06
+- Live links to try:
+  - Fields: https://tanzir71.github.io/syncrel/app/?example=q3-product-strategy&lens=fields. Hover a score to see why it ranks there, or switch to All inputs.
+  - Roadmap: https://tanzir71.github.io/syncrel/app/?example=q3-product-strategy&lens=roadmap. Drag a card to another horizon in its lane, or focus it and press Alt with an arrow key.
+- What works now:
+  - **Fields.** Every feature is a row in a sheet, grouped by impact and sorted best value first.
+    - Each row says in one sentence why it ranks where it does, for example "Reaches many people and helps a lot, for 24 weeks of work".
+    - Hovering or focusing a score opens "Why #2?" with Show the math.
+    - Group, Sort and Status menus change the view. All inputs shows the framework's questions as columns in plain words, and you can edit them in place.
+    - Add field adds a column of your own to the Cards table. Features with no score say "Score it", which asks the first question in the inspector.
+  - **Roadmap.** Now, Next and Later run across. Each impact is a lane, and each card shows its value and its work in person-weeks.
+    - Each horizon shows its load against capacity, for example "24 / 40 pw", and turns red with a note when it is over.
+    - Capacity is one line in the frontmatter. You can change it in the toolbar.
+    - Dragging a card to another horizon in its lane writes its `horizon`. Alt and the left or right arrow do the same from the keyboard.
+    - Blocking links are drawn as dashed red "Blocks" arrows. A check under the blocked card says whether it is sequenced after its blocker.
+    - Cards with no horizon wait in a tray under the board. Share view link copies the address of the view.
+  - Tests: 477 unit tests and 43 Playwright tests. The viewer chunk is 268.1 kB of the 350 kB budget.
+- Choices made where the design was not explicit:
+  - **Fields (M6.1):**
+    - No row checkboxes. Nothing in the design acts on several rows at once, so a checkbox would do nothing. Clicking a row selects its card.
+    - "Why it ranks here" uses the Score tab's plain words. So impact 1 reads "a fair amount"; the picture says "helps a little" for Inline spec polls.
+    - Reach reads "many people" from two thirds of the widest reach and "some people" from one third. Below that, the sentence leads with how much it helps.
+    - All inputs headers are People reached, Helps each, How sure and Work. Answers show in words (A lot, Fairly sure, 24 weeks). Editing a cell shows what `plan.md` holds (2, 80%, 24).
+    - Add field adds an empty column to the Cards table and switches to All inputs. The plan's own fields come after the framework's.
+    - Rename a card with a double-click or F2. Enter saves and Esc puts the old name back.
+    - The score tip opens on hover or keyboard focus. A click keeps it open, and Esc closes it.
+    - The framework bar's Layout menu shows only on the map, as in screens 02 and 03.
+  - **Roadmap (M6.2):**
+    - Capacity is a `capacity:` line in the frontmatter, in person-weeks per horizon. Plans without one use 40 pw, the design's number. The line is written only when you change it.
+    - Load counts each card's work. Features with no work answer read "not estimated" and are named in the horizon's hover text.
+    - A card drags only within its own lane, because the lane comes from its impact link and a drop writes only `horizon`. The inspector's "When" menu still works too.
+    - The checks read "Sequenced after its blocker" (green, with a tick), "Same horizon as its blocker" and "Planned before its blocker" (red, with a warning sign). A blocker that is done no longer counts.
+    - The inspector stays closed on the roadmap until a card is chosen, as in screen 03. Esc closes it again.
+    - Cards with no horizon wait in "Not on the roadmap yet" under the board.
+    - Share view link shows for examples and GitHub plans only. A plan opened from a folder has no address others can open, so M9's share menu will explain that case.
+    - The toolbar counts the 5 cards actually placed. The design says 6, which its own board doesn't add up to.
+- Not checked by hand: dragging on the roadmap with a real repo folder in Chrome. The tests use a stand-in folder.
+- Screenshots: progress/M6/fields.png, progress/M6/fields-why.png, progress/M6/fields-all-inputs.png, progress/M6/roadmap.png
+- Commits: 31c5614..d159fb7
+- Blocked or deferred: none.
+
 ### M5. Map extras: first run, guide, matrix, source and trace · 2026-12-06
 - Live links to try:
   - First run: https://tanzir71.github.io/syncrel/app/?example=empty
