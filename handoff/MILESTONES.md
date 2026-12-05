@@ -6,7 +6,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 
 ```
 Current milestone: M10
-Last completed task: M10.3
+Last completed task: M10.4
 Live site: https://tanzir71.github.io/syncrel/app/
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
 Blocked tasks: none
@@ -248,8 +248,8 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
 
 - [x] **M10.1** Add the `bin/syncrel.mjs` package entry, `vite.cli.config.ts`, and a `prepare` script that builds `dist-cli/`. Commands: `init`, `next`, `check`, `done`, `log`, `review` (ARCHITECTURE.md §10). Unit tests run against temporary copies of the examples. `9f5f023`
 - [x] **M10.2** `init` writes `.syncrel/` from templates and the AGENTS.md section. `init --ci` writes `.github/workflows/syncrel-check.yml`. `ef461bf`
-- [x] **M10.3** `mcp`: a JSON-RPC stdio server with the tools listed in ARCHITECTURE.md §10, tested with recorded requests.
-- [ ] **M10.4** WebMCP registration in the viewer when `navigator.modelContext` exists; otherwise do nothing.
+- [x] **M10.3** `mcp`: a JSON-RPC stdio server with the tools listed in ARCHITECTURE.md §10, tested with recorded requests. `00d5de1`
+- [x] **M10.4** WebMCP registration in the viewer when `navigator.modelContext` exists; otherwise do nothing.
 - [ ] **M10.5** Docs: `docs/agents.md`, explaining how an agent keeps a plan, with copy-paste snippets for Claude Code, Codex and Cursor.
 
 **Done when:** `npx github:tanzir71/syncrel#redesign init` works in an empty temporary repo (note the exact command in PROGRESS.md for the owner to try).

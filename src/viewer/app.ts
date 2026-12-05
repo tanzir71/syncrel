@@ -20,6 +20,7 @@ import { closeOpenDialog, showOpenDialog } from "./open/open-dialog";
 import { createVersions, outsideAuthor } from "./history/controller";
 import { isEditable } from "./shell/banner";
 import type { PendingImport } from "./transfer/transfer-dialog";
+import type { ModelContext } from "./webmcp";
 import { mountShell } from "./shell/shell";
 import { DEFAULT_LENS, readViewState, sourceKey, viewSearch } from "./url-state";
 
@@ -430,6 +431,14 @@ export const startViewer = (element: HTMLElement): Viewer => {
     openTransfer: () => openTransfer(),
     saveImport,
   });
+  // WebMCP: a browser that offers navigator.modelContext gets the plan's tools, loaded as their own chunk.
+  const modelContext = (navigator as Navigator & { modelContext?: ModelContext }).modelContext;
+  if (modelContext) {
+    void import("./webmcp").then(
+      (module) => module.registerWebMcp(modelContext, { store, files: () => texts, approve, sendBack }),
+      () => undefined,
+    );
+  }
   // One file dropped on a plan that can be edited is brought into it; anything else opens on its own.
   const importsDrop = (): boolean => isEditable(store.get()) && !store.get().compare;
   installDropZone(
