@@ -6,7 +6,7 @@
 import type { EntityType, FrameworkId } from "../domain/types";
 import { setFrontmatterValue } from "../format/frontmatter";
 import { addEdge, addNode, removeEdge, removeNode, setMapBlockText, setNodeLabel, setNodeType } from "../format/mermaid";
-import { addCardRow, parsePlanSource, removeCardRow, setCardCell } from "../format/plan";
+import { addCardColumn, addCardRow, parsePlanSource, removeCardRow, setCardCell } from "../format/plan";
 import { fromSource, toSource } from "../format/source";
 import type { MapBlock, PlanFile, RelationKind, SourceText } from "../format/types";
 
@@ -188,3 +188,16 @@ export const removeCard = (id: string): PlanEdit =>
     },
     (source, plan) => removeCardRow(source, plan, id),
   );
+
+/** Adds a field: one more column in the cards table, empty on every row. */
+export const addField = (name: string): PlanEdit =>
+  edit((source, plan) => {
+    const column = name.trim();
+    if (!column) throw new EditConflict("A field needs a name.");
+    if (/[|\n]/.test(column)) throw new EditConflict("A field name can't contain a | or a line break.");
+    if (!plan.cards) throw new EditConflict("plan.md has no cards table yet. Add a card first.");
+    if (plan.cards.columns.some((existing) => existing.toLowerCase() === column.toLowerCase())) {
+      throw new EditConflict(`The cards table already has a ${column} field.`);
+    }
+    return addCardColumn(source, plan, column);
+  });

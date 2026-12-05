@@ -184,6 +184,7 @@ export const buildGraph = (files: PlanFiles): PlanGraph => {
     rules: effectiveRules(files.rules ?? null),
     scores: scoreCards(cards, links, framework),
     issues,
+    columns: plan.cards?.columns ?? [],
     ...(plan.map ? { mapText: mapTextOf(plan) } : {}),
   };
 };

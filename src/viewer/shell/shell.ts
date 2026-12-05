@@ -14,6 +14,7 @@ import { showsFirstRun } from "../map/first-run";
 import { type MapMemory, type MapView, createMapView } from "../map/map-view";
 import { type OutlineView, createOutlineView } from "../outline/outline-view";
 import { type InspectorView, createInspectorView } from "../inspector/inspector-view";
+import { type FieldsView, createFieldsView } from "../fields/fields-view";
 import { type SourcePanel, createSourcePanel } from "../map/source-view";
 import { type NewLink } from "../../model/edits";
 import { newCardLabel, quickAddOptions, relationBetween } from "../edit/quick-add";
@@ -89,6 +90,8 @@ interface Views {
   mapMemory: MapMemory | null;
   outline: OutlineView;
   inspector: InspectorView;
+  /** The Fields lens: it keeps its grouping, sort, filter and columns. */
+  fields: FieldsView;
   /** The Mermaid source beside the map, while it is open. */
   source: SourcePanel | null;
   /** Makes the source panel when the split opens. */
@@ -137,6 +140,14 @@ const renderWorkspace = (regions: Regions, views: Views, state: AppState): void 
     views.mapMemory = views.map.memory();
     views.map.destroy();
     views.map = null;
+  }
+  if (state.graph && state.lens === "fields") {
+    if (regions.workspace.firstElementChild !== views.fields.element) {
+      closeMenuWithin(regions.workspace);
+      regions.workspace.replaceChildren(views.fields.element);
+    }
+    views.fields.update(state);
+    return;
   }
   patch(regions.workspace, lensView(state));
 };
@@ -453,6 +464,15 @@ export const mountShell = (
     mapMemory: null,
     outline,
     inspector,
+    fields: createFieldsView({
+      select,
+      edit,
+      addFeature: () => add("feature", undefined),
+      scoreIt: (id) => {
+        inspector.beginScoring(id);
+        store.set({ selected: id });
+      },
+    }),
     source: null,
     makeSource: () => createSourcePanel({ edit }),
     select,

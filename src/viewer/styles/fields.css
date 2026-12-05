@@ -1,0 +1,547 @@
+/* ---------- Fields lens (screen 02, Figma 15:606) ---------- */
+/* A toolbar, the features as a white sheet on the workspace with 16px margins, and a status
+   line along the bottom. */
+
+.fields {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-workspace);
+}
+
+.fields-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 49px;
+  padding: 0 var(--space-16);
+  border-bottom: 1px solid var(--line-default);
+  background: var(--bg-panel);
+  flex-wrap: wrap;
+}
+
+.fields-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.fields-count {
+  margin-right: var(--space-4);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.fields-toolbar .menu-anchor {
+  position: relative;
+}
+
+.fields-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 var(--space-8);
+  border: 1px solid var(--line-default);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.fields-tool:hover,
+.fields-tool[aria-expanded="true"] {
+  background: var(--bg-hover);
+}
+
+.fields-tool .icon {
+  color: var(--text-secondary);
+}
+
+.fields-menu {
+  min-width: 200px;
+}
+
+.fields-segments {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--line-default);
+  background: var(--bg-panel);
+}
+
+.fields-segment {
+  height: 22px;
+  padding: 0 var(--space-8);
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.fields-segment:hover {
+  background: var(--bg-hover);
+}
+
+.fields-segment[aria-pressed="true"] {
+  background: var(--bg-inverse);
+  color: var(--text-inverse);
+}
+
+.fields-spacer {
+  flex: 1;
+}
+
+.fields-unscored {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 var(--space-8);
+  border: 1px dashed var(--line-strong);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.fields-unscored:hover {
+  background: var(--bg-hover);
+}
+
+.fields-unscored-count {
+  font-weight: 500;
+}
+
+.fields-unscored-why {
+  color: var(--text-muted);
+}
+
+.fields-add-field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.fields-add-field .fields-input {
+  width: 160px;
+  height: 28px;
+}
+
+/* ---------- The sheet ---------- */
+
+.fields-scroll {
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-16);
+}
+
+.fields-sheet-wrap {
+  position: relative;
+}
+
+.fields-sheet {
+  width: 100%;
+  border: 1px solid var(--line-default);
+  border-collapse: collapse;
+  background: var(--bg-panel);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.fields-sheet th,
+.fields-sheet td {
+  padding: 0 var(--space-12);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.fields-sheet thead th {
+  height: 34px;
+  border-bottom: 1px solid var(--line-default);
+  color: var(--text-secondary);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.fields-sheet thead .fields-col-card {
+  padding-left: 28px;
+}
+
+.fields-col-card { width: 366px; }
+.fields-col-status { width: 110px; }
+.fields-col-score { width: 150px; }
+.fields-sheet.is-all .fields-col-card { width: 240px; }
+.fields-sheet.is-all .fields-col-score { width: 112px; }
+
+.fields-sheet thead .fields-col-score {
+  background: var(--bg-sunken);
+}
+
+.fields-th {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.fields-help {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.fields-help:hover {
+  color: var(--text-primary);
+}
+
+/* Group rows: the impact (or status) the features below sit under. */
+.fields-group th {
+  height: 34px;
+  padding: 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-weight: 400;
+}
+
+.fields-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  height: 34px;
+  padding: 0 var(--space-12);
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+}
+
+.fields-group-toggle:hover {
+  background: var(--bg-hover);
+}
+
+.fields-chevron {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.fields-group-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-right: var(--space-4);
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.fields-group-name.tone-impact {
+  color: var(--entity-impact-text);
+}
+
+.fields-group-count {
+  color: var(--text-muted);
+}
+
+/* Feature rows. The selected one gets the hover fill and an ink bar on its left edge. */
+.fields-row td {
+  height: 44px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.fields-row {
+  cursor: pointer;
+}
+
+.fields-row:hover td {
+  background: var(--bg-canvas);
+}
+
+.fields-row.is-selected td {
+  background: var(--bg-hover);
+}
+
+.fields-row.is-selected td:first-child {
+  box-shadow: inset 2px 0 0 var(--text-primary);
+}
+
+.fields-card {
+  padding-left: 28px !important;
+}
+
+/* The name gives way before the Blocked chip does. */
+.fields-card-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  max-width: 326px;
+  min-width: 0;
+}
+
+.fields-sheet.is-all .fields-card-line {
+  max-width: 200px;
+}
+
+.fields-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 2px 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  text-align: left;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.fields-blocked {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  margin-left: var(--space-4);
+  padding: 1px 5px;
+  background: var(--state-danger-tint);
+  color: var(--state-danger);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  vertical-align: middle;
+}
+
+.fields-status-button,
+.fields-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 24px;
+  margin-left: -6px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.fields-status-button .fields-chevron {
+  opacity: 0;
+}
+
+.fields-status-button:hover,
+.fields-cell:hover {
+  border-color: var(--line-default);
+  background: var(--bg-panel);
+}
+
+.fields-status-button:hover .fields-chevron,
+.fields-status-button:focus-visible .fields-chevron,
+.fields-status-button[aria-expanded="true"] .fields-chevron {
+  opacity: 1;
+}
+
+.fields-status .status {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.fields-empty {
+  color: var(--text-placeholder);
+}
+
+.fields-input {
+  width: 100%;
+  min-width: 80px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--text-primary);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+}
+
+.fields-name-input {
+  flex: 1;
+  width: auto;
+}
+
+/* Score: "#1 800" and the meter; unscored cards ask to be scored. */
+.fields-score-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  margin-left: -6px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary);
+}
+
+.fields-score-button:hover,
+.fields-score-button.is-open {
+  border-color: var(--line-default);
+}
+
+.fields-rank {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 12px;
+}
+
+.fields-score-value {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.fields-score-it {
+  display: inline-flex;
+  white-space: nowrap;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border: 1px dashed var(--line-strong);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.fields-score-it:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.fields-needs {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.fields-why {
+  min-width: 240px;
+  color: var(--text-secondary);
+}
+
+.fields-sheet.is-all .fields-why {
+  min-width: 160px;
+  padding-top: var(--space-6);
+  padding-bottom: var(--space-6);
+}
+
+.fields-new td {
+  height: 36px;
+  padding: 0;
+}
+
+.fields-new-button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  width: 100%;
+  height: 36px;
+  padding: 0 var(--space-12) 0 44px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+}
+
+.fields-new-button .icon {
+  margin-left: -20px;
+}
+
+.fields-new-button:hover {
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+.fields-message td {
+  height: 64px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+/* "Why #2?": the score in words, under the score. Hover shows it; a click keeps it. */
+.fields-tip {
+  position: absolute;
+  z-index: 5;
+  width: 256px;
+  padding: 10px;
+  background: var(--bg-inverse);
+  color: var(--text-inverse);
+  font-size: 12px;
+  line-height: 16px;
+  box-shadow: var(--shadow-popover);
+}
+
+.fields-tip-title {
+  margin-bottom: var(--space-4);
+  font-weight: 500;
+}
+
+.fields-tip-math {
+  margin-top: var(--space-6);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.fields-tip-link {
+  margin-top: var(--space-4);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-inverse);
+  font-size: 12px;
+  line-height: 16px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.fields-tip-link:focus-visible {
+  outline-color: var(--text-inverse);
+}
+
+.fields-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+  min-height: 33px;
+  padding: 0 var(--space-16);
+  border-top: 1px solid var(--line-default);
+  background: var(--bg-panel);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}

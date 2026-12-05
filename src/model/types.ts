@@ -168,4 +168,6 @@ export interface PlanGraph {
   issues: FormatIssue[];
   /** The Map block's text, when plan.md has one. */
   mapText?: MapText;
+  /** The cards table's columns, in order, as written. */
+  columns?: string[];
 }

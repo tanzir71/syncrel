@@ -47,6 +47,8 @@ export interface InspectorView {
   tick(now?: number): void;
   /** Opens the card's name for typing as soon as it shows. */
   beginRename(id: string): void;
+  /** Shows the card's Score tab and asks its first unanswered question as soon as it shows. */
+  beginScoring(id: string): void;
 }
 
 /** A selector that finds the same control after a re-render. */
@@ -75,6 +77,9 @@ export const createInspectorView = (actions: InspectorActions): InspectorView =>
   let focusRename = false;
   /** The Score question being answered, by input key. */
   let answering: string | null = null;
+  /** The card whose first unanswered question should be asked when it shows. */
+  let scoring: string | null = null;
+  let focusAnswer = false;
   let confirmRemove = false;
   /** What is typed or chosen in inputs, kept across re-renders of the same card. */
   let drafts = new Map<string, string>();
@@ -115,6 +120,13 @@ export const createInspectorView = (actions: InspectorActions): InspectorView =>
       drafts = new Map();
       if (renaming !== card.id) renaming = null;
     }
+    if (scoring === card.id) {
+      scoring = null;
+      const first = graph.scores[card.id]?.inputs.find((input) => input.answer === "");
+      chosen = "score";
+      answering = first?.key ?? null;
+      focusAnswer = answering !== null;
+    }
     const scroll = sameCard ? (element.querySelector(".inspector-body")?.scrollTop ?? 0) : 0;
     shownCard = card.id;
     source = sourceLineOf(card, graph, state.sync);
@@ -150,7 +162,12 @@ export const createInspectorView = (actions: InspectorActions): InspectorView =>
     }
     const body = element.querySelector<HTMLElement>(".inspector-body");
     if (body) body.scrollTop = scroll;
-    if (editing.renaming && focusRename) {
+    if (focusAnswer && answering) {
+      focusAnswer = false;
+      const input = element.querySelector<HTMLInputElement>(`[data-answer-input="${CSS.escape(answering)}"]`);
+      input?.focus();
+      input?.select();
+    } else if (editing.renaming && focusRename) {
       focusRename = false;
       const input = element.querySelector<HTMLInputElement>(".inspector-title-input");
       input?.focus();
@@ -369,5 +386,10 @@ export const createInspectorView = (actions: InspectorActions): InspectorView =>
     if (state?.selected === id) render();
   };
 
-  return { element, update, tick, beginRename };
+  const beginScoring = (id: string) => {
+    scoring = id;
+    if (state?.selected === id) render();
+  };
+
+  return { element, update, tick, beginRename, beginScoring };
 };

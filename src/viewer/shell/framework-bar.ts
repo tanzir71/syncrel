@@ -66,11 +66,9 @@ export const frameworkBar = (state: AppState): string => {
       })}>${icon("framework", { size: 14 })}<span class="framework-name">${esc(name)}</span>${icon("chevronDown", { size: 14 })}</button>
       <span class="framework-does${none ? " is-none" : ""}" id="framework-does">${esc(does)}</span>
       ${none ? "" : `<button type="button" class="btn btn-ghost framework-how" data-action="how-it-works">${icon("help", { size: 14 })}<span>How it works</span></button>`}
-      <span class="bar-divider" aria-hidden="true"></span>
-      ${layoutMenu(state.layout)}
       ${
         state.lens === "map"
-          ? `<span class="bar-divider" aria-hidden="true"></span><button${attrs({
+          ? `<span class="bar-divider" aria-hidden="true"></span>${layoutMenu(state.layout)}<span class="bar-divider" aria-hidden="true"></span><button${attrs({
               type: "button",
               class: "source-toggle",
               "data-action": "source",
