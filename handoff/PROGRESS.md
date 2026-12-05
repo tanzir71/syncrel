@@ -2,27 +2,20 @@
 
 Claude Code adds one entry here when each milestone closes, newest first. Screenshots go in `handoff/progress/M<n>/`.
 
-Live site: https://tanzir71.github.io/syncrel/ (available once M0 is done)
+Live site: https://tanzir71.github.io/syncrel/app/ (the viewer) and https://tanzir71.github.io/syncrel/gallery/ (the components). Published with `npm run deploy` after each task.
 
 ## Questions for the owner
 
-### 1. GitHub Pages is not available while the repo is private (2026-12-05, blocks M0.3 and M0.4)
+None open.
 
-`gh api -X POST repos/tanzir71/syncrel/pages -f build_type=workflow` answered: "Your current plan does not support GitHub Pages for this repository." The repo is private and the account is on the free plan, which only serves Pages from public repos. Changing visibility or the plan is a repository setting beyond the M0 Pages steps, so it is your call.
+Answered:
 
-Pick one:
-
-- **Make the repo public (free).** Settings → General → Danger Zone → Change repository visibility → Public. This also lets `npx github:tanzir71/syncrel#redesign init` work for other people later (M10).
-- **Keep it private and upgrade to GitHub Pro.** Pages then works for this private repo, but the site itself is still public.
-
-Then either tell Claude Code to carry on with M0.3 (it runs the two `gh api` calls), or click it yourself: Settings → Pages → Source: GitHub Actions, then Settings → Environments → github-pages → Deployment branches → add `redesign`.
-
-Until then every push still runs the tests, the build and the bundle check in the "Deploy to GitHub Pages" workflow; only the `configure-pages` step fails, so the runs show red.
+- **1. GitHub Pages while the repo was private** (asked and answered 2026-12-05). You made the repo public and asked for a deploy without GitHub Actions. `npm run deploy` now builds the site on this machine and publishes it to the `gh-pages` branch, which Pages serves. The Actions workflow is gone.
 
 ## Entries
 
 ### M3. Viewer shell and opening plans · 2026-12-05
-- Live (once Pages is on, question 1): `/app/`, `/app/?example=q3-product-strategy`, `/app/?example=q3-product-strategy&lens=roadmap&card=F1`, `/app/?src=gh:<owner>/<repo>` for any public repo with a `.syncrel/` folder. Locally: `npm run build && npm run preview`, then the same paths.
+- Live: https://tanzir71.github.io/syncrel/app/, https://tanzir71.github.io/syncrel/app/?example=q3-product-strategy, https://tanzir71.github.io/syncrel/app/?example=q3-product-strategy&lens=roadmap&card=F1, and `/app/?src=gh:<owner>/<repo>` for any public repo with a `.syncrel/` folder. Locally: `npm run build && npm run preview`, then the same paths.
 - What works now:
   - The shell: top bar (plan menu, lens tabs with their counts, sync pill, Share, search), the framework bar ("Planning with RICE ranks features by value for the effort · How it works", Layout, and the type legend that doubles as the filter), and outline 232px | workspace | inspector 328px. The lenses are still placeholders; the map arrives in M4.
   - Open a plan (`10-open-a-plan.png`): choose your repo folder (Chrome and Edge), load a public GitHub repo, copy `npx syncrel init`, open an example, reopen a recent folder, or drop a `.syncrel` folder, a `PLAN.md` or a `.mmd` file anywhere on the page.
@@ -41,7 +34,7 @@ Until then every push still runs the tests, the build and the bundle check in th
 - Blocked or deferred: none in M3. M0.3 and M0.4 still wait for question 1.
 
 ### M2. The .syncrel file format · 2026-12-05
-- Live: nothing new to look at; M2 has no screens. The example plans are now served at `/examples/q3-product-strategy/.syncrel/plan.md` (and `trailmark`, `empty`) once Pages is on, ready for `?example=` in M3.
+- Live: nothing new to look at; M2 has no screens. The example plans are now served at `/examples/q3-product-strategy/.syncrel/plan.md` (and `trailmark`, `empty`), ready for `?example=` in M3.
 - What works now:
   - `src/format/` reads and writes every `.syncrel` file: frontmatter, the Mermaid map subset, the cards table, phases, decisions, questions, specs, `log.md`, `review.md` and `rules.md`. Files are kept as lines, so an unchanged file writes back byte for byte (LF or CRLF), unknown lines and sections pass through, and errors name the line ("plan.md line 14: …").
   - Edits change one line: a cell, a card's label or type, an arrow, a pin, a task or criterion box, a question box, a rule. New cards, links, rows, log entries and review notes add one line each.
@@ -56,7 +49,7 @@ Until then every push still runs the tests, the build and the bundle check in th
 - Blocked or deferred: none in M2. M0.3 and M0.4 still wait for question 1.
 
 ### M1. Design system and gallery · 2026-12-05
-- Live: `/gallery/` once Pages is on (question 1). Locally: `npm run build && npm run preview`, then `/gallery/`.
+- Live: https://tanzir71.github.io/syncrel/gallery/. Locally: `npm run build && npm run preview`, then `/gallery/`.
 - What works now:
   - Inter and Geist Mono are self-hosted (Latin only). `tokens.css` is copied as is; `base.css` adds square corners, no italics anywhere, a 2px ink focus ring, quiet scrollbars and reduced motion.
   - The icons come straight from the Figma components (40 icons plus help). Note: Figma draws them with a 1.8 stroke, not the 1.25 in DESIGN.md; the code follows Figma and the exported screens, and the width is one constant (`ICON_STROKE`) if you want it lighter.
@@ -68,16 +61,16 @@ Until then every push still runs the tests, the build and the bundle check in th
 - Blocked or deferred: none in M1. M0.3 and M0.4 still wait for question 1.
 
 ### M0. Live pipeline · 2026-12-05
-- Live: not yet. GitHub Pages cannot be turned on while the repo is private on the free plan (question 1 above). Locally: `npm run build && npm run preview`, then `/app/` and `/gallery/`.
+- Live: https://tanzir71.github.io/syncrel/app/ and https://tanzir71.github.io/syncrel/gallery/ (since 2026-12-05, after M4.3). Locally: `npm run build && npm run preview`, then `/app/` and `/gallery/`.
 - What works now:
-  - The `redesign` branch carries the handoff and the "Deploy to GitHub Pages" workflow. Every push runs the tests, the build and the bundle check in CI; only the Pages steps fail until Pages is on.
+  - `npm run deploy` builds the site on this machine with the build stamp, runs the bundle check and publishes `dist/` as one new commit on the `gh-pages` branch, which GitHub Pages serves. No GitHub Actions: the first plan used a Pages workflow, which was removed once you chose branch publishing.
   - The build has three pages with a relative base: the old app at `/`, a placeholder viewer at `/app/` and a placeholder gallery at `/gallery/`. Both placeholders show the build stamp (`M4 · a1b2c3d` on CI, `local` on your machine).
   - `npm run check:bundle` budgets each entry from the Vite manifest: the old app and the viewer at 350 kB each, the landing at 150 kB once it exists.
   - `npm run shots` (or `npm run shots -- M3`) saves 1440 × 900 screenshots of a milestone's routes to `handoff/progress/<milestone>/`.
   - Draft pull request: https://github.com/tanzir71/syncrel/pull/2
 - Screenshots: progress/M0/app.png, progress/M0/gallery.png
-- Commits: 35cd684..fc04438
-- Blocked or deferred: M0.3 and M0.4 (turn on Pages, watch the first deploy) wait for your answer to question 1. Claude Code carries on with M1 meanwhile and comes back to them once Pages is available.
+- Commits: 35cd684..fc04438, then d3bebc2 and the M0 close for the deploy
+- Blocked or deferred: none. M0.3 and M0.4 waited for question 1 until M4.3, then closed with the branch deploy.
 
 <!-- Template for each entry:
 

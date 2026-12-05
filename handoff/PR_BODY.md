@@ -2,11 +2,11 @@ Rebuilds Syncrel as a free, static viewer for the plans a coding agent keeps: pl
 
 The design is in the Figma file "Syncrel". The full handoff is in `handoff/`.
 
-Live preview: https://tanzir71.github.io/syncrel/ (updates on every push to this branch, once GitHub Pages is turned on; see question 1 in `handoff/PROGRESS.md`)
+Live preview: https://tanzir71.github.io/syncrel/app/ (the viewer) and https://tanzir71.github.io/syncrel/gallery/ (the components). It updates after every task: `npm run deploy` builds the site locally and publishes it to the `gh-pages` branch, which GitHub Pages serves. No GitHub Actions.
 
 ## Milestones
 
-- [ ] M0 Live pipeline (all but turning on Pages, which waits for the owner)
+- [x] M0 Live pipeline
 - [x] M1 Design system and gallery
 - [x] M2 The .syncrel file format
 - [x] M3 Viewer shell and opening plans

@@ -1,16 +1,16 @@
 # Milestones
 
-Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each milestone ends with screenshots, a `PROGRESS.md` entry, an updated pull request body, and a green Pages deploy.
+Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each milestone ends with screenshots, a `PROGRESS.md` entry, an updated pull request body, and a Pages build of the newest commit.
 
 ## STATUS
 
 ```
-Current milestone: M4 (M0.3 and M0.4 wait for the owner)
+Current milestone: M4
 Last completed task: M4.3
-Live site: (set in M0.4)
+Live site: https://tanzir71.github.io/syncrel/app/
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
-Blocked tasks: M0.3, M0.4 (Pages needs a public repo or GitHub Pro)
-Questions for the owner: 1 (PROGRESS.md)
+Blocked tasks: none
+Questions for the owner: none open
 ```
 
 Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]` blocked, followed by one line saying why.
@@ -19,7 +19,7 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
 
 ## M0. Live pipeline
 
-**Goal:** every push to `redesign` is tested, built and deployed to GitHub Pages, so the owner can watch progress from the first commit.
+**Goal:** every task is tested, built and published to GitHub Pages, so the owner can watch progress from the first commit. The owner can't use GitHub Actions, so the site is built locally and published to the `gh-pages` branch with `npm run deploy`.
 
 - [x] **M0.1** Create the `redesign` branch from `master` (`git switch -c redesign`). `35cd684`
   - Copy `handoff/ci/pages.yml` to `.github/workflows/pages.yml`. The handoff could not write into `.github/` directly.
@@ -31,25 +31,10 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
   - `gallery/index.html` is a placeholder with the same stamp.
   - Add `__BUILD__` as described in ARCHITECTURE.md §11.
   - Update `scripts/check-bundle.mjs` so it checks each entry's main chunk: the old `app-*.js` and the new viewer chunk at 350 kB each, and the landing chunk at 150 kB once it exists.
-- [!] **M0.3** Waiting for the owner: Pages is not available for a private repo on the free plan (PROGRESS.md, question 1). Turn on GitHub Pages with Actions as the source, and allow `redesign` to deploy:
-
-  ```
-  gh api -X POST repos/tanzir71/syncrel/pages -f build_type=workflow
-  gh api -X POST repos/tanzir71/syncrel/environments/github-pages/deployment-branch-policies -f name=redesign -f type=branch
-  ```
-
-  - If Pages already exists, the first call fails. Use `-X PUT` instead.
-  - If the second call fails because the environment has no custom branch policy, first run:
-
-    ```
-    gh api -X PUT repos/tanzir71/syncrel/environments/github-pages --input - <<< '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
-    ```
-
-  - If `gh` lacks permission, write the exact clicks in PROGRESS.md under "Questions for the owner" and wait. The clicks are Settings → Pages → Source: GitHub Actions, then Settings → Environments → github-pages → Deployment branches: add `redesign`.
-- [!] **M0.4** Waiting on M0.3. Push and watch the "Deploy to GitHub Pages" workflow until it is green.
-  - If an action version does not resolve, bump it to the current major and push again.
-  - Open `https://tanzir71.github.io/syncrel/app/` and `/gallery/`, and confirm the stamp shows the latest commit.
-  - Record the live URL in STATUS.
+- [x] **M0.3** Publish without GitHub Actions: `npm run deploy` (`scripts/deploy-pages.mjs`) builds with the build stamp, runs the bundle check and adds `dist/` as one commit on top of `gh-pages`, with `.nojekyll` so the `.syncrel` example folders are served. GitHub Pages serves `gh-pages` from `/`. `d3bebc2`
+  - The first plan (Pages from Actions) needed a public repo; the owner made the repo public, then chose branch publishing instead of Actions.
+  - Removed the Actions workflow (`.github/workflows/pages.yml`), since every run failed.
+- [x] **M0.4** The first deploy is live: Pages built `gh-pages`, and `https://tanzir71.github.io/syncrel/app/` and `/gallery/` show the stamp of the newest commit. Live URL recorded in STATUS.
 - [x] **M0.5** Open the draft pull request: `gh pr create --draft --base master --head redesign --title "Redesign: an agent-first plan viewer on GitHub Pages" --body-file handoff/PR_BODY.md`. Record the link in STATUS. `824eaf0`
 - [x] **M0.6** Add `npm run shots`. It is a Playwright script that serves the build (`vite preview`) and saves 1440 × 900 screenshots of the routes each milestone lists to `handoff/progress/<milestone>/`. Run it for M0. `fc04438`
 

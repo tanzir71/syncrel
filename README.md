@@ -1,5 +1,80 @@
 # Syncrel
 
+A free, static viewer for the plans a coding agent keeps.
+
+Your agent writes the plan as plain files in your repo, under a `.syncrel/` folder: markdown, a Mermaid map and tables. Syncrel opens that folder in your browser and shows it as a map you can read in seconds. There are no accounts and no servers, and nothing is uploaded.
+
+**Try it:** [open the example plan](https://tanzir71.github.io/syncrel/app/?example=q3-product-strategy)
+
+> Syncrel is being rebuilt in the open from a new design, one milestone at a time, on the `redesign` branch. Follow along in the [draft pull request](https://github.com/tanzir71/syncrel/pull/2) and in [handoff/PROGRESS.md](handoff/PROGRESS.md). The plan is in [handoff/MILESTONES.md](handoff/MILESTONES.md).
+
+## What works now
+
+- **Open a plan.** Choose your repo folder (Chrome and Edge), load a public GitHub repo by link (`/app/?src=gh:<owner>/<repo>`), drop a `.syncrel` folder or a `PLAN.md` on the page, or open an example.
+- **Watch it change.** When your agent writes to a local folder, the view updates within a second or two. GitHub plans are checked every 30 seconds.
+- **Read the map.** Cards sit under the card that drives them, joined by labelled lines: drives, blocks, signal and hands off to. Pan and zoom with the mouse, the wheel or the keyboard. Select a card or a line to see what it means. The link remembers what you selected.
+- **Read-only where needed.** Plans from GitHub, dropped files, and folders in browsers that can't write files open read-only, with a note that says why.
+
+Still to come: the card details panel and editing, the Fields, Roadmap, Spec and Progress views, sending review notes back to your agent, imports and exports, and a command-line tool.
+
+## Links
+
+| What | Where |
+|---|---|
+| The viewer | https://tanzir71.github.io/syncrel/app/ |
+| An example plan | https://tanzir71.github.io/syncrel/app/?example=q3-product-strategy |
+| Every component and colour | https://tanzir71.github.io/syncrel/gallery/ |
+| The previous app (until the rebuild is done) | https://tanzir71.github.io/syncrel/ |
+
+Each page shows a small stamp with the milestone and the commit it was built from.
+
+## Run it locally
+
+```bash
+npm install
+npm run dev
+```
+
+Then open http://127.0.0.1:5173/app/.
+
+On Windows, if npm fails with `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, use Node's system certificate store:
+
+```powershell
+$env:NODE_OPTIONS='--use-system-ca'; npm install
+```
+
+## Check a change
+
+```bash
+npm test               # unit tests
+npm run build          # type check and build to dist/
+npm run check:bundle   # the viewer stays at or under 350 kB
+npm run test:e2e       # browser tests with Playwright
+npm run shots          # screenshots for a milestone, saved to handoff/progress/
+```
+
+## Publish to GitHub Pages
+
+The site is static files, published without GitHub Actions:
+
+```bash
+npm run deploy
+```
+
+This builds the site on your machine, runs the bundle check and adds the build to the `gh-pages` branch as one new commit. It never force-pushes. GitHub Pages serves that branch, so the live site updates a minute or two later.
+
+- It stops if tracked files have uncommitted changes, so the stamp always matches a commit. Pass `--allow-dirty` to publish anyway.
+- `npm run deploy -- --dry` builds the commit without pushing it.
+- In the repo settings, Pages is set to **Deploy from a branch**, with `gh-pages` and `/ (root)`.
+
+## Built with
+
+Vite and TypeScript, with no UI framework. Pages are plain functions that return HTML. The only runtime libraries the viewer uses are Dexie, for the list of recent folders, and the self-hosted Inter and Geist Mono fonts.
+
+## The previous app
+
+Until the rebuild is finished, the site's root URL still serves the previous Syncrel: a local-first product strategy workspace with rooms, live collaboration and optional server copies. Its notes follow. They will be removed when the rebuild retires that code.
+
 [![Deploy to Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/tanzir71/syncrel)
 [![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/tanzir71/syncrel)
 
@@ -13,7 +88,7 @@ The root URL is a lightweight landing page. Any URL with a `room` query opens th
 - **Roadmap Lens** for Now / Next / Later grouping.
 - **Settings utilities** for export, CSV round trips, and engineering handoff JSON.
 
-## Architecture
+### Architecture
 
 Syncrel is **static-first with optional layers**: the core app is a bundle of static files that works entirely from browser storage; P2P sync and server persistence are add-ons, not requirements.
 
@@ -39,7 +114,7 @@ Syncrel is **static-first with optional layers**: the core app is a bundle of st
 
 All three server targets share the same handler logic (`server/room-api.ts` for Vercel/Netlify), and every layer degrades gracefully: missing Upstash env vars return `503` and the browser simply stays local-first.
 
-## Tech Stack
+### Tech Stack
 
 - Vite + TypeScript, no frontend framework.
 - Yjs for collaborative state.
@@ -52,29 +127,11 @@ All three server targets share the same handler logic (`server/room-api.ts` for 
 
 The app is static-first: it works from `dist/` with browser storage even when every server persistence layer is absent. The current main app chunk is reported by `npm run build` at roughly 491 kB before gzip.
 
-## Run Locally
-
-```bash
-npm install
-npm run dev
-```
+### Local sync
 
 On `localhost` and `127.0.0.1`, WebRTC signaling is disabled by default to keep local development quiet when public signaling servers are unreachable. Add `?p2p=1` to force the `y-webrtc` provider locally. On non-localhost deployments, P2P sync is enabled by default unless `?p2p=0` is present.
 
-If npm fails with `UNABLE_TO_VERIFY_LEAF_SIGNATURE` on this Windows environment, run commands with Node's system certificate store:
-
-```powershell
-$env:NODE_OPTIONS='--use-system-ca'; npm install
-```
-
-## Verify
-
-```bash
-npm test
-npm run build
-```
-
-## Deploy
+### Deploy the previous app
 
 Vercel is the primary hosted path. Netlify and shared-hosting PHP are kept as supported fallbacks.
 
@@ -99,7 +156,7 @@ vercel env add UPSTASH_REDIS_REST_URL production preview development
 vercel env add UPSTASH_REDIS_REST_TOKEN production preview development
 ```
 
-## Sync Modes
+### Sync Modes
 
 | Mode | Enablement | Data Location | Collaboration / Sharing |
 |---|---|---|---|
@@ -108,7 +165,7 @@ vercel env add UPSTASH_REDIS_REST_TOKEN production preview development
 | Relay | Add `?wss=wss://your-relay-host` when a compatible WebSocket relay is running. | Browser IndexedDB plus relay-assisted Yjs updates. | Adds online presence chips and card-level editing outlines when the relay is configured. |
 | Server persistence | Use Vercel Upstash, Netlify Blobs, or PHP `save.php`. | Durable room snapshot and poll votes on the host. | Optional enhancement for share links and no-login poll voting. The client silently falls back to local-first behavior when unavailable. |
 
-## Main Files
+### Main Files
 
 - `src/data/syncrel-store.ts` initializes Yjs, IndexedDB persistence, sync providers, Dexie snapshots, remote snapshot saves, and app actions.
 - `src/data/remote-persistence.ts` handles optional `/api/rooms/*` and `/save.php` persistence calls.

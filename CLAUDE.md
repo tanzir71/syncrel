@@ -20,7 +20,7 @@ Work one task at a time, in order. Never skip ahead.
 4. Look at what you built. Open it with Playwright, take a screenshot, and compare it with the design image the task names under `handoff/design/`. Fix visible differences before moving on.
 5. Tick the task `[x]` in `handoff/MILESTONES.md`, add the short commit hash after it, and update STATUS.
 6. Commit as `M<n>.<task>: <what changed>`, for example `M4.2: draw orthogonal edges with relation styles`.
-7. Push right away: `git push`. Each push deploys to GitHub Pages, which is how the owner follows along.
+7. Push right away with `git push`, then publish the site with `npm run deploy`. The deploy builds on this machine and adds one commit to the `gh-pages` branch, which GitHub Pages serves. That is how the owner follows along. There is no GitHub Actions deploy.
 8. When a task fails the gate twice, mark it `[!]` with one line saying why, commit, push and move on. Never leave the branch broken.
 
 When the last task of a milestone is done, close the milestone:
@@ -28,11 +28,12 @@ When the last task of a milestone is done, close the milestone:
 - Run `npm run shots` to save screenshots to `handoff/progress/M<n>/`.
 - Add an entry to `handoff/PROGRESS.md`: date, what works now, the live links to try, the screenshots, and anything `[!]`.
 - Update the milestone checklist in the draft pull request body (`gh pr edit --body-file handoff/PR_BODY.md` after editing that file).
-- Commit as `M<n>: milestone done`, push, and check that the Pages deploy for that commit went green (`gh run list --branch redesign --limit 3`).
+- Commit as `M<n>: milestone done`, push and run `npm run deploy`. Then check that Pages built it: `gh api repos/tanzir71/syncrel/pages/builds/latest --jq .status` says `built`, and the stamp on `/app/` shows the new commit.
 
 ## Git rules
 
 - Work on the `redesign` branch only. Never commit to or push to `master`, never force-push, never rewrite pushed history, and never merge the pull request. The owner merges.
+- `npm run deploy` is the one push outside `redesign`: it adds a commit on top of `gh-pages` and never force-pushes. Do not commit to `gh-pages` any other way.
 - Stage files by name. Do not commit `vitest.config.ts` (a line-ending-only local change), `Claude outputs/` or `_probe_wt` unless a task says so.
 - Never commit secrets, tokens or `.env` files.
 

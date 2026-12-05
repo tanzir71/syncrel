@@ -1,6 +1,6 @@
 # Syncrel redesign handoff
 
-This folder is everything Claude Code needs to rebuild Syncrel from the Figma redesign. The rebuild happens in small milestones, and each push goes live on GitHub Pages.
+This folder is everything Claude Code needs to rebuild Syncrel from the Figma redesign. The rebuild happens in small milestones, and each task goes live on GitHub Pages through `npm run deploy`.
 
 ## What Syncrel becomes
 
@@ -24,7 +24,7 @@ To continue later, paste the same prompt. The STATUS block in `handoff/MILESTONE
 
 ## How to watch progress
 
-- **Live site:** `https://tanzir71.github.io/syncrel/` once M0 is done. The app is at `/app/` and the component gallery at `/gallery/`. Every page shows a small build stamp with the commit and milestone.
+- **Live site:** `https://tanzir71.github.io/syncrel/`, published from the `gh-pages` branch by `npm run deploy` after each task. The app is at `/app/` and the component gallery at `/gallery/`. Every page shows a small build stamp with the commit and milestone.
 - **Draft pull request:** `redesign` into `master`, with a milestone checklist that is updated as milestones close.
 - **Commits:** one per task, named `M<n>.<task>: …`, on the `redesign` branch.
 - **`handoff/PROGRESS.md`:** one entry per finished milestone, with links to try and screenshots in `handoff/progress/`.
@@ -45,7 +45,7 @@ To continue later, paste the same prompt. The STATUS block in `handoff/MILESTONE
 | `design/system/` | Foundations, encoding grammar, interaction details, entity cards, icons |
 | `design/motion/` | MP4 recordings of the six landing animations |
 | `examples/` | Two complete `.syncrel` example plans, plus an empty one for first run, used as fixtures and demos |
-| `ci/pages.yml` | The GitHub Pages workflow; M0.1 copies it to `.github/workflows/` |
+| `ci/pages.yml` | The first GitHub Pages workflow. Not used: the owner can't run Actions, so `npm run deploy` publishes to the `gh-pages` branch instead |
 
 ## Screens that changed direction
 
