@@ -53,6 +53,17 @@ test("other specs open from the outline and the links, and S opens the selected 
   await expect(sheet.locator(".spec-title")).toHaveText("Inline spec polls");
 });
 
+test("diagrams keep their size with reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/app/?example=q3-product-strategy&lens=spec&card=F1");
+  const drawings = page.locator(".spec-diagram [data-diagram-canvas] svg");
+  await expect(drawings).toHaveCount(2, { timeout: 20_000 });
+  // The entity diagram is about 385 × 273; the motion reset once spread it ten times wider.
+  const width = await drawings.nth(1).evaluate((svg) => Number(svg.getAttribute("viewBox")?.split(" ")[2]));
+  expect(width).toBeGreaterThan(200);
+  expect(width).toBeLessThan(600);
+});
+
 test("diagrams load Mermaid only when a spec shows one, switch to their text, and can be added", async ({ page }) => {
   const mermaidRequests: string[] = [];
   page.on("request", (request) => {

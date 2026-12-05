@@ -913,4 +913,12 @@ button.spec-chain-text:hover .spec-chain-name {
   .spec-scroll {
     scroll-behavior: auto;
   }
+
+  /* Mermaid lays a drawing out in a scratch element (`d` + the id diagrams.ts gives it) and
+     measures it as it goes. The near-instant transitions base.css sets for reduced motion
+     throw that off: entity diagrams came out ten times too wide. Nothing there moves. */
+  [id^="dspec-mermaid"],
+  [id^="dspec-mermaid"] * {
+    transition-duration: 0s !important;
+  }
 }

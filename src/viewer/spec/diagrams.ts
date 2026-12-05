@@ -105,6 +105,8 @@ export const drawDiagram = async (text: string): Promise<DrawResult> => {
   count += 1;
   const id = `spec-mermaid-${count}`;
   try {
+    // Mermaid sizes boxes by measuring their text, so measure it in the page's own type.
+    await document.fonts?.ready;
     const { svg } = await mermaid.render(id, text);
     return { svg };
   } catch (error) {
