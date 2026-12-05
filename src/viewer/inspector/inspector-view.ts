@@ -36,6 +36,8 @@ export interface InspectorActions {
   edit(edit: PlanEdit): Promise<boolean>;
   /** Adds a card linked to `from`, selects it and opens it for naming. */
   addLinked(from: string, type: EntityType): Promise<void>;
+  /** Traces a card's path on the map. */
+  trace?(id: string): void;
 }
 
 export interface InspectorView {
@@ -280,6 +282,9 @@ export const createInspectorView = (actions: InspectorActions): InspectorView =>
       const evidence = element.querySelector<HTMLElement>("#inspector-evidence");
       evidence?.scrollIntoView({ block: "nearest" });
       evidence?.focus();
+    } else if (action === "trace" && card) {
+      closeMenu(false);
+      actions.trace?.(card.id);
     } else if (action === "rename" && card) {
       closeMenu(false);
       renaming = card.id;

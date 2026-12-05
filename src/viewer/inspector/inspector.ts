@@ -70,7 +70,7 @@ const choiceMenu = (id: string, label: string, attribute: string, choices: reado
     .join("")}</div>`;
 
 /** A button that opens one of the inspector's menus. */
-const menuButton = (menu: string, className: string, label: string, content: string, extra: Record<string, string> = {}): string =>
+const menuButton = (menu: string, className: string, label: string, content: string, extra: Record<string, string | boolean> = {}): string =>
   `<button${attrs({
     type: "button",
     class: className,
@@ -223,14 +223,19 @@ const horizonProp = (card: Card, editing: Editing): string => {
   )}${choiceMenu("card-horizon-menu", "When", "data-set-horizon", choices)}</div>`;
 };
 
-const moreMenu = (): string =>
-  `<div class="menu-anchor">${menuButton("card-more-menu", "inspector-tool", "More actions for this card", icon("more"), { title: "More" })}<div${attrs({
+/** Trace its path for every card; Rename and Remove when the plan can be edited. */
+const moreMenu = (editable: boolean): string =>
+  `<div class="menu-anchor">${menuButton("card-more-menu", "inspector-tool", "More actions for this card", icon("more"), { title: "More", "data-edit": editable })}<div${attrs({
     class: "menu inspector-menu menu-end",
     id: "card-more-menu",
     role: "menu",
     "aria-label": "Card actions",
     hidden: true,
-  })}><button type="button" class="menu-item" role="menuitem" data-inspector-action="rename"><span>Rename</span></button><button type="button" class="menu-item is-danger" role="menuitem" data-inspector-action="remove">${icon("trash", { size: 14 })}<span>Remove</span></button></div></div>`;
+  })}><button type="button" class="menu-item" role="menuitem" data-inspector-action="trace" aria-keyshortcuts="T"><span>Trace its path</span><kbd class="kbd menu-kbd" aria-hidden="true">T</kbd></button>${
+    editable
+      ? `<button type="button" class="menu-item" role="menuitem" data-inspector-action="rename"><span>Rename</span></button><button type="button" class="menu-item is-danger" role="menuitem" data-inspector-action="remove">${icon("trash", { size: 14 })}<span>Remove</span></button>`
+      : ""
+  }</div></div>`;
 
 const titleHtml = (card: Card, editing: Editing): string =>
   editing.on && editing.renaming
@@ -268,7 +273,7 @@ export const headerHtml = (card: Card, graph: PlanGraph, source: SourceLine, now
         ${typeChip(card, editing)}
         <span class="inspector-id">${esc(card.id)}</span>
         <span class="inspector-spacer"></span>
-        ${editing.on ? moreMenu() : ""}
+        ${moreMenu(editing.on)}
         <button${attrs({ type: "button", class: "inspector-tool", "data-inspector-action": "close", "aria-label": "Close the card details", title: "Close" })}>${icon("close")}</button>
       </div>
       ${titleHtml(card, editing)}

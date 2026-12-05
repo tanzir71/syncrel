@@ -4,7 +4,7 @@ import { diffGraphs } from "../../src/model/diff";
 import { graphFromFolder } from "../../src/model/graph";
 import { CARD_GAP, CARD_WIDTH, ROW_PITCH, layoutGraph, matrixPoints } from "../../src/model/layout";
 import { phraseText } from "../../src/model/scores";
-import { traceCard, whyItExists } from "../../src/model/trace";
+import { traceCard, traceSteps, whyItExists } from "../../src/model/trace";
 
 const folder = (dir: string): Record<string, string> =>
   Object.fromEntries(readdirSync(dir).filter((name) => name.endsWith(".md")).map((name) => [name, readFileSync(`${dir}/${name}`, "utf8")]));
@@ -104,6 +104,20 @@ describe("trace", () => {
     expect(phraseText(whyItExists(Q3, "G1"))).toBe("Expand enterprise revenue is a goal. Everything under it serves it.");
     expect(whyItExists(Q3, "N1")).toEqual([]);
     expect(() => traceCard(Q3, "Z9")).toThrow();
+  });
+
+  it("gives each step of the path its own line", () => {
+    expect(traceSteps(Q3, traceCard(Q3, "F1")).map((step) => [step.id, step.type, step.caption])).toEqual([
+      ["G1", "goal", "It starts with the goal: expand enterprise revenue."],
+      ["A1", "actor", "It serves enterprise admins."],
+      ["I1", "impact", "Enterprise admins need faster self-serve upgrades."],
+      ["F1", "feature", "So we build usage-based billing, which ships as the metered events API."],
+      ["D1", "deliverable", "It ships as the metered events API."],
+    ]);
+    expect(traceSteps(Q3, traceCard(Q3, "F4")).at(-1)?.caption).toBe("So we build linear-ready engineering export.");
+    expect(traceSteps(Q3, traceCard(Q3, "R1"))).toEqual([
+      { id: "R1", type: "feedback", caption: "This card isn't on a path from a goal yet. Link it under an impact or a goal to give it one." },
+    ]);
   });
 });
 

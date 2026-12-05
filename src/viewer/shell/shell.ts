@@ -22,6 +22,7 @@ import { closeGuide, isGuideOpen, openGuide } from "./framework-guide";
 import { isSearchOpen, openSearch } from "./search";
 import { commandFor, isTypingTarget } from "./shortcuts";
 import { esc } from "../ui/html";
+import { TRACE_STEP_MS, type TraceCommand, activeTrace, traceStart } from "../map/trace-view";
 import { icon } from "../ui/icons";
 
 interface Regions {
@@ -105,6 +106,10 @@ interface Views {
   /** First run: writes a start and opens one of its cards for naming. */
   start(start: Start, fill: number): Promise<void>;
   startBlank(): void;
+  /** Traces a card's path, from its first step. */
+  trace(id: string): void;
+  /** The playback bar's commands. */
+  traceControl(command: TraceCommand): void;
 }
 
 const renderWorkspace = (regions: Regions, views: Views, state: AppState): void => {
@@ -121,6 +126,7 @@ const renderWorkspace = (regions: Regions, views: Views, state: AppState): void 
         redo: views.redo,
         start: views.start,
         startBlank: views.startBlank,
+        trace: views.traceControl,
       });
       regions.workspace.replaceChildren(views.map.element);
     }
@@ -185,7 +191,7 @@ const render = (regions: Regions, views: Views, state: AppState, previous: AppSt
   if (state.graph && state.lens === "map" && changed(state, previous, ["graph", "lens", "hidden", "selected"])) {
     views.outline.update(state);
   }
-  if (changed(state, previous, ["graph", "lens", "layout", "hidden", "selected", "sync", "error", "tool", "history", "lastType", "startBlank", "sourceOpen"])) {
+  if (changed(state, previous, ["graph", "lens", "layout", "hidden", "selected", "sync", "error", "tool", "history", "lastType", "startBlank", "sourceOpen", "trace"])) {
     renderWorkspace(regions, views, state);
   }
   if (changed(state, previous, ["graph", "selected", "sync", "source"])) views.inspector.update(state);
@@ -235,6 +241,10 @@ const runCommand = (command: NonNullable<ReturnType<typeof commandFor>>, store: 
       if (!state.selected) return false;
       store.set({ lens: "spec" });
       return true;
+    case "trace":
+      if (state.lens !== "map" || !state.selected) return false;
+      views.trace(state.selected);
+      return true;
     case "undo":
       if (!editable || state.history.undo === 0) return false;
       views.undo();
@@ -246,6 +256,7 @@ const runCommand = (command: NonNullable<ReturnType<typeof commandFor>>, store: 
     case "escape":
       if (showsFirstRun(state)) views.startBlank();
       else if (state.tool.kind !== "select") views.setTool(SELECT_TOOL);
+      else if (activeTrace(state)) views.traceControl("exit");
       else if (state.selected) store.set({ selected: null });
       else return false;
       return true;
@@ -417,7 +428,25 @@ export const mountShell = (
     inspector.beginRename(id);
     store.set({ selected: id, tool: SELECT_TOOL });
   };
-  const inspector = createInspectorView({ select, openLens: (lens) => store.set({ lens }), edit, addLinked });
+  /** T on a card: its path from the goal down, played step by step from the first. */
+  const trace = (id: string): void => {
+    const graph = store.get().graph;
+    if (!graph?.cards.some((card) => card.id === id)) return;
+    const { first, playing } = traceStart(graph, id);
+    store.set({ lens: "map", layout: "free", tool: SELECT_TOOL, trace: { cardId: id, playing }, selected: first });
+  };
+  const traceControl = (command: TraceCommand): void => {
+    const state = store.get();
+    const active = activeTrace(state);
+    if (!active || !state.trace) return;
+    const path = active.trace.path;
+    const last = path.length - 1;
+    if (command === "exit") store.set({ trace: null });
+    else if (command === "pause") store.set({ trace: { ...state.trace, playing: false } });
+    else if (command === "play") store.set({ trace: { ...state.trace, playing: true }, ...(active.step === last ? { selected: path[0] } : {}) });
+    else store.set({ trace: { ...state.trace, playing: false }, selected: path[command === "back" ? Math.max(0, active.step - 1) : Math.min(last, active.step + 1)] });
+  };
+  const inspector = createInspectorView({ select, openLens: (lens) => store.set({ lens }), edit, addLinked, trace });
   regions.inspector.replaceChildren(inspector.element);
   const views: Views = {
     map: null,
@@ -435,6 +464,8 @@ export const mountShell = (
     redo: () => actions.redo?.(),
     start,
     startBlank: () => store.set({ startBlank: true }),
+    trace,
+    traceControl,
   };
   // Shortcuts (DESIGN.md §7). Keys typed into a field stay there, except Ctrl+K.
   const onShortcut = (event: KeyboardEvent) => {
@@ -447,10 +478,33 @@ export const mountShell = (
   document.addEventListener("keydown", onShortcut);
   render(regions, views, store.get(), null, actions);
   const unsubscribe = store.subscribe((state, previous) => render(regions, views, state, previous, actions));
+  // Trace playback: the next step after a pause; the trace ends when its selection leaves the path.
+  let traceTimer = 0;
+  const followTrace = (state: AppState, previous: AppState): void => {
+    if (state.trace === previous.trace && state.selected === previous.selected && state.graph === previous.graph && state.lens === previous.lens && state.layout === previous.layout) return;
+    window.clearTimeout(traceTimer);
+    if (!state.trace) return;
+    const active = activeTrace(state);
+    if (!active) {
+      store.set({ trace: null });
+      return;
+    }
+    if (!active.playing) return;
+    traceTimer = window.setTimeout(() => {
+      const now = store.get();
+      const live = activeTrace(now);
+      if (!live || !now.trace?.playing) return;
+      if (live.step < live.trace.path.length - 1) store.set({ selected: live.trace.path[live.step + 1] });
+      else store.set({ trace: { ...now.trace, playing: false } });
+    }, TRACE_STEP_MS);
+  };
+  const stopFollowing = store.subscribe(followTrace);
   const timer = window.setInterval(() => tickSync(regions, views, store.get()), 1000);
   return () => {
     document.removeEventListener("keydown", onShortcut);
     unsubscribe();
+    stopFollowing();
+    window.clearTimeout(traceTimer);
     window.clearInterval(timer);
     views.map?.destroy();
     views.source?.destroy();

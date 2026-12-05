@@ -45,6 +45,12 @@ export type MapTool = { kind: "select" } | { kind: "hand" } | { kind: "connect";
 
 export const SELECT_TOOL: MapTool = { kind: "select" };
 
+/** Trace a path: the card traced and whether playback is running. The step is the selected card's place on the path. */
+export interface TraceState {
+  cardId: string;
+  playing: boolean;
+}
+
 /** An edit that did not save, in plain words, with a way to try it again. */
 export interface Notice {
   message: string;
@@ -75,6 +81,8 @@ export interface AppState {
   startBlank: boolean;
   /** The map is split with its Mermaid source. */
   sourceOpen: boolean;
+  /** Tracing a card's path on the map, or null. */
+  trace: TraceState | null;
 }
 
 export const initialState = (patch: Partial<AppState> = {}): AppState => ({
@@ -92,6 +100,7 @@ export const initialState = (patch: Partial<AppState> = {}): AppState => ({
   history: { undo: 0, redo: 0 },
   startBlank: false,
   sourceOpen: false,
+  trace: null,
   ...patch,
 });
 

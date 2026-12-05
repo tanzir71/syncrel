@@ -645,3 +645,254 @@
   font-size: 12px;
   line-height: 16px;
 }
+
+/* ---------- Trace a path (screen 15) ---------- */
+.map-card-slot,
+.map-edges .edge,
+.map-edge-label {
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+
+.map.is-tracing .map-card-slot:not(.is-traced),
+.map.is-tracing .map-edges .edge:not(.is-traced),
+.map.is-tracing .map-edge-label:not(.is-traced) {
+  opacity: 0.35;
+}
+
+/* The path's links turn ink, whatever their relation. */
+.map.is-tracing .edge.is-traced .edge-line {
+  stroke: var(--text-primary);
+  stroke-width: 2;
+  stroke-dasharray: none;
+}
+
+.map.is-tracing .edge-drives.is-traced .edge-end,
+.map.is-tracing .edge-blocks.is-traced .edge-end {
+  stroke: var(--text-primary);
+  stroke-width: 2;
+}
+
+.map.is-tracing .edge-handoff.is-traced .edge-end,
+.map.is-tracing .edge-signal.is-traced .edge-end {
+  fill: var(--text-primary);
+}
+
+.trace-badges {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* Round step badges are one of the two places corners are round (DESIGN.md §1). */
+.trace-badge {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  transform: translate(-50%, -50%);
+  border: 1.25px solid var(--text-primary);
+  border-radius: var(--radius-full);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-ligatures: none;
+}
+
+.trace-badge.is-current {
+  background: var(--text-primary);
+  color: var(--text-inverse);
+}
+
+.trace-why-slot {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 6;
+  width: 300px;
+  max-width: calc(100% - 32px);
+}
+
+/* The playback bar takes the bottom of the canvas, the zoom control's place included. */
+.map.is-tracing .zoom-control,
+.trace-why-slot:empty,
+.trace-bar-slot:empty,
+.dock[hidden] {
+  display: none;
+}
+
+.trace-why {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-12) 14px;
+  border: 1px solid var(--line-default);
+  background: var(--bg-panel);
+}
+
+.trace-why-title {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  letter-spacing: 0.002em;
+}
+
+.trace-why-text {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.trace-why-name {
+  color: var(--card-strong);
+  font-weight: 500;
+}
+
+.trace-why-hint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.trace-why-hint .kbd {
+  min-height: 18px;
+  padding: 0 5px;
+  border-bottom-width: 1px;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.trace-bar-slot {
+  position: absolute;
+  bottom: 27px;
+  left: 50%;
+  z-index: 8;
+  width: min(774px, calc(100% - 32px));
+  transform: translateX(-50%);
+}
+
+.trace-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: var(--space-8) var(--space-12) var(--space-8) var(--space-8);
+  border: 1px solid var(--line-strong);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-popover);
+}
+
+.trace-controls {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+
+.trace-button {
+  height: 26px;
+  padding: 0 9px;
+  border: 0;
+  background: var(--bg-sunken);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.trace-button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.trace-button.is-primary {
+  background: var(--bg-inverse);
+  color: var(--text-inverse);
+}
+
+.trace-button.is-primary:hover:not(:disabled) {
+  background: var(--text-secondary);
+}
+
+.trace-button:disabled {
+  color: var(--text-placeholder);
+  cursor: default;
+}
+
+.trace-progress {
+  display: flex;
+  flex: none;
+  gap: 3px;
+}
+
+.trace-segment {
+  width: 18px;
+  height: 3px;
+  background: var(--line-default);
+}
+
+.trace-segment.is-done {
+  background: var(--text-primary);
+}
+
+.trace-caption {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  margin: 0;
+}
+
+.trace-step {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+}
+
+.trace-sentence {
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.trace-exit {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.trace-exit:hover {
+  color: var(--text-primary);
+}
+
+.menu-kbd {
+  min-height: 18px;
+  margin-left: auto;
+  padding: 0 5px;
+  border-bottom-width: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-card-slot,
+  .map-edges .edge,
+  .map-edge-label {
+    transition: none;
+  }
+}

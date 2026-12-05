@@ -104,3 +104,47 @@ export const whyItExists = (graph: Pick<PlanGraph, "cards" | "links">, cardId: s
   if (phrases[0] && /^[a-z]/.test(phrases[0].text)) phrases[0] = { ...phrases[0], text: phrases[0].text[0].toUpperCase() + phrases[0].text.slice(1) };
   return phrases;
 };
+
+/** One stop on a traced path, with the line the playback bar shows for it. */
+export interface TraceStep {
+  id: string;
+  type: Card["type"];
+  caption: string;
+}
+
+const capital = (text: string): string => (text ? text[0].toUpperCase() + text.slice(1) : text);
+
+/**
+ * The path as steps: "It starts with the goal: expand enterprise revenue." "It serves
+ * enterprise admins." "Enterprise admins need faster self-serve upgrades." "So we build
+ * usage-based billing, which ships as the metered events API." "It ships as the metered
+ * events API." A card on no path says so.
+ */
+export const traceSteps = (graph: Pick<PlanGraph, "cards" | "links">, trace: Trace): TraceStep[] => {
+  const byId = new Map(graph.cards.map((card) => [card.id, card]));
+  const cards = trace.path.map((id) => byId.get(id) as Card);
+  const linked = (from: string, to: string): boolean => graph.links.some((link) => link.from === from && link.to === to && carriesStructure(link));
+  return cards.map((card, index) => {
+    const name = inSentence(card.label);
+    const before = cards.slice(0, index).reverse();
+    let caption: string;
+    if (cards.length === 1 && card.type !== "goal") {
+      caption = "This card isn't on a path from a goal yet. Link it under an impact or a goal to give it one.";
+    } else if (card.type === "goal") {
+      caption = `It starts with the goal: ${name}.`;
+    } else if (card.type === "actor") {
+      caption = `It serves ${name}.`;
+    } else if (card.type === "impact") {
+      const actor = before.find((item) => item.type === "actor" && linked(item.id, card.id)) ?? before.find((item) => item.type === "actor");
+      caption = actor ? `${capital(inSentence(actor.label))} need ${name}.` : `It needs ${name}.`;
+    } else if (card.type === "feature") {
+      const ships = cards.find((item) => item.type === "deliverable" && linked(card.id, item.id));
+      caption = `So we build ${name}${ships ? `, which ships as the ${inSentence(ships.label)}` : ""}.`;
+    } else if (card.type === "deliverable") {
+      caption = `It ships as the ${name}.`;
+    } else {
+      caption = /[.!?]$/.test(card.label) ? card.label : `${card.label}.`;
+    }
+    return { id: card.id, type: card.type, caption };
+  });
+};

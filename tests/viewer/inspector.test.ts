@@ -74,7 +74,8 @@ describe("inspector content", () => {
     const watching = sourceLineOf(card("F1"), graph, { status: "watching", updatedAt: 1000 });
     expect(sourceWhen(watching, 61_000)).toBe("1m ago");
     const header = words(headerHtml(card("F1"), graph, fromLog, (fromLog.at as number) + 4000));
-    expect(header).toBe("Feature F1 Usage-based billing Active When: Now TZ plan.md:19 · by Claude Code, 4s ago");
+    // The card menu offers Trace its path, read-only or not.
+    expect(header).toBe("Feature F1 Trace its path T Usage-based billing Active When: Now TZ plan.md:19 · by Claude Code, 4s ago");
   });
 
   it("explains the score in plain words, as the design does", () => {
@@ -113,6 +114,8 @@ describe("inspector content", () => {
     expect(source.author).toBe("You");
     const readOnly = headerHtml(card("F1"), graph, source, 2000);
     expect(readOnly).not.toContain("data-edit");
+    expect(readOnly).toContain('data-inspector-action="trace"');
+    expect(readOnly).not.toContain('data-inspector-action="rename"');
     const editable = headerHtml(card("F1"), graph, source, 2000, { on: true });
     expect(editable).toContain('aria-label="Type: Feature. Change the type"');
     expect(editable).toContain('aria-label="Status: Active. Change the status"');

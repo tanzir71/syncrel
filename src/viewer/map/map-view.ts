@@ -18,9 +18,11 @@ import { DOCK_HTML, moveInDock, updateDock } from "./dock";
 import { type FirstRun, createFirstRun, showsFirstRun } from "./first-run";
 import { drawMatrix, matrixBounds, matrixRects } from "./matrix-view";
 import { boundsOf, drawCards, drawEdges, measureCards } from "./scene";
+import { type ActiveTrace, type TraceCommand, activeTrace, traceBadgesHtml, traceBarHtml, whyHtml } from "./trace-view";
 import {
   IDENTITY,
   PAN_STEP,
+  type Insets,
   type Viewport,
   fitView,
   gridFor,
@@ -56,7 +58,11 @@ const MAP_HTML = `
     <button type="button" class="zoom-button" data-zoom="fit" aria-label="Fit the plan on screen" title="Fit the plan on screen">${icon("fit", { size: 14 })}</button>
   </div>
   <p class="map-hint" role="status"></p>
+  <div class="trace-why-slot" data-trace-why></div>
+  <div class="trace-bar-slot" data-trace-bar></div>
   ${DOCK_HTML}`;
+
+const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 
 /** Keys typed into these never pan the map. */
 const isTyping = (target: EventTarget | null): boolean =>
@@ -83,6 +89,8 @@ export interface MapActions {
   /** First run: write a start and open its card at `fill` for naming, or keep a blank canvas. */
   start?(start: Start, fill: number): Promise<void>;
   startBlank?(): void;
+  /** Trace playback: Back, Play, Pause, Next and Exit. */
+  trace?(command: TraceCommand): void;
 }
 
 export const createMapView = (memory: MapMemory | null = null, actions: MapActions = { select: () => {} }): MapView => {
@@ -97,6 +105,8 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
   const addLayer = element.querySelector<HTMLElement>("[data-quick-add-layer]") as HTMLElement;
   const dock = element.querySelector<HTMLElement>(".dock") as HTMLElement;
   const hint = element.querySelector<HTMLElement>(".map-hint") as HTMLElement;
+  const whySlot = element.querySelector<HTMLElement>("[data-trace-why]") as HTMLElement;
+  const barSlot = element.querySelector<HTMLElement>("[data-trace-bar]") as HTMLElement;
 
   let view: Viewport = memory?.view ?? IDENTITY;
   let content: Rect = { x: 0, y: 0, width: 0, height: 0 };
@@ -130,6 +140,10 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
   let firstRun: FirstRun | null = null;
   /** How many cards were drawn last (-1 before the first draw), so the first cards of an empty plan come into view. */
   let drawnCount = -1;
+  /** The trace on screen, if any, and the card it traces. */
+  let tracing: ActiveTrace | null = null;
+  let tracedId: string | null = null;
+  let tracedStep: string | null = null;
 
   const size = () => ({ width: canvas.clientWidth, height: canvas.clientHeight });
 
@@ -254,6 +268,70 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
     drawEdges(world, drawn.graph, rects);
     hovered = null;
     showEdgeSelection();
+    markTrace();
+  };
+
+  /** Marks the traced path in what is drawn: its cards and links stay, the rest dims; badges number the steps. */
+  const markTrace = (): void => {
+    const cards = new Set(tracing?.trace.path ?? []);
+    const links = new Set(tracing?.trace.links ?? []);
+    for (const slot of world.querySelectorAll<HTMLElement>("[data-card-slot]")) slot.classList.toggle("is-traced", cards.has(slot.dataset.cardSlot as string));
+    for (const edge of world.querySelectorAll<SVGGElement>("g.edge")) edge.classList.toggle("is-traced", links.has(edge.dataset.linkId as string));
+    for (const label of world.querySelectorAll<HTMLElement>(".map-edge-label")) label.classList.toggle("is-traced", links.has(label.dataset.linkId as string));
+    let badges = world.querySelector<HTMLElement>(".trace-badges");
+    if (!tracing) {
+      badges?.remove();
+      return;
+    }
+    if (!badges) {
+      badges = document.createElement("div");
+      badges.className = "trace-badges";
+      badges.setAttribute("aria-hidden", "true");
+      world.append(badges);
+    }
+    badges.innerHTML = traceBadgesHtml(tracing, rects);
+  };
+
+  /** Replaces a slot's content, keeping focus on the same trace control. */
+  const fill = (slot: HTMLElement, html: string): void => {
+    if (slot.dataset.html === html) return;
+    const active = document.activeElement;
+    const role = active instanceof HTMLElement && slot.contains(active) ? active.dataset.traceRole : undefined;
+    const hadFocus = active instanceof HTMLElement && slot.contains(active);
+    slot.dataset.html = html;
+    slot.innerHTML = html;
+    if (role) slot.querySelector<HTMLElement>(`[data-trace-role="${role}"]:not(:disabled)`)?.focus();
+    else if (hadFocus && html === "") canvas.focus({ preventScroll: true });
+    if (hadFocus && document.activeElement === document.body) canvas.focus({ preventScroll: true });
+  };
+
+  /**
+   * A new trace brings its path into view, clear of the why panel and the playback bar: the
+   * whole path when it fits at a readable size, otherwise its top. Each step after that comes
+   * into view as it is selected.
+   */
+  const traceInsets = (): Insets => ({ top: 40, right: size().width >= 760 ? 332 : 24, bottom: 112, left: 24 });
+  const framePath = (path: readonly string[]): void => {
+    const boxes = new Map(path.flatMap((id) => (rects.has(id) ? [[id, rects.get(id) as Rect] as const] : [])));
+    const frame = size();
+    if (boxes.size === 0 || frame.width === 0) return;
+    apply(startView(boundsOf(boxes), frame, rects.get(path[0]) ?? null, traceInsets()), true);
+  };
+
+  /** Shows or ends the trace: the dimmed map, the badges, the why panel and the playback bar. */
+  const showTrace = (state: AppState): void => {
+    tracing = drawn?.mode === "free" ? activeTrace(state) : null;
+    const traced = tracing?.trace.cardId ?? null;
+    const step = tracing ? tracing.trace.path[tracing.step] : null;
+    if (tracing && traced !== tracedId) framePath(tracing.trace.path);
+    if (step && (step !== tracedStep || traced !== tracedId)) reveal(step, traceInsets());
+    tracedId = traced;
+    tracedStep = step;
+    element.classList.toggle("is-tracing", tracing !== null);
+    dock.hidden = tracing !== null;
+    markTrace();
+    fill(whySlot, tracing && state.graph ? whyHtml(state.graph, tracing.trace.cardId) : "");
+    fill(barSlot, tracing ? traceBarHtml(tracing) : "");
   };
 
   /** Marks the selected card without redrawing, so keyboard focus stays where it is. */
@@ -265,18 +343,27 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
     }
   };
 
-  /** Brings a card into view when it was selected from outside the map (the outline, a link, back). */
-  const reveal = (id: string): void => {
+  /**
+   * Brings a card into view when it was selected from outside the map (the outline, a link,
+   * back, a trace step), into the room `insets` leave clear.
+   */
+  const reveal = (id: string, insets: Insets = NO_INSETS): void => {
     const rect = !drawn ? undefined : drawn.mode === "free" ? measureCards(world, drawn.layout).get(id) : matrixRects(world).get(id);
     const frame = size();
     if (!rect || frame.width === 0) return;
     const left = rect.x * view.zoom + view.x;
     const top = rect.y * view.zoom + view.y;
-    const inside = left >= 0 && top >= 0 && left + rect.width * view.zoom <= frame.width && top + rect.height * view.zoom <= frame.height;
+    const inside =
+      left >= insets.left &&
+      top >= insets.top &&
+      left + rect.width * view.zoom <= frame.width - insets.right &&
+      top + rect.height * view.zoom <= frame.height - insets.bottom;
     if (inside) return;
     const centreX = (rect.x + rect.width / 2) * view.zoom + view.x;
     const centreY = (rect.y + rect.height / 2) * view.zoom + view.y;
-    apply(panBy(view, frame.width / 2 - centreX, frame.height / 2 - centreY), true);
+    const roomX = insets.left + (frame.width - insets.left - insets.right) / 2;
+    const roomY = insets.top + (frame.height - insets.top - insets.bottom) / 2;
+    apply(panBy(view, roomX - centreX, roomY - centreY), true);
   };
 
   const select = (id: string | null): void => {
@@ -329,6 +416,8 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
     const history = target.closest<HTMLElement>("[data-dock]")?.dataset.dock;
     if (history === "undo") actions.undo?.();
     else if (history === "redo") actions.redo?.();
+    const trace = target.closest<HTMLButtonElement>("[data-trace]");
+    if (trace && !trace.disabled) actions.trace?.(trace.dataset.trace as TraceCommand);
     const add = target.closest<HTMLElement>("[data-quick-add]")?.dataset.quickAdd as EntityType | undefined;
     if (add && handleFor) {
       closeMenu(false);
@@ -549,11 +638,13 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
         if (drawn.selected !== state.selected) {
           drawn = { ...drawn, selected: state.selected };
           markSelected(state.selected);
-          if (state.selected && state.selected !== clicked) reveal(state.selected);
+          // A trace step comes into view with the trace (showTrace), clear of its panels.
+          if (state.selected && state.selected !== clicked && !activeTrace(state)) reveal(state.selected);
           clicked = null;
         }
         showHandle(state);
         if (state.tool !== tool) showTool(state.tool);
+        showTrace(state);
         return;
       }
       const active = document.activeElement;
@@ -577,6 +668,7 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
         showHandle(state);
         labels = new Map(graph.cards.map((card) => [card.id, card.label]));
         showTool(state.tool);
+        showTrace(state);
         return;
       }
       canvas.classList.remove("is-matrix");
@@ -600,6 +692,7 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
       showHandle(state);
       labels = new Map(graph.cards.map((card) => [card.id, card.label]));
       showTool(state.tool);
+      showTrace(state);
     },
     memory: () => ({ source: source ?? null, view }),
     destroy() {

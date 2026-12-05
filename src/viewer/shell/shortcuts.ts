@@ -1,4 +1,4 @@
-// Keyboard shortcuts from the design (DESIGN.md §7): N, L, S, 1 to 5, Esc and Ctrl+K, plus
+// Keyboard shortcuts from the design (DESIGN.md §7): N, L, S, T, 1 to 5, Esc and Ctrl+K, plus
 // Ctrl+Z and Ctrl+Shift+Z for the dock's undo and redo.
 
 import { LENS_IDS, type LensId } from "../../store/app-state";
@@ -8,6 +8,7 @@ export type Command =
   | { kind: "new" }
   | { kind: "link" }
   | { kind: "spec" }
+  | { kind: "trace" }
   | { kind: "escape" }
   | { kind: "search" }
   | { kind: "undo" }
@@ -38,6 +39,7 @@ export const commandFor = (event: Keys): Command | null => {
   if (key === "n") return { kind: "new" };
   if (key === "l") return { kind: "link" };
   if (key === "s") return { kind: "spec" };
+  if (key === "t") return { kind: "trace" };
   return null;
 };
 

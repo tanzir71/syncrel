@@ -46,7 +46,8 @@ export const startViewer = (element: HTMLElement): Viewer => {
   };
 
   store.subscribe((state, previous) => {
-    if (recordHistory && (state.lens !== previous.lens || state.selected !== previous.selected)) writeView("push");
+    // Trace playback moves the selection step by step: one history entry for the whole trace.
+    if (recordHistory && (state.lens !== previous.lens || state.selected !== previous.selected)) writeView(state.trace && previous.trace ? "replace" : "push");
   });
 
   /** Sets state without adding a history entry. */
@@ -143,6 +144,7 @@ export const startViewer = (element: HTMLElement): Viewer => {
         notice: null,
         history: steps.counts(),
         startBlank: false,
+        trace: null,
       });
       // A card the plan doesn't have, or a lens that doesn't exist, drops out of the link.
       writeView("replace");

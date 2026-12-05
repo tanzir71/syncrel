@@ -58,6 +58,7 @@ describe("shortcuts", () => {
     expect(commandFor(keys("N"))).toEqual({ kind: "new" });
     expect(commandFor(keys("l"))).toEqual({ kind: "link" });
     expect(commandFor(keys("s"))).toEqual({ kind: "spec" });
+    expect(commandFor(keys("T"))).toEqual({ kind: "trace" });
     expect(commandFor(keys("Escape"))).toEqual({ kind: "escape" });
   });
 
@@ -66,7 +67,7 @@ describe("shortcuts", () => {
     expect(commandFor(keys("!", { shiftKey: true }))).toBeNull();
     expect(commandFor(keys("n", { altKey: true }))).toBeNull();
     expect(commandFor(keys("c", { ctrlKey: true }))).toBeNull();
-    expect(commandFor(keys("t"))).toBeNull();
+    expect(commandFor(keys("t", { shiftKey: true }))).toBeNull();
   });
 });
 
