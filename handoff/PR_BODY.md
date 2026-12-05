@@ -2,7 +2,7 @@ Rebuilds Syncrel as a free, static viewer for the plans a coding agent keeps: pl
 
 The design is in the Figma file "Syncrel". The full handoff is in `handoff/`.
 
-Live preview: https://tanzir71.github.io/syncrel/ (updates on every push to this branch)
+Live preview: https://tanzir71.github.io/syncrel/ (updates on every push to this branch, once GitHub Pages is turned on; see question 1 in `handoff/PROGRESS.md`)
 
 ## Milestones
 
@@ -23,3 +23,5 @@ Live preview: https://tanzir71.github.io/syncrel/ (updates on every push to this
 Progress notes and screenshots for each milestone: `handoff/PROGRESS.md`.
 
 This pull request stays a draft until M12. Please do not merge before then.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
