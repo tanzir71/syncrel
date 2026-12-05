@@ -59,13 +59,16 @@ const SYNC_WORDS: Record<SyncState["status"], string> = {
   writing: "Your agent is writing…",
   "read-only": "Read-only",
   offline: "Can't reach the folder",
+  example: "Example plan",
 };
 
 /** The words after the status: "updated 4s ago". */
-export const syncDetail = (sync: SyncState, now: number = Date.now()): string =>
-  sync.updatedAt !== null && (sync.status === "watching" || sync.status === "read-only")
+export const syncDetail = (sync: SyncState, now: number = Date.now()): string => {
+  if (sync.status === "example") return "changes stay in this tab";
+  return sync.updatedAt !== null && (sync.status === "watching" || sync.status === "read-only")
     ? `updated ${timeAgo(sync.updatedAt, now)}`
     : "";
+};
 
 /** The full sentence, for screen readers and the tooltip. */
 export const syncSentence = (sync: SyncState, now: number = Date.now()): string => {

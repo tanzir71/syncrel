@@ -171,7 +171,7 @@ describe("HTTP sources", () => {
   it("loads an example and names a missing one", async () => {
     const page = "https://example.test/app/?example=q3";
     const source = exampleSource("q3", page, fetcher({ "examples/q3/.syncrel/plan.md": PLAN }));
-    expect(source.info.readOnly).toBe(true);
+    expect(source.info).toEqual({ kind: "example", readOnly: false });
     expect(await source.read()).toEqual({ "plan.md": PLAN });
     await expect(exampleSource("nope", page, fetcher({})).read()).rejects.toThrow("There is no example plan called nope.");
     expect(exampleName("Q3-product-strategy")).toBe("q3-product-strategy");

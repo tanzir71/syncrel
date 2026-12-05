@@ -85,7 +85,10 @@ export const startViewer = (element: HTMLElement): Viewer => {
         graph: buildGraph(parsed),
         source: source.info,
         selected: null,
-        sync: { status: source.info.readOnly ? "read-only" : "watching", updatedAt: live ? Date.now() : null },
+        sync: {
+          status: source.info.readOnly ? "read-only" : source.info.kind === "example" ? "example" : "watching",
+          updatedAt: live ? Date.now() : null,
+        },
         error: null,
       });
       watch(source);
@@ -142,7 +145,7 @@ export const startViewer = (element: HTMLElement): Viewer => {
     );
   };
 
-  mountShell(element, store, { openPlan: () => void openPlan() });
+  mountShell(element, store, { openPlan: () => void openPlan(), canEditFolders: canPickFolders() });
   installDropZone((data) => {
     const items = captureDrop(data);
     closeOpenDialog();

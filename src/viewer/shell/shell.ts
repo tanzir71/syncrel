@@ -3,14 +3,17 @@
 
 import type { EntityType } from "../../domain/types";
 import { type AppState, type LensId, type MapLayout, type Store, LENS_IDS, isLensId } from "../../store/app-state";
+import { isEditable, readOnlyBanner } from "./banner";
 import { frameworkBar } from "./framework-bar";
 import { closeMenu, closeMenuWithin, installMenus, toggleMenu } from "./menu";
 import { inspectorPanel, lensView, outlinePanel } from "./panels";
 import { syncDetail, syncSentence, topBar } from "./topbar";
 
 interface Regions {
+  shell: HTMLElement;
   topbar: HTMLElement;
   framework: HTMLElement;
+  banner: HTMLElement;
   body: HTMLElement;
   outline: HTMLElement;
   workspace: HTMLElement;
@@ -21,6 +24,7 @@ const SHELL_HTML = `
   <div class="shell">
     <header class="topbar" data-region="topbar"></header>
     <div class="framework-bar" data-region="framework"></div>
+    <div class="read-only-banner" data-region="banner" role="note" aria-label="Read-only" hidden></div>
     <div class="shell-body" data-region="body">
       <aside class="outline-panel" data-region="outline" aria-label="Outline"></aside>
       <main class="workspace" id="workspace" role="tabpanel" data-region="workspace" tabindex="-1"></main>
@@ -50,7 +54,14 @@ const patch = (region: HTMLElement, html: string): void => {
 const changed = (state: AppState, previous: AppState | null, keys: ReadonlyArray<keyof AppState>): boolean =>
   previous === null || keys.some((key) => state[key] !== previous[key]);
 
-const render = (regions: Regions, state: AppState, previous: AppState | null): void => {
+const render = (regions: Regions, state: AppState, previous: AppState | null, options: ShellActions): void => {
+  if (changed(state, previous, ["graph", "source"])) {
+    const banner = readOnlyBanner(state, options.canEditFolders);
+    patch(regions.banner, banner);
+    regions.banner.hidden = banner === "";
+    // Editing controls carry data-edit; CSS hides them while the plan is read-only.
+    regions.shell.dataset.editable = String(isEditable(state));
+  }
   if (changed(state, previous, ["graph", "source", "lens", "sync"])) patch(regions.topbar, topBar(state));
   regions.framework.hidden = !state.graph;
   if (changed(state, previous, ["graph", "hidden", "layout"])) patch(regions.framework, frameworkBar(state));
@@ -132,18 +143,26 @@ const bindEvents = (root: HTMLElement, regions: Regions, store: Store, actions: 
   });
 };
 
-/** What the shell asks the rest of the viewer to do. */
+/** What the shell asks the rest of the viewer to do, and what it needs to know. */
 export interface ShellActions {
   openPlan(): void;
+  /** The browser can open folders for editing (File System Access). */
+  canEditFolders: boolean;
 }
 
 /** Mounts the shell into `root` and keeps it in step with the store. */
-export const mountShell = (root: HTMLElement, store: Store, actions: ShellActions = { openPlan: () => {} }): (() => void) => {
+export const mountShell = (
+  root: HTMLElement,
+  store: Store,
+  actions: ShellActions = { openPlan: () => {}, canEditFolders: false },
+): (() => void) => {
   root.innerHTML = SHELL_HTML;
   const region = (name: string) => root.querySelector<HTMLElement>(`[data-region="${name}"]`) as HTMLElement;
   const regions: Regions = {
+    shell: root.querySelector<HTMLElement>(".shell") as HTMLElement,
     topbar: region("topbar"),
     framework: region("framework"),
+    banner: region("banner"),
     body: region("body"),
     outline: region("outline"),
     workspace: region("workspace"),
@@ -151,8 +170,8 @@ export const mountShell = (root: HTMLElement, store: Store, actions: ShellAction
   };
   installMenus();
   bindEvents(root, regions, store, actions);
-  render(regions, store.get(), null);
-  const unsubscribe = store.subscribe((state, previous) => render(regions, state, previous));
+  render(regions, store.get(), null, actions);
+  const unsubscribe = store.subscribe((state, previous) => render(regions, state, previous, actions));
   const timer = window.setInterval(() => tickSync(regions, store.get()), 1000);
   return () => {
     unsubscribe();

@@ -6,7 +6,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 
 ```
 Current milestone: M3 (M0.3 and M0.4 wait for the owner)
-Last completed task: M3.4
+Last completed task: M3.5
 Live site: (set in M0.4)
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
 Blocked tasks: M0.3, M0.4 (Pages needs a public repo or GitHub Pro)
@@ -121,9 +121,9 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
   - Drop a folder, PLAN.md or `.mmd` anywhere.
   - Recent folders.
 - [x] **M3.3** Add the sources: FolderSource, GitHubSource (`?src=gh:`), ExampleSource (`?example=`) and DropSource. See ARCHITECTURE.md §6. `b35184f`
-- [x] **M3.4** Watch for changes: FileSystemObserver or polling.
+- [x] **M3.4** Watch for changes: FileSystemObserver or polling. `edc292b`
   - Sync pill states: "Watching .syncrel/ · updated 4s ago", "Your agent is writing…", "Read-only", and "Can't reach the folder".
-- [ ] **M3.5** Add read-only mode and its banner for the GitHub source, dropped files, and browsers without File System Access.
+- [x] **M3.5** Add read-only mode and its banner for the GitHub source, dropped files, and browsers without File System Access.
 - [ ] **M3.6** Put state in the URL: `?lens=` and `?card=`. The back button works.
 
 **Screenshots:** `/app/`, `/app/?example=q3-product-strategy`.

@@ -16,7 +16,7 @@ body {
 
 .shell {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
   height: 100vh;
   min-width: 0;
   background: var(--bg-workspace);
@@ -436,10 +436,65 @@ body {
   margin-right: var(--space-8);
 }
 
+/* ---------- Read-only banner ---------- */
+.read-only-banner {
+  grid-row: 3;
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 36px;
+  padding: var(--space-8) var(--space-12);
+  background: var(--bg-canvas);
+  border-bottom: 1px solid var(--line-default);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.read-only-banner[hidden] {
+  display: none;
+}
+
+.read-only-banner .icon {
+  flex: none;
+  color: var(--text-primary);
+}
+
+.banner-title {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.banner-text {
+  min-width: 0;
+}
+
+.banner-hint {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.banner-action {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* Editing controls are marked data-edit; a read-only plan hides them. */
+.shell[data-editable="false"] [data-edit] {
+  display: none !important;
+}
+
 /* ---------- Body ---------- */
 .shell-body {
-  /* Row 3 even when the framework bar is hidden. */
-  grid-row: 3;
+  /* The last row even when the framework bar or the banner is hidden. */
+  grid-row: 4;
   display: grid;
   grid-template-columns: var(--outline-w) minmax(0, 1fr) var(--inspector-w);
   min-height: 0;

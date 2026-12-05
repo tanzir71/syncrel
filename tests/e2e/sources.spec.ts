@@ -23,6 +23,10 @@ test("a public GitHub repo loads read-only from raw files", async ({ page }) => 
   await expect(page.locator(".plan-source")).toHaveText("acme/acme-app · main");
   await expect(page.locator(".sync-state")).toHaveText("Read-only");
   await expect(page.getByRole("tab", { name: /Spec/ })).toHaveText("Spec 1");
+  const banner = page.getByRole("note", { name: "Read-only" });
+  await expect(banner).toContainText("This plan is loaded from GitHub, so changes can't be saved here.");
+  await banner.getByRole("button", { name: "Open a folder to edit" }).click();
+  await expect(page.getByRole("dialog", { name: "Open a plan" })).toBeVisible();
   expect(asked.every((url) => url.startsWith("https://raw.githubusercontent.com/acme/acme-app/main/.syncrel/"))).toBe(true);
 });
 
@@ -53,6 +57,7 @@ test("dropping a PLAN.md or a Mermaid file opens it read-only", async ({ page })
   await expect(page.getByRole("dialog", { name: "Open a plan" })).toBeHidden();
   await expect(page.locator(".plan-name")).toHaveText("Trailmark v2");
   await expect(page.locator(".sync-state")).toHaveText("Read-only");
+  await expect(page.getByRole("note", { name: "Read-only" })).toContainText("Dropped files are a copy, so changes can't be saved.");
 
   await drop("billing-flow.mmd", "flowchart TD\n  G1@{ shape: circle, label: \"Grow revenue\" }\n  F1[Meter usage]\n  G1 --> F1\n");
   await expect(page.locator(".plan-name")).toHaveText("billing-flow");
@@ -72,6 +77,7 @@ test("choosing a repo folder opens its .syncrel plan for editing", async ({ page
   await expect(page.locator(".plan-name")).toHaveText("Q3 product strategy");
   await expect(page.locator(".plan-source")).toHaveText("acme-app · main");
   await expect(page.locator(".sync-state")).toHaveText("Watching");
+  await expect(page.getByRole("note", { name: "Read-only" })).toBeHidden();
   await expect(page).toHaveURL(/\/app\/$/);
 });
 

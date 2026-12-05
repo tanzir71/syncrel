@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { graphFromFolder } from "../../src/model/graph";
 import { MissingPlanError, fetchPlanFolder, specPaths } from "../../src/sources/fetch-folder";
-import { createStore, initialState } from "../../src/store/app-state";
+import { type SourceInfo, createStore, initialState } from "../../src/store/app-state";
 import { frameworkWords } from "../../src/viewer/shell/framework-bar";
 import { mountShell } from "../../src/viewer/shell/shell";
 import { lensCounts, planPeople, timeAgo, typeCounts } from "../../src/viewer/shell/summary";
@@ -49,6 +49,7 @@ describe("shell summary", () => {
     expect(syncSentence({ status: "writing", updatedAt: now }, now)).toBe("Your agent is writing…");
     expect(syncSentence({ status: "read-only", updatedAt: null }, now)).toBe("Read-only");
     expect(syncSentence({ status: "offline", updatedAt: now }, now)).toBe("Can't reach the folder");
+    expect(syncSentence({ status: "example", updatedAt: null }, now)).toBe("Example plan · changes stay in this tab");
     expect(sourceLabel({ kind: "folder", repo: "acme-app", branch: "main", readOnly: false })).toBe("acme-app · main");
     expect(sourceLabel({ kind: "example", readOnly: true }, "acme-app")).toBe("acme-app");
     expect(sourceLabel(null)).toBe("");
@@ -185,5 +186,53 @@ describe("shell", () => {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     expect(root.querySelector<HTMLElement>("#plan-menu")?.hidden).toBe(true);
     expect(button.getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
+describe("read-only mode", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  const mountWith = (source: SourceInfo, canEditFolders: boolean) => {
+    const root = document.createElement("div");
+    document.body.append(root);
+    const store = createStore(initialState({ graph: Q3, source, sync: { status: "read-only", updatedAt: null } }));
+    const unmount = mountShell(root, store, { openPlan: () => {}, canEditFolders });
+    return { root, unmount };
+  };
+
+  it("explains a GitHub plan and offers to open a folder in browsers that can edit", () => {
+    const { root, unmount } = mountWith(
+      { kind: "github", repo: "acme/acme-app", readOnly: true, readOnlyReason: "This plan is loaded from GitHub, so changes can't be saved here." },
+      true,
+    );
+    const banner = root.querySelector<HTMLElement>(".read-only-banner") as HTMLElement;
+    expect(banner.hidden).toBe(false);
+    expect(banner.textContent?.replace(/\s+/g, " ").trim()).toBe(
+      "Read-only This plan is loaded from GitHub, so changes can't be saved here. Open a folder to edit",
+    );
+    expect(root.querySelector(".shell")?.getAttribute("data-editable")).toBe("false");
+    unmount();
+  });
+
+  it("says to open Chrome or Edge where the browser can only read", () => {
+    const { root, unmount } = mountWith({ kind: "folder", repo: "acme-app", readOnly: true, readOnlyReason: "This browser can only read folders." }, false);
+    expect(root.querySelector(".banner-hint")?.textContent).toBe("Open in Chrome or Edge to edit.");
+    expect(root.querySelector(".banner-action")).toBeNull();
+    unmount();
+  });
+
+  it("shows no banner for a folder that can be edited, or for an example", () => {
+    for (const source of [
+      { kind: "folder" as const, repo: "acme-app", readOnly: false },
+      { kind: "example" as const, readOnly: false },
+    ]) {
+      const { root, unmount } = mountWith(source, true);
+      expect(root.querySelector<HTMLElement>(".read-only-banner")?.hidden).toBe(true);
+      expect(root.querySelector(".shell")?.getAttribute("data-editable")).toBe("true");
+      unmount();
+      document.body.innerHTML = "";
+    }
   });
 });

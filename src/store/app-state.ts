@@ -27,8 +27,10 @@ export interface SourceInfo {
   readOnlyReason?: string;
 }
 
-/** "idle" means no plan is open, so there is nothing to sync. */
-export type SyncStatus = "idle" | "loading" | "watching" | "writing" | "read-only" | "offline";
+/**
+ * "idle": no plan is open. "example": an example plan, whose changes stay in this tab.
+ */
+export type SyncStatus = "idle" | "loading" | "watching" | "writing" | "read-only" | "offline" | "example";
 
 export interface SyncState {
   status: SyncStatus;
