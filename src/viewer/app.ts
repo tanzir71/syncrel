@@ -12,6 +12,7 @@ import { type Store, type SyncStatus, createStore, initialState } from "../store
 import { installDropZone } from "./open/drop-zone";
 import { closeOpenDialog, showOpenDialog } from "./open/open-dialog";
 import { mountShell } from "./shell/shell";
+import { DEFAULT_LENS, readViewState, sourceKey, viewSearch } from "./url-state";
 
 export interface Viewer {
   store: Store;
@@ -22,16 +23,48 @@ export interface Viewer {
 /** The recent-folders store loads only when needed: it brings IndexedDB (Dexie) with it. */
 const recentStore = () => import("../store/recent");
 
-/** Drops the source parameters once a plan opened from a folder or a drop, which a link can't carry. */
-const clearSourceFromUrl = (): void => {
-  const url = new URL(location.href);
-  url.searchParams.delete("src");
-  url.searchParams.delete("example");
-  history.replaceState(history.state, "", `${url.pathname}${url.search}${url.hash}`);
-};
-
 export const startViewer = (element: HTMLElement): Viewer => {
-  const store = createStore(initialState({ sync: { status: "idle", updatedAt: null } }));
+  const startView = readViewState(location.search);
+  const store = createStore(initialState({ lens: startView.lens ?? DEFAULT_LENS, sync: { status: "idle", updatedAt: null } }));
+  /** The card the link asked for, selected once a plan opens that has it. */
+  let wantedCard = startView.card;
+  /** The `src` or `example` the open plan came from; null for a folder or a drop. */
+  let openedFrom: string | null = null;
+  /** Whether a change to the lens or the selection adds a history entry. Off while loading or going back. */
+  let recordHistory = true;
+
+  const writeView = (mode: "push" | "replace"): void => {
+    const { lens, selected } = store.get();
+    const search = viewSearch(location.search, { lens, card: selected });
+    if (search === location.search) return;
+    const url = `${location.pathname}${search}${location.hash}`;
+    if (mode === "push") history.pushState(null, "", url);
+    else history.replaceState(history.state, "", url);
+  };
+
+  store.subscribe((state, previous) => {
+    if (recordHistory && (state.lens !== previous.lens || state.selected !== previous.selected)) writeView("push");
+  });
+
+  /** Sets state without adding a history entry. */
+  const setQuietly = (patch: Parameters<Store["set"]>[0]): void => {
+    recordHistory = false;
+    try {
+      store.set(patch);
+    } finally {
+      recordHistory = true;
+    }
+  };
+
+  /** Drops the source parameters once a plan opened from a folder or a drop, which a link can't carry. */
+  const clearSourceFromUrl = (): void => {
+    const url = new URL(location.href);
+    url.searchParams.delete("src");
+    url.searchParams.delete("example");
+    history.replaceState(history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    openedFrom = null;
+  };
+
   let current: PlanSource | null = null;
   let parsed: ParsedFolder | null = null;
   let stopWatching: (() => void) | null = null;
@@ -80,17 +113,22 @@ export const startViewer = (element: HTMLElement): Viewer => {
       const files = await source.read();
       current = source;
       parsed = parsePlanFolder(files);
+      const graph = buildGraph(parsed);
       const live = source.info.kind === "folder" || source.info.kind === "github";
-      store.set({
-        graph: buildGraph(parsed),
+      const card = wantedCard !== null && graph.cards.some((candidate) => candidate.id === wantedCard) ? wantedCard : null;
+      wantedCard = null;
+      setQuietly({
+        graph,
         source: source.info,
-        selected: null,
+        selected: card,
         sync: {
           status: source.info.readOnly ? "read-only" : source.info.kind === "example" ? "example" : "watching",
           updatedAt: live ? Date.now() : null,
         },
         error: null,
       });
+      // A card the plan doesn't have, or a lens that doesn't exist, drops out of the link.
+      writeView("replace");
       watch(source);
       return true;
     } catch (error) {
@@ -152,20 +190,41 @@ export const startViewer = (element: HTMLElement): Viewer => {
     void load(() => dropSource(items)).then((opened) => opened && clearSourceFromUrl());
   });
 
-  const params = new URLSearchParams(location.search);
-  const src = params.get("src");
-  const example = params.get("example");
-  if (src !== null) {
-    const ref = parseSrc(src);
-    if (ref) void load(() => githubSource(ref));
-    else store.set({ error: "That GitHub address isn't valid. Use gh:owner/repo." });
-  } else if (example !== null) {
-    const name = exampleName(example);
-    if (name) void load(() => exampleSource(name));
-    else store.set({ error: "That example name isn't valid." });
-  } else {
-    void openPlan();
-  }
+  /** Opens the plan the URL names, or the Open a plan dialog when it names none. */
+  const openFromUrl = (): void => {
+    const params = new URLSearchParams(location.search);
+    const src = params.get("src");
+    const example = params.get("example");
+    openedFrom = sourceKey(location.search);
+    if (src !== null) {
+      const ref = parseSrc(src);
+      if (ref) void load(() => githubSource(ref));
+      else store.set({ error: "That GitHub address isn't valid. Use gh:owner/repo." });
+    } else if (example !== null) {
+      const name = exampleName(example);
+      if (name) void load(() => exampleSource(name));
+      else store.set({ error: "That example name isn't valid." });
+    } else {
+      void openPlan();
+    }
+  };
+
+  // Back and forward: show the lens and card the entry holds, or open its plan if it names another.
+  window.addEventListener("popstate", () => {
+    const view = readViewState(location.search);
+    const from = sourceKey(location.search);
+    if (from !== null && from !== openedFrom) {
+      wantedCard = view.card;
+      setQuietly({ lens: view.lens ?? DEFAULT_LENS });
+      openFromUrl();
+      return;
+    }
+    const graph = store.get().graph;
+    const card = view.card !== null && graph?.cards.some((candidate) => candidate.id === view.card) ? view.card : null;
+    setQuietly({ lens: view.lens ?? DEFAULT_LENS, selected: card });
+  });
+
+  openFromUrl();
 
   return { store, source: () => current };
 };

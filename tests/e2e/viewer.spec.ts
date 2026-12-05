@@ -69,3 +69,35 @@ test("/app/ with no plan asks how to open one, and an example opens from there",
   await expect(page.locator(".plan-name")).toHaveText("Q3 product strategy");
   assertNoErrors();
 });
+
+test("the lens and the selected card live in the URL, and back goes back", async ({ page }) => {
+  const assertNoErrors = collectErrors(page);
+  const tab = (name: RegExp) => page.getByRole("tab", { name });
+
+  // A link opens on its lens and card.
+  await page.goto("/app/?example=q3-product-strategy&lens=roadmap&card=F1");
+  await expect(tab(/Roadmap/)).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".inspector-panel .panel-title")).toHaveText("Usage-based billing");
+
+  // Each lens change is a step back can undo; the source stays readable.
+  await tab(/Spec/).click();
+  await expect(page).toHaveURL(/\?example=q3-product-strategy&lens=spec&card=F1$/);
+  await tab(/Map/).click();
+  await expect(page).toHaveURL(/\?example=q3-product-strategy&card=F1$/);
+  await page.goBack();
+  await expect(tab(/Spec/)).toHaveAttribute("aria-selected", "true");
+  await page.goBack();
+  await expect(tab(/Roadmap/)).toHaveAttribute("aria-selected", "true");
+  await page.goForward();
+  await expect(tab(/Spec/)).toHaveAttribute("aria-selected", "true");
+
+  // A reload keeps the view; a card the plan doesn't have drops out of the link.
+  await page.reload();
+  await expect(tab(/Spec/)).toHaveAttribute("aria-selected", "true");
+  await page.goto("/app/?example=q3-product-strategy&lens=nope&card=Z9");
+  await expect(page.locator(".plan-name")).toHaveText("Q3 product strategy");
+  await expect(page).toHaveURL(/\?example=q3-product-strategy$/);
+  await expect(tab(/Map/)).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".inspector-empty")).toHaveText("Select a card to see its details here.");
+  assertNoErrors();
+});
