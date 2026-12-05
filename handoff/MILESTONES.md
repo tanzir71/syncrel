@@ -9,8 +9,8 @@ Current milestone: M0
 Last completed task: M0.2
 Live site: (set in M0.4)
 Draft pull request: (set in M0.5)
-Blocked tasks: none
-Questions for the owner: none
+Blocked tasks: M0.3, M0.4 (Pages needs a public repo or GitHub Pro)
+Questions for the owner: 1 (PROGRESS.md)
 ```
 
 Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]` blocked, followed by one line saying why.
@@ -25,13 +25,13 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
   - Copy `handoff/ci/pages.yml` to `.github/workflows/pages.yml`. The handoff could not write into `.github/` directly.
   - Commit only these handoff files: `CLAUDE.md`, `handoff/`, `.github/workflows/pages.yml`. Do not stage `vitest.config.ts`, `Claude outputs/` or `_probe_wt`.
   - Push with `git push -u origin redesign`.
-- [x] **M0.2** Make the build multi-page with a relative base.
+- [x] **M0.2** Make the build multi-page with a relative base. `8819a53`
   - In `vite.config.ts`: `base: './'`, and `rollupOptions.input` with `index.html` (the current app, unchanged for now), `app/index.html` and `gallery/index.html`.
   - `app/index.html` is a placeholder viewer: "The new Syncrel viewer is being built here." It shows the build stamp.
   - `gallery/index.html` is a placeholder with the same stamp.
   - Add `__BUILD__` as described in ARCHITECTURE.md §11.
   - Update `scripts/check-bundle.mjs` so it checks each entry's main chunk: the old `app-*.js` and the new viewer chunk at 350 kB each, and the landing chunk at 150 kB once it exists.
-- [ ] **M0.3** Turn on GitHub Pages with Actions as the source, and allow `redesign` to deploy:
+- [!] **M0.3** Waiting for the owner: Pages is not available for a private repo on the free plan (PROGRESS.md, question 1). Turn on GitHub Pages with Actions as the source, and allow `redesign` to deploy:
 
   ```
   gh api -X POST repos/tanzir71/syncrel/pages -f build_type=workflow
@@ -46,7 +46,7 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
     ```
 
   - If `gh` lacks permission, write the exact clicks in PROGRESS.md under "Questions for the owner" and wait. The clicks are Settings → Pages → Source: GitHub Actions, then Settings → Environments → github-pages → Deployment branches: add `redesign`.
-- [ ] **M0.4** Push and watch the "Deploy to GitHub Pages" workflow until it is green.
+- [!] **M0.4** Waiting on M0.3. Push and watch the "Deploy to GitHub Pages" workflow until it is green.
   - If an action version does not resolve, bump it to the current major and push again.
   - Open `https://tanzir71.github.io/syncrel/app/` and `/gallery/`, and confirm the stamp shows the latest commit.
   - Record the live URL in STATUS.
