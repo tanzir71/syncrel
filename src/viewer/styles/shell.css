@@ -16,7 +16,7 @@ body {
 
 .shell {
   display: grid;
-  grid-template-rows: var(--topbar-h) var(--framework-bar-h) minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   height: 100vh;
   min-width: 0;
   background: var(--bg-workspace);
@@ -38,6 +38,7 @@ body {
 
 /* ---------- Top bar ---------- */
 .topbar {
+  height: var(--topbar-h);
   display: grid;
   /* The tabs sit in the middle; the right side never squeezes its controls. */
   grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
@@ -319,6 +320,7 @@ body {
 
 /* ---------- Framework bar ---------- */
 .framework-bar {
+  height: var(--framework-bar-h);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -445,6 +447,15 @@ body {
   grid-template-columns: minmax(0, 1fr) var(--inspector-w);
 }
 
+.shell-body[data-lens="none"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.framework-bar[hidden],
+.inspector-panel[hidden] {
+  display: none;
+}
+
 .outline-panel,
 .inspector-panel {
   min-height: 0;
@@ -515,6 +526,10 @@ body {
   font-weight: 600;
   line-height: 24px;
   letter-spacing: -0.01em;
+}
+
+.lens-placeholder-actions {
+  margin-top: var(--space-8);
 }
 
 .inspector-empty {

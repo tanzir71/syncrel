@@ -52,15 +52,19 @@ const changed = (state: AppState, previous: AppState | null, keys: ReadonlyArray
 
 const render = (regions: Regions, state: AppState, previous: AppState | null): void => {
   if (changed(state, previous, ["graph", "source", "lens", "sync"])) patch(regions.topbar, topBar(state));
+  regions.framework.hidden = !state.graph;
   if (changed(state, previous, ["graph", "hidden", "layout"])) patch(regions.framework, frameworkBar(state));
   if (changed(state, previous, ["graph", "lens"])) {
-    const onMap = state.lens === "map";
-    regions.body.dataset.lens = state.lens;
+    const onMap = state.lens === "map" && state.graph !== null;
+    regions.body.dataset.lens = state.graph ? state.lens : "none";
+    regions.inspector.hidden = !state.graph;
     regions.outline.hidden = !onMap;
     if (onMap) patch(regions.outline, outlinePanel(state));
     regions.workspace.setAttribute("aria-labelledby", `lens-tab-${state.lens}`);
   }
-  if (changed(state, previous, ["graph", "lens", "layout", "hidden", "selected"])) patch(regions.workspace, lensView(state));
+  if (changed(state, previous, ["graph", "lens", "layout", "hidden", "selected", "sync", "error"])) {
+    patch(regions.workspace, lensView(state));
+  }
   if (changed(state, previous, ["graph", "selected"])) patch(regions.inspector, inspectorPanel(state));
   if (state.graph && changed(state, previous, ["graph"])) document.title = `${state.graph.meta.name || "Plan"} · Syncrel`;
 };
@@ -78,7 +82,7 @@ const tickSync = (regions: Regions, state: AppState): void => {
 const toggleType = (hidden: readonly EntityType[], type: EntityType): EntityType[] =>
   hidden.includes(type) ? hidden.filter((candidate) => candidate !== type) : [...hidden, type];
 
-const bindEvents = (root: HTMLElement, regions: Regions, store: Store): void => {
+const bindEvents = (root: HTMLElement, regions: Regions, store: Store, actions: ShellActions): void => {
   root.addEventListener("click", (event) => {
     const target = event.target as HTMLElement;
     const lens = target.closest<HTMLElement>("[data-lens]");
@@ -102,7 +106,10 @@ const bindEvents = (root: HTMLElement, regions: Regions, store: Store): void => 
     const action = control?.dataset.action;
     // A click from the keyboard (Enter or Space) has no pointer detail: focus the first item.
     if (control && action?.endsWith("-menu")) toggleMenu(control, event.detail === 0);
-    else if (action === "open-another") closeMenu(false);
+    else if (action === "open-plan") {
+      closeMenu(false);
+      actions.openPlan();
+    }
   });
 
   root.addEventListener("keydown", (event) => {
@@ -125,8 +132,13 @@ const bindEvents = (root: HTMLElement, regions: Regions, store: Store): void => 
   });
 };
 
+/** What the shell asks the rest of the viewer to do. */
+export interface ShellActions {
+  openPlan(): void;
+}
+
 /** Mounts the shell into `root` and keeps it in step with the store. */
-export const mountShell = (root: HTMLElement, store: Store): (() => void) => {
+export const mountShell = (root: HTMLElement, store: Store, actions: ShellActions = { openPlan: () => {} }): (() => void) => {
   root.innerHTML = SHELL_HTML;
   const region = (name: string) => root.querySelector<HTMLElement>(`[data-region="${name}"]`) as HTMLElement;
   const regions: Regions = {
@@ -138,7 +150,7 @@ export const mountShell = (root: HTMLElement, store: Store): (() => void) => {
     inspector: region("inspector"),
   };
   installMenus();
-  bindEvents(root, regions, store);
+  bindEvents(root, regions, store, actions);
   render(regions, store.get(), null);
   const unsubscribe = store.subscribe((state, previous) => render(regions, state, previous));
   const timer = window.setInterval(() => tickSync(regions, store.get()), 1000);

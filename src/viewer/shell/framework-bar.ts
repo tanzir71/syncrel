@@ -50,6 +50,7 @@ const layoutMenu = (current: MapLayout): string => {
 };
 
 export const frameworkBar = (state: AppState): string => {
+  if (!state.graph) return "";
   const { name, does } = frameworkWords(state.graph?.meta.framework ?? null);
   const counts = state.graph ? typeCounts(state.graph) : null;
   return `<div class="framework-start">

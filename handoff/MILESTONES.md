@@ -6,7 +6,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 
 ```
 Current milestone: M3 (M0.3 and M0.4 wait for the owner)
-Last completed task: M3.1
+Last completed task: M3.2
 Live site: (set in M0.4)
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
 Blocked tasks: M0.3, M0.4 (Pages needs a public repo or GitHub Pro)
@@ -110,11 +110,11 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
 
 **Goal:** `/app/` opens a plan from a folder, from GitHub or from an example, and keeps up with changes as the agent writes.
 
-- [x] **M3.1** Build the shell from `design/screens/01-map.png`. The lenses can be empty placeholders for now.
+- [x] **M3.1** Build the shell from `design/screens/01-map.png`. The lenses can be empty placeholders for now. `27c8a3a`
   - **Top bar:** logo, the plan name menu, lens tabs with counts, the sync pill, Share, and search.
   - **Framework bar:** "Planning with [RICE ▾] ranks features by value for the effort · How it works"; a Layout select; the type legend, which doubles as the filter.
   - **Body:** outline (232px) | workspace | inspector (328px).
-- [ ] **M3.2** Build the Open a plan screen from `10-open-a-plan.png`.
+- [x] **M3.2** Build the Open a plan screen from `10-open-a-plan.png`.
   - Open your repo folder.
   - Load from GitHub (owner/repo).
   - Example plans.

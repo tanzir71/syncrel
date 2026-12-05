@@ -24,6 +24,9 @@ const SOURCE_KIND_LABEL: Record<SourceInfo["kind"], string> = {
 };
 
 const planMenu = (state: AppState): string => {
+  if (!state.graph) {
+    return `<button type="button" class="plan-menu-button" data-action="open-plan"><span class="plan-name">Open a plan</span></button>`;
+  }
   const name = state.graph?.meta.name || "Untitled plan";
   const where = sourceLabel(state.source, state.graph?.meta.repo);
   const kind = state.source ? SOURCE_KIND_LABEL[state.source.kind] : "";
@@ -43,13 +46,14 @@ const planMenu = (state: AppState): string => {
         <span class="menu-title">${esc(name)}</span>
         ${kind ? `<span class="menu-caption">${esc(kind)}</span>` : ""}
       </div>
-      <a class="menu-item" role="menuitem" href="./" data-action="open-another">${icon("outline", { size: 14 })}<span>Open another plan</span></a>
+      <button type="button" class="menu-item" role="menuitem" data-action="open-plan">${icon("outline", { size: 14 })}<span>Open another plan</span></button>
       <div class="menu-footer">${renderBuildStamp()}</div>
     </div>
   </div>`;
 };
 
 const SYNC_WORDS: Record<SyncState["status"], string> = {
+  idle: "",
   loading: "Opening",
   watching: "Watching",
   writing: "Your agent is writing…",
@@ -112,7 +116,7 @@ export const topBar = (state: AppState): string => {
     ).join("")}</div>
     <div class="topbar-end">
       ${people.length ? `<span class="people">${people.map((name) => avatar({ name })).join("")}</span>` : ""}
-      ${syncPill(state.sync)}
+      ${state.sync.status === "idle" ? "" : syncPill(state.sync)}
       ${button({ label: "Share", kind: "primary", icon: "share", attrs: { "data-action": "share" } })}
       ${searchButton()}
     </div>`;

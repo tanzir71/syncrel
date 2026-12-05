@@ -27,7 +27,8 @@ export interface SourceInfo {
   readOnlyReason?: string;
 }
 
-export type SyncStatus = "loading" | "watching" | "writing" | "read-only" | "offline";
+/** "idle" means no plan is open, so there is nothing to sync. */
+export type SyncStatus = "idle" | "loading" | "watching" | "writing" | "read-only" | "offline";
 
 export interface SyncState {
   status: SyncStatus;
@@ -45,6 +46,8 @@ export interface AppState {
   hidden: readonly EntityType[];
   layout: MapLayout;
   sync: SyncState;
+  /** Why the plan could not be opened, in plain words. */
+  error: string | null;
 }
 
 export const initialState = (patch: Partial<AppState> = {}): AppState => ({
@@ -55,6 +58,7 @@ export const initialState = (patch: Partial<AppState> = {}): AppState => ({
   hidden: [],
   layout: "free",
   sync: { status: "loading", updatedAt: null },
+  error: null,
   ...patch,
 });
 

@@ -42,3 +42,30 @@ test("the example route opens the Q3 plan in the shell", async ({ page }) => {
   await expect(notes).toHaveAttribute("aria-pressed", "false");
   assertNoErrors();
 });
+
+test("/app/ with no plan asks how to open one, and an example opens from there", async ({ page }) => {
+  const assertNoErrors = collectErrors(page);
+  await page.goto("/app/");
+
+  const dialog = page.getByRole("dialog", { name: "Open a plan" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator(".open-step-title")).toHaveText(["Open your repo folder", "Load from GitHub", "Start a plan in a repo"]);
+  await expect(dialog.getByRole("button", { name: "Choose folder" })).toBeFocused();
+
+  // A bad repo address explains itself instead of navigating away.
+  await dialog.getByLabel("GitHub repository").fill("not a repo");
+  await dialog.getByRole("button", { name: "Load" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("That doesn't look like a GitHub repo. Try owner/repo.");
+
+  // Escape closes it; the empty workspace offers it again.
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("heading", { name: "No plan is open" })).toBeVisible();
+  await page.locator(".workspace").getByRole("button", { name: "Open a plan" }).click();
+  await expect(dialog).toBeVisible();
+
+  await dialog.getByRole("link", { name: "Q3 product strategy" }).click();
+  await expect(page).toHaveURL(/\?example=q3-product-strategy$/);
+  await expect(page.locator(".plan-name")).toHaveText("Q3 product strategy");
+  assertNoErrors();
+});
