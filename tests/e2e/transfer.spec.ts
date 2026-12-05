@@ -49,6 +49,9 @@ test("Mermaid pasted in is reviewed on the map, then saved as one change", async
   await expect(banner(page)).toContainText("Bringing in Pasted Mermaid 4 changes, not saved yet");
   await expect(page.locator('[data-card-slot="D2"]')).toHaveClass(/is-added/);
   await expect(page.locator('[data-card-slot="F5"] .compare-tag')).toHaveText("+ Added");
+  // The view makes room for what is brought in.
+  await expect(page.locator('[data-card-slot="F5"]')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('[data-card-slot="D2"]')).toBeInViewport({ ratio: 1 });
   expect(await readFile(page, ".syncrel/plan.md")).toBe(PLAN);
 
   await banner(page).getByRole("button", { name: "Save to plan" }).click();

@@ -5,7 +5,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 ## STATUS
 
 ```
-Current milestone: M9
+Current milestone: M10
 Last completed task: M9.3
 Live site: https://tanzir71.github.io/syncrel/app/
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
@@ -235,7 +235,7 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
 
 - [x] **M9.1** Import and export dialog (`13-import-export.png`), opened from the plan name menu and by dropping files. Every format in ARCHITECTURE.md §9. Imports arrive as reviewable changes and become a version. `b0acc3a`
 - [x] **M9.2** Plan checks (`16-plan-checks.png`): the `src/checks/` rules from `rules.md`, live in the viewer; summary counts; warnings expanded with "Ask the agent" (appends to `review.md`) and "Open card"; passed rules collapsed; "Where checks run". `8bdf5db`
-- [x] **M9.3** Share menu:
+- [x] **M9.3** Share menu: `3275acb`
   - "Copy view link" (for a GitHub source, `/app/?src=gh:…`; for a local folder, explain that view links need the repo on GitHub, and offer exports);
   - "Copy Mermaid";
   - "Export…".

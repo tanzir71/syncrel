@@ -14,6 +14,54 @@ Answered:
 
 ## Entries
 
+### M9. Import, export, checks and sharing · 2026-12-06
+- Live links to try:
+  - https://tanzir71.github.io/syncrel/app/?example=q3-product-strategy. Open the plan name menu and choose Import and export…. Paste some Mermaid under Mermaid, then Bring in: the cards show on the map to review, with Save to plan and Cancel.
+  - In the same dialog, take the plan out as a zip of `.syncrel/`, Mermaid, CSV, `graph.json`, an SVG or PNG of the lens on screen, or a printed sheet of specs and roadmap.
+  - https://tanzir71.github.io/syncrel/app/?example=q3-product-strategy&lens=progress. Click "Checks: 6 passed, 1 warning" next to the progress bar.
+  - The Share button in the top bar: Copy view link, Copy Mermaid and Export….
+- What works now:
+  - **Bring in (M9.1).** From the dialog, or by dropping one file on a plan you can edit.
+    - Formats: Mermaid (pasted or `.mmd`), a markdown plan (PLAN.md, TODO.md, a handoff file), a spreadsheet (`.csv`), another plan (a Syncrel `graph.json` export or backup) and a public GitHub repo.
+    - Markdown: headings become phases, checklists become tasks, indented checklists become done-when items, and tables become cards with their columns as fields. A Syncrel `plan.md` comes in as it is.
+    - What's brought in is added to the plan. A card with the same type and name as one the plan has is the same card, so its fields are updated. A phase with the same name is the same phase. New cards get the next free IDs.
+    - A Syncrel export that carries its files, or a repo, replaces the plan instead. The banner then says "Replacing this plan with …".
+    - The change shows on the map like a comparison: "Bringing in X · n changes, not saved yet". The view fits the plan when new cards land off-screen. Save to plan writes it as one version in History and one step for Undo. Cancel or Esc drops it.
+    - A file Syncrel can't read says why in the dialog, for example "notes.md has no checklists or tables, so there was nothing to bring in."
+  - **Take out (M9.1).**
+    - The `.syncrel/` files as a zip, written in plain TypeScript with no library.
+    - Mermaid on the clipboard, with each card's fields as `%%` comments, so it comes back in whole.
+    - CSV (id, type, card, status, horizon, the fields, score).
+    - `graph.json` with stable IDs, typed links, scores and ranks, and the files.
+    - An SVG or PNG of the lens on screen: the map in plan space, or any other lens whole, scrolled parts included. The SVG carries its fonts.
+    - A print sheet of the roadmap (Now, Next, Later) and every spec, through the browser's print dialog, where Save as PDF lives.
+  - **Plan checks (M9.2).** The Checks button in Progress opens the rules from `rules.md` in the session log's place.
+    - It shows when the checks last ran and which file's change ran them, then the counts.
+    - Each warning or failure is open, with Ask the agent and Open card. Ask the agent adds a note to `review.md`, and the check then says it was asked.
+    - The passed rules are listed, the first six shown, then Show more. "Where checks run" closes the panel.
+    - Esc or the button goes back to the session log.
+  - **Share (M9.3).** Share is a menu.
+    - A plan opened from GitHub or an example offers Copy view link, which names the plan, lens and card.
+    - A local folder or dropped files explain that view links need the plan on GitHub, and offer the exports.
+    - Copy Mermaid and Export… are always there. The button says "Link copied" or "Mermaid copied" for a moment.
+  - Tests: 590 unit tests and 61 Playwright tests. The viewer chunk is 343.1 kB of the 350 kB budget. The dialog, the image maker, the checks panel and the framework guide load on first use.
+- Choices made where the design was not explicit:
+  - **Import and export (M9.1):**
+    - "Image of this lens" has two actions, SVG and PNG, where the design shows one Download.
+    - "Specs and roadmap" says Print, not Download. It opens the browser's print dialog, so you can print or save a PDF. ARCHITECTURE §9 asks for `window.print()` and no PDF library.
+    - A card's place in an import isn't kept. Cards are placed by the map's layout, like any new card.
+  - **Plan checks (M9.2):**
+    - Each problem has a small warning or failure icon before its rule, which the design doesn't show. The icon keeps colour from being the only way to tell a warning from a failure.
+    - With several cards in one problem, each finding gets its own Open card link.
+    - Ask the agent writes `- [ ] <date> · F3 SSO for enterprise admins · Check: Every feature has a score. <what's wrong>` to `review.md`.
+    - "Last run" is the time the plan was last read. After the first read it names the files that changed: plan.md, log.md, review.md, rules.md or a spec.
+  - **Share (M9.3):** no design screen covers the menu. It reuses the plan menu's style, under the Share button.
+- Fixed while closing: the icons in the comparison banners (History and imports) had shrunk to nothing. A review test that raced with a rename now waits for the rename to be saved.
+- Not checked by hand: printing to paper, and dropping a file from the desktop in a real browser. The tests stand in for the drop with the same events.
+- Screenshots: progress/M9/import-export.png, progress/M9/import-review.png, progress/M9/plan-checks.png
+- Commits: b0acc3a..3275acb
+- Blocked or deferred: none.
+
 ### M8. The agent loop: review and history · 2026-12-06
 - Live links to try (in Chrome or Edge, with a repo that has a `.syncrel/` folder):
   - Open a folder at https://tanzir71.github.io/syncrel/app/, then let your agent change `plan.md`. The agent button in the top bar counts what changed since you looked, and the agent panel opens beside the map.

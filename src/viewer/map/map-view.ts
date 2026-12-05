@@ -121,6 +121,8 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
   let source: AppState["source"] | undefined = memory ? memory.source : undefined;
   /** A start or fit waiting for the canvas to have a size. */
   let pending: "start" | "fit" | null = null;
+  /** The import under review that the view last made room for. */
+  let fittedImport: unknown = null;
   /** Whether the source split was open at the last update: opening or closing it fits the map. */
   let split: boolean | null = null;
   let focus: Rect | null = null;
@@ -348,6 +350,20 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
     if (drawn?.mode === "free") {
       showMarks(compare ? { ...state, review: null } : state);
       markCompare(world, compare);
+    }
+    // An import's new cards can land outside the view: fit the plan so the review shows them.
+    if (!compare?.importing) fittedImport = null;
+    else if (compare !== fittedImport && drawn?.mode === "free") {
+      fittedImport = compare;
+      const frame = size();
+      const outside = [...compare.diff.added].some((id) => {
+        const rect = rects.get(id);
+        if (!rect || frame.width === 0) return false;
+        const left = rect.x * view.zoom + view.x;
+        const top = rect.y * view.zoom + view.y;
+        return left < 0 || top < 0 || left + rect.width * view.zoom > frame.width || top + rect.height * view.zoom > frame.height;
+      });
+      if (outside) fit(true);
     }
   };
 

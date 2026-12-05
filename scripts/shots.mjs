@@ -122,6 +122,46 @@ const MILESTONE_ROUTES = {
       },
     },
   ],
+  M9: [
+    {
+      name: "import-export",
+      path: "app/?example=q3-product-strategy",
+      setup: async (page) => {
+        await page.locator('[data-action="plan-menu"]').click();
+        await page.getByRole("menuitem", { name: "Import and export…" }).click();
+        await page.getByRole("dialog", { name: "Import and export" }).waitFor();
+        await page.evaluate(() => document.activeElement?.blur());
+      },
+    },
+    {
+      name: "import-review",
+      path: "app/",
+      init: exampleFolder,
+      setup: async (page) => {
+        await page.getByRole("button", { name: "Choose folder" }).click();
+        await mapCount(page, 12);
+        await page.locator('[data-action="plan-menu"]').click();
+        await page.getByRole("menuitem", { name: "Import and export…" }).click();
+        await page.getByRole("button", { name: "Paste" }).click();
+        await page
+          .getByRole("textbox", { name: "Mermaid to bring in" })
+          .fill('flowchart TD\n  X["Usage-based billing"] ==> Y{{"Usage preview in admin console"}}\n  Y --> Z["Seat-based add-on"]\n');
+        await page.getByRole("button", { name: "Bring in" }).click();
+        await page.getByRole("region", { name: "Bringing in" }).waitFor();
+        await page.evaluate(() => document.activeElement?.blur());
+        await page.waitForTimeout(600);
+      },
+    },
+    {
+      name: "plan-checks",
+      path: "app/?example=q3-product-strategy&lens=progress",
+      setup: async (page) => {
+        await page.locator("[data-checks-toggle]").click();
+        await page.locator(".checks-title").waitFor();
+        await page.evaluate(() => document.activeElement?.blur());
+      },
+    },
+  ],
   M11: [
     { name: "landing-1440", path: "", fullPage: true },
     { name: "landing-390", path: "", fullPage: true, viewport: { width: 390, height: 844 } },
