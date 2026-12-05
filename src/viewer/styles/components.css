@@ -1,0 +1,63 @@
+/* Component styles. Every colour is a token from tokens.css. */
+
+/* ---------- Glyph ---------- */
+.glyph {
+  flex: none;
+  display: inline-block;
+  vertical-align: middle;
+}
+.glyph-goal { color: var(--entity-goal-strong); }
+.glyph-actor { color: var(--entity-actor-strong); }
+.glyph-impact { color: var(--entity-impact-strong); }
+.glyph-feature { color: var(--entity-feature-strong); }
+.glyph-deliverable { color: var(--entity-deliverable-strong); }
+.glyph-feedback { color: var(--entity-feedback-strong); }
+.glyph-note { color: var(--entity-note-strong); }
+
+/* ---------- Status ---------- */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.status-icon { flex: none; display: block; }
+.status-planned { color: var(--text-muted); }
+.status-active { color: var(--text-secondary); }
+.status-active .status-icon { color: var(--text-primary); }
+.status-done { color: var(--state-success); }
+.status-done .status-check { stroke: var(--text-inverse); }
+.status-archived { color: var(--text-placeholder); }
+
+/* ---------- Score meter and chip ---------- */
+.score-meter { flex: none; display: block; }
+.score-meter .meter-on { fill: var(--text-primary); }
+.score-meter .meter-off { fill: var(--line-strong); }
+
+.score-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 0;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.score-framework { color: var(--text-placeholder); }
+.score-chip-top .score-value { color: var(--text-primary); }
+.score-chip-default .score-value { color: var(--text-secondary); }
+
+.score-chip-unscored {
+  gap: 6px;
+  padding: 3px 6px;
+  border: 1px dashed var(--line-strong);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+.score-chip-unscored .score-framework { color: var(--text-muted); }
+button.score-chip-unscored:hover { background: var(--bg-hover); color: var(--text-secondary); }
