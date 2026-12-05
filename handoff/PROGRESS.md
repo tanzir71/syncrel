@@ -69,7 +69,7 @@ Answered:
   - `npm run shots` (or `npm run shots -- M3`) saves 1440 × 900 screenshots of a milestone's routes to `handoff/progress/<milestone>/`.
   - Draft pull request: https://github.com/tanzir71/syncrel/pull/2
 - Screenshots: progress/M0/app.png, progress/M0/gallery.png
-- Commits: 35cd684..fc04438, then d3bebc2 and the M0 close for the deploy
+- Commits: 35cd684..fc04438, then d3bebc2..7848c53 for the deploy
 - Blocked or deferred: none. M0.3 and M0.4 waited for question 1 until M4.3, then closed with the branch deploy.
 
 <!-- Template for each entry:

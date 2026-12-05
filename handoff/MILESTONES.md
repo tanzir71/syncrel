@@ -34,7 +34,7 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
 - [x] **M0.3** Publish without GitHub Actions: `npm run deploy` (`scripts/deploy-pages.mjs`) builds with the build stamp, runs the bundle check and adds `dist/` as one commit on top of `gh-pages`, with `.nojekyll` so the `.syncrel` example folders are served. GitHub Pages serves `gh-pages` from `/`. `d3bebc2`
   - The first plan (Pages from Actions) needed a public repo; the owner made the repo public, then chose branch publishing instead of Actions.
   - Removed the Actions workflow (`.github/workflows/pages.yml`), since every run failed.
-- [x] **M0.4** The first deploy is live: Pages built `gh-pages`, and `https://tanzir71.github.io/syncrel/app/` and `/gallery/` show the stamp of the newest commit. Live URL recorded in STATUS.
+- [x] **M0.4** The first deploy is live: Pages built `gh-pages`, and `https://tanzir71.github.io/syncrel/app/` and `/gallery/` show the stamp of the newest commit. Live URL recorded in STATUS. `7848c53`
 - [x] **M0.5** Open the draft pull request: `gh pr create --draft --base master --head redesign --title "Redesign: an agent-first plan viewer on GitHub Pages" --body-file handoff/PR_BODY.md`. Record the link in STATUS. `824eaf0`
 - [x] **M0.6** Add `npm run shots`. It is a Playwright script that serves the build (`vite preview`) and saves 1440 × 900 screenshots of the routes each milestone lists to `handoff/progress/<milestone>/`. Run it for M0. `fc04438`
 
