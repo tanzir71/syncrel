@@ -14,6 +14,46 @@ Answered:
 
 ## Entries
 
+### M4. Map lens and inspector · 2026-12-06
+- Live: https://tanzir71.github.io/syncrel/app/?example=q3-product-strategy&card=F1 (examples can be edited; the changes stay in the tab). To edit a real plan, open your repo folder in Chrome or Edge from https://tanzir71.github.io/syncrel/app/.
+- What works now:
+  - The map: the dot-grid workspace with pan (drag, Space and drag, the wheel, the arrow keys) and zoom (the control, Ctrl and the wheel, + and −, 0, Shift+1 to fit), and three zoom levels of card detail. Edges are drawn at right angles in their relation styles, and hovering one shows its sentence. Selecting an edge raises both ends and dims the rest.
+  - The outline: the tree, goal first, with "Not linked yet", a type filter, find a card, full keyboard control, and Getting started.
+  - The inspector shows the type, ID, title, status, timing, owner and the source line (`plan.md:19 · by Claude Code, 4h ago`). It has four tabs: Overview, Score (as DESIGN.md §6, with Show the math and the evidence), Spec and Links.
+  - Editing works in a folder opened in Chrome or Edge, and in the examples:
+    - change the type, the status or the timing;
+    - rename a card, or remove it (Syncrel asks first);
+    - change answers on the Score tab;
+    - remove links, or link to another card;
+    - Add linked card, from the inspector or from the + handle on the map.
+
+    Every edit goes through one writer. It reads `plan.md` again and changes as few lines as it can: a status is one cell, a link is one line. If your agent removed the card in the meantime, you see "plan.md changed while you were editing. Your change was not saved.", with Retry.
+  - The dock has select, hand and connect, Add by type, and undo and redo. Undo restores the file only while `plan.md` is exactly as your edit left it. Otherwise it tells you nothing was changed, so it never overwrites your agent's work.
+  - Shortcuts:
+    - N adds a card of the type you used last;
+    - L links the selected card;
+    - S opens its spec;
+    - 1 to 5 switch lenses;
+    - Esc leaves a tool or clears the selection;
+    - Ctrl+K searches for cards and commands;
+    - Ctrl+Z and Ctrl+Shift+Z undo and redo.
+  - Tests: 407 unit tests and 26 Playwright tests. They include edits to a stand-in folder checked line by line, a conflict followed by Retry, undo back to the original file, and the dock and shortcuts.
+- Choices made where the design was not explicit:
+  - "Not linked yet" lists every card outside the goal tree, including feedback that only has a signal line. The design shows R1 there.
+  - Getting started uses the five first-run steps. "Score" is done when every feature has its inputs.
+  - The owner shows as initials only, because the example writes only "TZ".
+  - Figma has no content for the Overview, Spec and Links tabs, so I designed them in the Score tab's style.
+  - The + handle follows Interaction details: an ink circle on the right edge. Screen 01 instead shows an outlined circle on the left edge.
+  - A note added with the + handle is not linked, because the map has no "annotates" line. It shows in "Not linked yet". The menu still says "annotates", as the design does.
+  - New cards start as Planned, with their name in the cards table.
+  - The connect tool draws "signal" from feedback and "hands off to" from a feature to a deliverable. Every other pair gets "drives". Blocks is chosen in the Links tab.
+  - No screen shows search (Ctrl+K), the "not saved" notice or the remove confirmation, so I designed them in the menu style.
+  - The map follows ARCHITECTURE.md's layout, which puts feedback beside its card. That makes it wider than screen 01, which puts R1 one row lower and leaves F3 out.
+- Not checked by hand: editing a real repo folder in Chrome. The tests use a stand-in folder. Please try one edit and look at `git diff`.
+- Screenshots: progress/M4/map-F1.png
+- Commits: 69e6884..dec8f23 (the M0 close landed in between).
+- Blocked or deferred: none. T (trace a path) comes in M5.
+
 ### M3. Viewer shell and opening plans · 2026-12-05
 - Live: https://tanzir71.github.io/syncrel/app/, https://tanzir71.github.io/syncrel/app/?example=q3-product-strategy, https://tanzir71.github.io/syncrel/app/?example=q3-product-strategy&lens=roadmap&card=F1, and `/app/?src=gh:<owner>/<repo>` for any public repo with a `.syncrel/` folder. Locally: `npm run build && npm run preview`, then the same paths.
 - What works now:

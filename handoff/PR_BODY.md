@@ -10,7 +10,7 @@ Live preview: https://tanzir71.github.io/syncrel/app/ (the viewer) and https://t
 - [x] M1 Design system and gallery
 - [x] M2 The .syncrel file format
 - [x] M3 Viewer shell and opening plans
-- [ ] M4 Map lens and inspector
+- [x] M4 Map lens and inspector
 - [ ] M5 Map extras: first run, guide, matrix, source and trace
 - [ ] M6 Fields and Roadmap lenses
 - [ ] M7 Spec and Progress lenses

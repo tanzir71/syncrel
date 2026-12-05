@@ -5,7 +5,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 ## STATUS
 
 ```
-Current milestone: M4
+Current milestone: M5
 Last completed task: M4.7
 Live site: https://tanzir71.github.io/syncrel/app/
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
@@ -136,7 +136,7 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
   - **Tabs:** Overview, Score, Spec, Links.
   - **Score tab:** exactly as DESIGN.md §6.
 - [x] **M4.6** Add editing through the writer (ARCHITECTURE.md §6): rename, status, horizon, answers to framework questions, add a card (the dock, or the typed + handle), link cards, and remove. Show a conflict notice when the file changed underneath. `7540131`
-- [x] **M4.7** Add the creation dock (select, hand, connect, add by type, undo, redo) and these keyboard shortcuts: N, L, S, 1 to 5, Esc, Ctrl+K search.
+- [x] **M4.7** Add the creation dock (select, hand, connect, add by type, undo, redo) and these keyboard shortcuts: N, L, S, 1 to 5, Esc, Ctrl+K search. `dec8f23`
 
 **Screenshots:** `/app/?example=q3-product-strategy&card=F1`.
 
