@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { addLogEntry, parseLog, writeNewLog } from "../../src/format/log";
-import { addReviewNote, parseReview, writeNewReview } from "../../src/format/review";
+import { addReviewNote, appendReviewNote, noteDate, parseReview, questionSubject, writeNewReview } from "../../src/format/review";
 import { DEFAULT_RULES, effectiveRules, parseRules, setRuleOn, writeDefaultRules } from "../../src/format/rules";
 import { fromSource } from "../../src/format/source";
 import { parseSpec, setSpecCheckbox, setSpecStatus, specCheckboxes, specPath, writeNewSpec } from "../../src/format/spec";
@@ -70,7 +70,7 @@ describe("log.md", () => {
     expect(log.issues).toEqual([]);
     expect(log.entries.map((entry) => [entry.date, entry.author])).toEqual([
       ["2026-12-05 19:41", "Claude Code"],
-      ["2026-12-05 15:10", "Claude Code"],
+      ["2026-12-05 15:10 to 16:02", "Claude Code"],
       ["2026-12-04 22:10", "Codex"],
       ["2026-12-04 18:30", "You"],
     ]);
@@ -130,6 +130,21 @@ describe("review.md", () => {
     const lines = next.split("\n");
     expect(lines[3]).toBe("- [ ] 2026-12-05 20:02 · Question 2.4 · Answer: Round up.");
     expect(lines.slice(4).join("\n")).toBe(text.split("\n").slice(3).join("\n"));
+  });
+
+  it("answers a question in the file's own text, making the file when there is none", () => {
+    const note = { date: "2026-12-05 20:02", subject: questionSubject("2.4", "Round partial units up or down?"), text: "Answer: Round up." };
+    expect(note.subject).toBe("Question 2.4");
+    expect(questionSubject(undefined, "Which unit first?")).toBe("Question: Which unit first?");
+    expect(appendReviewNote("", note)).toBe(`${writeNewReview()}\n- [ ] 2026-12-05 20:02 · Question 2.4 · Answer: Round up.\n`);
+    const crlf = read(`${Q3}/review.md`).replace(/\r?\n/g, "\r\n");
+    const answered = appendReviewNote(crlf, note);
+    expect(answered.split("\r\n")[3]).toBe("- [ ] 2026-12-05 20:02 · Question 2.4 · Answer: Round up.");
+    expect(answered.replace("- [ ] 2026-12-05 20:02 · Question 2.4 · Answer: Round up.\r\n", "")).toBe(crlf);
+  });
+
+  it("writes the date as review.md and log.md do, in local time", () => {
+    expect(noteDate(new Date(2026, 11, 6, 9, 5))).toBe("2026-12-06 09:05");
   });
 });
 

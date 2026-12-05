@@ -45,12 +45,17 @@ export const installFakeFolder = async (page: Page, name: string, files: FolderT
         kind: "directory",
         name: dirName,
         path: prefix,
-        async getDirectoryHandle(child: string) {
-          if (!childNames(prefix).includes(child) || contents.has(`${prefix}${child}`)) throw notFound();
+        async getDirectoryHandle(child: string, options?: { create?: boolean }) {
+          if (contents.has(`${prefix}${child}`)) throw notFound();
+          // A folder exists while it holds a file; one made with create stays empty until written to.
+          if (!childNames(prefix).includes(child) && !options?.create) throw notFound();
           return dirHandle(`${prefix}${child}/`, child);
         },
-        async getFileHandle(child: string) {
-          if (!contents.has(`${prefix}${child}`)) throw notFound();
+        async getFileHandle(child: string, options?: { create?: boolean }) {
+          if (!contents.has(`${prefix}${child}`)) {
+            if (!options?.create) throw notFound();
+            contents.set(`${prefix}${child}`, { text: "", modified: (clock += 1000) });
+          }
           return fileHandle(`${prefix}${child}`, child);
         },
         async *values() {

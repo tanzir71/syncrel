@@ -5,7 +5,7 @@
 - Next: Prorated tiers.
 - Asked: Round partial units up or down?
 
-## 2026-12-05 15:10 · Claude Code
+## 2026-12-05 15:10 to 16:02 · Claude Code
 - Did: Built the metered events API and its tests.
 - Next: Aggregation job.
 

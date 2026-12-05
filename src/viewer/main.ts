@@ -7,6 +7,7 @@ import "./styles/inspector.css";
 import "./styles/fields.css";
 import "./styles/roadmap.css";
 import "./styles/spec.css";
+import "./styles/progress.css";
 import "./styles/edit.css";
 import { startViewer } from "./app";
 

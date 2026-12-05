@@ -57,12 +57,12 @@ const readFile = async (dir: FileSystemDirectoryHandle, name: string): Promise<F
   }
 };
 
-/** The handle for a plan file such as "plan.md" or "specs/SR-14.md", inside the plan folder. */
-const fileHandleAt = async (dir: FileSystemDirectoryHandle, path: string): Promise<FileSystemFileHandle> => {
+/** The handle for a plan file such as "plan.md" or "specs/SR-14.md", inside the plan folder. With `create`, makes it. */
+const fileHandleAt = async (dir: FileSystemDirectoryHandle, path: string, create = false): Promise<FileSystemFileHandle> => {
   const parts = path.split("/");
   let folder = dir;
-  for (const part of parts.slice(0, -1)) folder = await folder.getDirectoryHandle(part);
-  return folder.getFileHandle(parts[parts.length - 1]);
+  for (const part of parts.slice(0, -1)) folder = await folder.getDirectoryHandle(part, { create });
+  return folder.getFileHandle(parts[parts.length - 1], { create });
 };
 
 /** The branch named in `.git/HEAD` ("ref: refs/heads/main"), if any. */
@@ -190,7 +190,7 @@ export const folderSource = async (chosen: FileSystemDirectoryHandle): Promise<F
       }
     },
     async writeFile(path, text) {
-      const handle = await fileHandleAt(plan, path);
+      const handle = await fileHandleAt(plan, path, true);
       const writable = await handle.createWritable();
       await writable.write(text);
       await writable.close();

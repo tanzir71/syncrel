@@ -251,11 +251,11 @@ export const startViewer = (element: HTMLElement): Viewer => {
   const edit = (planEdit: PlanEdit): Promise<boolean> => write(() => planEdit, "edit");
 
   /** Writes an edit to another file of the plan, such as a spec, then shows the plan as written. */
-  const editFile = (path: string, fileEdit: PlanEdit): Promise<boolean> => {
+  const editFile = (path: string, fileEdit: PlanEdit, options: { create?: boolean } = {}): Promise<boolean> => {
     const source = current;
     return queue(async () => {
       if (!source || current !== source || !parsed || source.info.readOnly) return false;
-      const outcome = await applyEdit(source, fileEdit, path);
+      const outcome = await applyEdit(source, fileEdit, path, options);
       if (current !== source || !parsed) return false;
       if (outcome.status === "conflict" || outcome.status === "failed") {
         store.set({ notice: { message: outcome.message, retry: false } });

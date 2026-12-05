@@ -17,6 +17,8 @@ import { type InspectorView, createInspectorView } from "../inspector/inspector-
 import { type FieldsView, createFieldsView } from "../fields/fields-view";
 import { type RoadmapView, createRoadmapView } from "../roadmap/roadmap-view";
 import { type SpecView, createSpecView } from "../spec/spec-view";
+import { type ProgressView, createProgressView } from "../progress/progress-view";
+import { appendReviewNote, noteDate, questionSubject } from "../../format/review";
 import { drawDiagram } from "../spec/diagrams";
 import { appendSpecDiagram } from "../../format/spec";
 import { SHARED_KEY } from "../outline/tree";
@@ -66,6 +68,12 @@ const noticeHtml = (state: AppState): string =>
       }<button type="button" class="inspector-tool" data-action="dismiss-notice" aria-label="Dismiss" title="Dismiss">${icon("close")}</button>`
     : "";
 
+/** One line, ending in a full stop unless it already ends in one: "Round up." */
+const sentence = (text: string): string => {
+  const line = text.replace(/\s+/g, " ").trim();
+  return /[.!?]$/.test(line) ? line : `${line}.`;
+};
+
 /** A selector that finds the same control after a re-render. */
 const focusSelector = (element: Element | null): string | null => {
   if (!(element instanceof HTMLElement)) return null;
@@ -101,6 +109,8 @@ interface Views {
   roadmap: RoadmapView;
   /** The Spec lens: the chosen card's spec as a document. */
   spec: SpecView;
+  /** The Progress lens: phases, the task under way, questions and the session log. */
+  progress: ProgressView;
   /** The Mermaid source beside the map, while it is open. */
   source: SourcePanel | null;
   /** Makes the source panel when the split opens. */
@@ -166,6 +176,14 @@ const renderWorkspace = (regions: Regions, views: Views, state: AppState): void 
     views.spec.update(state);
     return;
   }
+  if (state.graph && state.lens === "progress") {
+    if (regions.workspace.firstElementChild !== views.progress.element) {
+      closeMenuWithin(regions.workspace);
+      regions.workspace.replaceChildren(views.progress.element);
+    }
+    views.progress.update(state);
+    return;
+  }
   if (state.graph && state.lens === "fields") {
     if (regions.workspace.firstElementChild !== views.fields.element) {
       closeMenuWithin(regions.workspace);
@@ -217,8 +235,8 @@ const render = (regions: Regions, views: Views, state: AppState, previous: AppSt
     const onMap = state.lens === "map" && state.graph !== null;
     const split = showsSource(state);
     // The roadmap uses the whole width until a card is chosen (screen 03).
-    // The spec lens has its own outline and context panel (screen 04).
-    const wide = (state.lens === "roadmap" && !state.selected) || state.lens === "spec";
+    // The spec lens has its own outline and context panel (screen 04), Progress its log (screen 11).
+    const wide = (state.lens === "roadmap" && !state.selected) || state.lens === "spec" || state.lens === "progress";
     regions.body.dataset.lens = state.graph ? state.lens : "none";
     regions.body.dataset.split = split ? "source" : "none";
     regions.body.dataset.inspector = wide ? "none" : "shown";
@@ -367,7 +385,7 @@ export interface ShellActions {
   /** Writes an edit to plan.md; resolves true once the plan has it. Without it, nothing is written. */
   edit?(edit: PlanEdit): Promise<boolean>;
   /** Writes an edit to another plan file, such as a spec. Not part of Undo, which follows plan.md. */
-  editFile?(path: string, edit: PlanEdit): Promise<boolean>;
+  editFile?(path: string, edit: PlanEdit, options?: { create?: boolean }): Promise<boolean>;
   /** Tries the edit that did not save again. */
   retryEdit?(): void;
   undo?(): void;
@@ -543,6 +561,19 @@ export const mountShell = (
         link.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       },
+    }),
+    progress: createProgressView({
+      openSpec: (cardId) => store.set({ lens: "spec", selected: cardId }),
+      // The answer goes to review.md, which the agent reads before its next step.
+      answer: (question, text) =>
+        actions.editFile
+          ? actions.editFile(
+              "review.md",
+              (review: string) =>
+                appendReviewNote(review, { date: noteDate(), subject: questionSubject(question.taskId, question.text), text: `Answer: ${sentence(text)}` }),
+              { create: true },
+            )
+          : Promise.resolve(false),
     }),
     source: null,
     makeSource: () => createSourcePanel({ edit }),

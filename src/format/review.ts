@@ -2,7 +2,7 @@
 // the agent ticks them and writes what it did after "done:". See ARCHITECTURE.md §4.5.
 
 import { CHECKBOX_LINE, isChecked } from "./checkbox";
-import { insertLines, issue, lineAt, toSource } from "./source";
+import { fromSource, insertLines, issue, lineAt, toSource } from "./source";
 import type { FormatIssue, ReviewFile, ReviewNote, SourceText } from "./types";
 import { PART_SEPARATOR } from "./vocab";
 
@@ -63,3 +63,16 @@ export const addReviewNote = (review: Pick<ReviewFile, "source" | "notes">, note
 
 /** The text of a new review file. */
 export const writeNewReview = (): string => `${REVIEW_INTRO.join("\n")}\n`;
+
+/** Adds a note to review.md's text, making the file when there is none yet ("" or missing). */
+export const appendReviewNote = (text: string, note: NewReviewNote): string =>
+  fromSource(addReviewNote(parseReview(text.trim() === "" ? writeNewReview() : text), note));
+
+/** "2026-12-06 09:05": the local time, as review.md and log.md write it. */
+export const noteDate = (date: Date = new Date()): string => {
+  const two = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}`;
+};
+
+/** The subject of a note that answers the question holding up a task: "Question 2.4". */
+export const questionSubject = (taskId: string | undefined, text: string): string => (taskId ? `Question ${taskId}` : `Question: ${text}`);

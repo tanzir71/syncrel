@@ -24,8 +24,11 @@ const reason = (error: unknown): string => {
   return "Something stopped the write.";
 };
 
-/** Reads the file, runs the edit on what is there now, and writes the result. */
-export const applyEdit = async (source: Writable, edit: PlanEdit, path: string = PLAN_PATH): Promise<EditOutcome> => {
+/**
+ * Reads the file, runs the edit on what is there now, and writes the result. With `create`, a
+ * missing file is read as empty and made (review.md, for one, is only there once used).
+ */
+export const applyEdit = async (source: Writable, edit: PlanEdit, path: string = PLAN_PATH, options: { create?: boolean } = {}): Promise<EditOutcome> => {
   if (!source.readFile || !source.writeFile) return { status: "failed", message: "This plan can't be edited here." };
   let before: string | null;
   try {
@@ -33,6 +36,7 @@ export const applyEdit = async (source: Writable, edit: PlanEdit, path: string =
   } catch (error) {
     return { status: "failed", message: `Syncrel couldn't read ${path}. ${reason(error)}` };
   }
+  if (before === null && options.create) before = "";
   if (before === null) return { status: "conflict", message: `${path} is no longer in the folder. Your change was not saved.` };
   let after: string;
   try {
