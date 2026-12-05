@@ -5,7 +5,7 @@
 import { planFromMermaid } from "../format/plan";
 import type { SourceInfo } from "../store/app-state";
 import { findPlanFolder, planFilesIn } from "./plan-files";
-import { NO_PLAN_HERE, type PlanFiles, type PlanSource, PlanSourceError } from "./types";
+import { NO_PLAN_HERE, type PlanTexts, type PlanSource, PlanSourceError } from "./types";
 
 export interface PathFile {
   path: string;
@@ -21,7 +21,7 @@ const DROP_INFO = {
 const stripExtension = (name: string): string => name.replace(/\.[^.]+$/, "");
 
 /** Reads a set of files into a plan. Only the plan folder's files are read. */
-export const planFromFiles = async (files: readonly PathFile[]): Promise<{ files: PlanFiles; folder: string }> => {
+export const planFromFiles = async (files: readonly PathFile[]): Promise<{ files: PlanTexts; folder: string }> => {
   if (files.length === 1 && /\.(mmd|mermaid)$/i.test(files[0].path)) {
     const name = stripExtension(files[0].path.split("/").pop() ?? "Plan");
     return { files: { "plan.md": planFromMermaid(name, await files[0].file.text()) }, folder: name };
@@ -46,7 +46,7 @@ export const folderLabel = (folder: string): string | undefined => {
 };
 
 const memorySource = (files: readonly PathFile[], info: SourceInfo): PlanSource => {
-  let cached: Promise<{ files: PlanFiles; folder: string }> | null = null;
+  let cached: Promise<{ files: PlanTexts; folder: string }> | null = null;
   const load = () => (cached ??= planFromFiles(files));
   return {
     info,

@@ -74,3 +74,36 @@ test("choosing a repo folder opens its .syncrel plan for editing", async ({ page
   await expect(page.locator(".sync-state")).toHaveText("Watching");
   await expect(page).toHaveURL(/\/app\/$/);
 });
+
+test("a local folder keeps up with the agent's writes", async ({ page }) => {
+  await installFakeFolder(page, "acme-app", { ".syncrel/plan.md": Q3["plan.md"], ".syncrel/log.md": Q3["log.md"] });
+  await page.goto("/app/");
+  await page.getByRole("button", { name: "Choose folder" }).click();
+  await expect(page.getByRole("tab", { name: /Map/ })).toHaveText("Map 12");
+  const write = (path: string, text: string) =>
+    page.evaluate(({ path, text }) => (window as unknown as { __folder: { write(p: string, t: string): void } }).__folder.write(path, text), {
+      path,
+      text,
+    });
+  const remove = (path: string) =>
+    page.evaluate((path) => (window as unknown as { __folder: { remove(p: string): void } }).__folder.remove(path), path);
+
+  // One edit shows within 2 seconds.
+  const withF5 = Q3["plan.md"].replace("  F1 --x F4\n", '  F5@{ shape: rect, label: "Seat caps" }\n  F1 --x F4\n');
+  await write(".syncrel/plan.md", withF5);
+  await expect(page.getByRole("tab", { name: /Map/ })).toHaveText("Map 13", { timeout: 2000 });
+  await expect(page.locator(".sync-state")).toHaveText("Watching");
+
+  // Several writes close together: the agent is writing, until things settle.
+  await write(".syncrel/log.md", `${Q3["log.md"]}\n## 2026-12-05 20:10 · Claude Code\n- Added seat caps\n`);
+  await expect(page.locator(".sync-state")).toHaveText("Your agent is writing…", { timeout: 2000 });
+  await expect(page.locator(".sync-state")).toHaveText("Watching", { timeout: 5000 });
+
+  // The folder goes away and comes back.
+  await remove(".syncrel/plan.md");
+  await expect(page.locator(".sync-state")).toHaveText("Can't reach the folder", { timeout: 2000 });
+  await expect(page.getByRole("tab", { name: /Map/ })).toHaveText("Map 13");
+  await write(".syncrel/plan.md", Q3["plan.md"]);
+  await expect(page.getByRole("tab", { name: /Map/ })).toHaveText("Map 12", { timeout: 2000 });
+  await expect(page.locator(".sync-state")).not.toHaveText("Can't reach the folder");
+});

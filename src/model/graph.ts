@@ -56,6 +56,30 @@ export const parsePlanFolder = (files: Record<string, string>): PlanFiles => {
   };
 };
 
+/**
+ * Re-parses only the files in `changed` (added, edited or removed) and keeps the earlier
+ * parse of everything else. `files` is the whole folder as it is now.
+ */
+export const reparsePlanFolder = (previous: PlanFiles, files: Record<string, string>, changed: readonly string[]): PlanFiles => {
+  const touched = new Set(changed);
+  const earlierSpecs = new Map((previous.specs ?? []).map((spec) => [spec.path, spec]));
+  const specs = Object.keys(files)
+    .filter((path) => /^specs\/[^/]+\.md$/i.test(path))
+    .sort()
+    .map((path) => (!touched.has(path) && earlierSpecs.get(path)) || parseSpec(files[path], path));
+  const optional = <T>(name: string, parse: (text: string) => T, earlier: T | null | undefined): T | null => {
+    if (!touched.has(name)) return earlier ?? null;
+    return files[name] !== undefined ? parse(files[name]) : null;
+  };
+  return {
+    plan: touched.has("plan.md") ? parsePlan(files["plan.md"] ?? "", "plan.md") : previous.plan,
+    specs,
+    log: optional("log.md", parseLog, previous.log),
+    review: optional("review.md", parseReview, previous.review),
+    rules: optional("rules.md", parseRules, previous.rules),
+  };
+};
+
 const cellOf = (row: CardRow | undefined, column: string): string => {
   if (!row) return "";
   const key = Object.keys(row.cells).find((candidate) => candidate.toLowerCase() === column);

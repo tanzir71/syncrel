@@ -3,12 +3,24 @@
 import type { SourceInfo } from "../store/app-state";
 
 /** The plan files, keyed by their path inside `.syncrel/` ("plan.md", "specs/SR-14-usage-billing.md"). */
-export type PlanFiles = Record<string, string>;
+export type PlanTexts = Record<string, string>;
+
+/** What a watching source tells the viewer after each check. */
+export interface WatchHandlers {
+  /** Files changed: `files` is the whole plan folder now, `paths` the files that changed. */
+  changed(files: PlanTexts, paths: string[]): void;
+  /** A check failed: the folder moved, permission went away, or the network is down. */
+  failed(error: unknown): void;
+  /** A check worked, whether or not anything changed. */
+  ok(): void;
+}
 
 export interface PlanSource {
   readonly info: SourceInfo;
   /** Reads every plan file. */
-  read(): Promise<PlanFiles>;
+  read(): Promise<PlanTexts>;
+  /** Starts watching for changes after a read. Returns a function that stops. */
+  watch?(handlers: WatchHandlers): () => void;
 }
 
 /** A reason a plan could not be opened, worded for the person. */

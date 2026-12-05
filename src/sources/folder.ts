@@ -2,7 +2,8 @@
 // If the chosen folder contains `.syncrel/`, that is the plan; if it is `.syncrel/`, it is
 // used as is. The repo's `.git/HEAD` gives the branch when the repo root was chosen.
 
-import { NO_PLAN_HERE, type PlanFiles, type PlanSource, PlanSourceError } from "./types";
+import { poll } from "./poll";
+import { NO_PLAN_HERE, type PlanSource, PlanSourceError, type PlanTexts, type WatchHandlers } from "./types";
 
 type Mode = { mode: "read" | "readwrite" };
 
@@ -77,36 +78,54 @@ export const resolvePlanDirectory = async (chosen: FileSystemDirectoryHandle): P
 
 const OPTIONAL = ["log.md", "review.md", "rules.md"];
 
-/** Reads plan.md, log.md, review.md, rules.md and specs/*.md, with each file's last change time. */
-export const readPlanDirectory = async (
-  dir: FileSystemDirectoryHandle,
-): Promise<{ files: PlanFiles; modified: Record<string, number> }> => {
-  const files: PlanFiles = {};
-  const modified: Record<string, number> = {};
-  const take = async (path: string, file: File | null) => {
-    if (!file) return;
-    files[path] = await file.text();
-    modified[path] = file.lastModified;
-  };
+/** The plan files in the folder right now, as path → File (not read yet). plan.md is required. */
+export const listPlanDirectory = async (dir: FileSystemDirectoryHandle): Promise<Map<string, File>> => {
+  const found = new Map<string, File>();
   const plan = await readFile(dir, "plan.md");
-  if (!plan) throw new PlanSourceError(NO_PLAN_HERE);
-  await take("plan.md", plan);
-  await Promise.all(OPTIONAL.map(async (name) => take(name, await readFile(dir, name))));
+  if (!plan) throw new PlanSourceError("plan.md is missing from the folder.");
+  found.set("plan.md", plan);
+  for (const name of OPTIONAL) {
+    const file = await readFile(dir, name);
+    if (file) found.set(name, file);
+  }
   const specs = await childDirectory(dir, "specs");
   if (specs) {
     for await (const entry of (specs as unknown as IterableDirectory).values()) {
       if (entry.kind === "file" && /\.md$/i.test(entry.name)) {
-        await take(`specs/${entry.name}`, await (entry as FileSystemFileHandle).getFile());
+        found.set(`specs/${entry.name}`, await (entry as FileSystemFileHandle).getFile());
       }
     }
+  }
+  return found;
+};
+
+/** Reads plan.md, log.md, review.md, rules.md and specs/*.md, with each file's last change time. */
+export const readPlanDirectory = async (
+  dir: FileSystemDirectoryHandle,
+): Promise<{ files: PlanTexts; modified: Record<string, number> }> => {
+  const files: PlanTexts = {};
+  const modified: Record<string, number> = {};
+  for (const [path, file] of await listPlanDirectory(dir)) {
+    files[path] = await file.text();
+    modified[path] = file.lastModified;
   }
   return { files, modified };
 };
 
+/** FileSystemObserver, where the browser has it (Chrome 133 and later). */
+interface ObserverConstructor {
+  new (callback: () => void): { observe(handle: FileSystemHandle, options?: { recursive?: boolean }): Promise<void>; disconnect(): void };
+}
+
+/** Polling while a FileSystemObserver is not available: every second, every 10 seconds when hidden. */
+export const FOLDER_POLL = { visible: 1000, hidden: 10_000 };
+/** A safety net next to a FileSystemObserver, which can miss changes. */
+const FOLDER_POLL_OBSERVED = { visible: 10_000, hidden: 10_000 };
+
 export interface FolderSource extends PlanSource {
   readonly handle: FileSystemDirectoryHandle;
-  /** Last change time of each file at the last read, for watching. */
-  readonly modified: Record<string, number>;
+  /** Re-reads the files whose change time moved; returns the paths whose text changed, was added or removed. */
+  refresh(): Promise<string[]>;
 }
 
 export const folderSource = async (chosen: FileSystemDirectoryHandle): Promise<FolderSource> => {
@@ -117,10 +136,31 @@ export const folderSource = async (chosen: FileSystemDirectoryHandle): Promise<F
     const head = git ? await readFile(git, "HEAD") : null;
     if (head) branch = branchFromHead(await head.text());
   }
-  const modified: Record<string, number> = {};
+  let texts: PlanTexts = {};
+  let modified: Record<string, number> = {};
+
+  const refresh = async (): Promise<string[]> => {
+    const now = await listPlanDirectory(plan);
+    const changed: string[] = [];
+    const next: PlanTexts = {};
+    const nextModified: Record<string, number> = {};
+    for (const [path, file] of now) {
+      nextModified[path] = file.lastModified;
+      if (path in texts && modified[path] === file.lastModified) {
+        next[path] = texts[path];
+        continue;
+      }
+      next[path] = await file.text();
+      if (next[path] !== texts[path]) changed.push(path);
+    }
+    for (const path of Object.keys(texts)) if (!now.has(path)) changed.push(path);
+    texts = next;
+    modified = nextModified;
+    return changed;
+  };
+
   return {
     handle: plan,
-    modified,
     info: {
       kind: "folder",
       ...(root ? { repo: root.name } : {}),
@@ -129,9 +169,45 @@ export const folderSource = async (chosen: FileSystemDirectoryHandle): Promise<F
     },
     async read() {
       const result = await readPlanDirectory(plan);
-      for (const key of Object.keys(modified)) delete modified[key];
-      Object.assign(modified, result.modified);
-      return result.files;
+      texts = result.files;
+      modified = result.modified;
+      return { ...texts };
+    },
+    refresh,
+    watch(handlers: WatchHandlers) {
+      const check = async () => {
+        try {
+          const changed = await refresh();
+          handlers.ok();
+          if (changed.length > 0) handlers.changed({ ...texts }, changed);
+        } catch (error) {
+          handlers.failed(error);
+        }
+      };
+      let timer = poll(check, FOLDER_POLL);
+      let observer: InstanceType<ObserverConstructor> | null = null;
+      const Observer = (globalThis as { FileSystemObserver?: ObserverConstructor }).FileSystemObserver;
+      if (Observer) {
+        try {
+          observer = new Observer(() => timer.now());
+          observer.observe(plan, { recursive: true }).then(
+            () => {
+              timer.stop();
+              timer = poll(check, FOLDER_POLL_OBSERVED);
+            },
+            () => {
+              observer?.disconnect();
+              observer = null;
+            },
+          );
+        } catch {
+          observer = null;
+        }
+      }
+      return () => {
+        timer.stop();
+        observer?.disconnect();
+      };
     },
   };
 };

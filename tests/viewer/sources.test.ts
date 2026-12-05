@@ -104,7 +104,8 @@ const directory = (name: string, tree: Tree): FileSystemDirectoryHandle => {
     async getFileHandle(child: string) {
       const value = tree[child];
       if (typeof value !== "string") throw notFound();
-      return { kind: "file", name: child, getFile: async () => new File([value], child, { lastModified: 1000 }) };
+      // The change time follows the length, so an edit that changes the length "touches" the file.
+      return { kind: "file", name: child, getFile: async () => new File([value], child, { lastModified: value.length }) };
     },
     async *values() {
       for (const [child, value] of Object.entries(tree)) {
@@ -135,9 +136,29 @@ describe("FolderSource", () => {
     const files = await source.read();
     expect(Object.keys(files).sort()).toEqual(["log.md", "plan.md", "specs/SR-14-usage-billing.md"]);
     expect(files["plan.md"]).toBe(PLAN);
-    expect(source.modified["plan.md"]).toBe(1000);
+    expect(await source.refresh()).toEqual([]);
     expect(branchFromHead("ref: refs/heads/feature/x\n")).toBe("feature/x");
     expect(branchFromHead("4b825dc642cb6eb9a060e54bf8d69288fbee4904\n")).toBeUndefined();
+  });
+});
+
+describe("FolderSource refresh", () => {
+  it("reports only the files that changed, were added or were removed", async () => {
+    const plan: Tree = { "plan.md": PLAN, "log.md": "# Session log\n", specs: {} };
+    const source = await folderSource(directory(".syncrel", plan));
+    await source.read();
+    expect(await source.refresh()).toEqual([]);
+
+    plan["log.md"] = "# Session log\n\n## 2026-12-05 · Claude Code\n";
+    (plan.specs as Tree)["F2-polls.md"] = "---\nid: SR-15\n---\n# Polls\n";
+    expect((await source.refresh()).sort()).toEqual(["log.md", "specs/F2-polls.md"]);
+
+    delete plan["log.md"];
+    expect(await source.refresh()).toEqual(["log.md"]);
+    expect(await source.refresh()).toEqual([]);
+
+    delete plan["plan.md"];
+    await expect(source.refresh()).rejects.toThrow("plan.md is missing from the folder.");
   });
 });
 

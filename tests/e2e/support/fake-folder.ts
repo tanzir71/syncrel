@@ -79,6 +79,9 @@ export const installFakeFolder = async (page: Page, name: string, files: FolderT
           read(path: string) {
             return contents.get(path)?.text ?? null;
           },
+          remove(path: string) {
+            contents.delete(path);
+          },
         },
       });
     },

@@ -1,13 +1,14 @@
 // The viewer's controller: picks the source from the URL or the Open a plan dialog, reads the
 // plan, and puts it in the store.
 
-import { graphFromFolder } from "../model/graph";
+import { type PlanFiles as ParsedFolder, buildGraph, parsePlanFolder, reparsePlanFolder } from "../model/graph";
 import { captureDrop, dropSource, fileListSource, pickFolderAsFiles } from "../sources/drop";
 import { exampleName, exampleSource } from "../sources/example";
 import { canPickFolders, ensurePermission, folderSource, pickFolder } from "../sources/folder";
 import { formatSrc, githubSource, parseSrc } from "../sources/github";
 import { type PlanSource, describeSourceError } from "../sources/types";
-import { type Store, createStore, initialState } from "../store/app-state";
+import { createActivity } from "../store/activity";
+import { type Store, type SyncStatus, createStore, initialState } from "../store/app-state";
 import { installDropZone } from "./open/drop-zone";
 import { closeOpenDialog, showOpenDialog } from "./open/open-dialog";
 import { mountShell } from "./shell/shell";
@@ -32,6 +33,43 @@ const clearSourceFromUrl = (): void => {
 export const startViewer = (element: HTMLElement): Viewer => {
   const store = createStore(initialState({ sync: { status: "idle", updatedAt: null } }));
   let current: PlanSource | null = null;
+  let parsed: ParsedFolder | null = null;
+  let stopWatching: (() => void) | null = null;
+  let settleTimer: number | undefined;
+  const activity = createActivity();
+
+  /** Follows the source's changes: re-parse what changed, and keep the sync pill honest. */
+  const watch = (source: PlanSource): void => {
+    stopWatching?.();
+    window.clearTimeout(settleTimer);
+    const editable = !source.info.readOnly;
+    const isCurrent = () => current === source;
+    const setStatus = (status: SyncStatus) => store.set({ sync: { ...store.get().sync, status } });
+    stopWatching =
+      source.watch?.({
+        changed: (files, paths) => {
+          if (!isCurrent() || !parsed) return;
+          const now = Date.now();
+          parsed = reparsePlanFolder(parsed, files, paths);
+          activity.record(now);
+          const status: SyncStatus = !editable ? "read-only" : activity.writing(now) ? "writing" : "watching";
+          store.set({ graph: buildGraph(parsed), sync: { status, updatedAt: now } });
+          window.clearTimeout(settleTimer);
+          const settles = activity.settlesAt();
+          if (editable && settles !== null) {
+            settleTimer = window.setTimeout(() => {
+              if (isCurrent() && store.get().sync.status === "writing") setStatus("watching");
+            }, settles - now + 50);
+          }
+        },
+        failed: () => {
+          if (isCurrent() && editable) setStatus("offline");
+        },
+        ok: () => {
+          if (isCurrent() && store.get().sync.status === "offline") setStatus("watching");
+        },
+      }) ?? null;
+  };
 
   /** Reads a source into the store. On failure, keeps any open plan and says what went wrong. */
   const load = async (make: () => Promise<PlanSource> | PlanSource): Promise<boolean> => {
@@ -41,14 +79,16 @@ export const startViewer = (element: HTMLElement): Viewer => {
       const source = await make();
       const files = await source.read();
       current = source;
+      parsed = parsePlanFolder(files);
       const live = source.info.kind === "folder" || source.info.kind === "github";
       store.set({
-        graph: graphFromFolder(files),
+        graph: buildGraph(parsed),
         source: source.info,
         selected: null,
         sync: { status: source.info.readOnly ? "read-only" : "watching", updatedAt: live ? Date.now() : null },
         error: null,
       });
+      watch(source);
       return true;
     } catch (error) {
       const message = describeSourceError(error);

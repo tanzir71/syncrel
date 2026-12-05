@@ -2,7 +2,8 @@
 // a /tree/ link) and the `?src=gh:<owner>/<repo>[@<ref>][:<path>]` parameter (ARCHITECTURE.md §2).
 
 import { type Fetcher, MissingPlanError, fetchPlanFolder } from "./fetch-folder";
-import { type PlanSource, PlanSourceError } from "./types";
+import { poll } from "./poll";
+import { type PlanSource, PlanSourceError, type PlanTexts, type WatchHandlers } from "./types";
 
 export interface GitHubRef {
   owner: string;
@@ -69,18 +70,20 @@ export const rawBase = (ref: GitHubRef): string =>
 /** "acme/acme-app", for the plan name line. */
 export const repoName = (ref: GitHubRef): string => `${ref.owner}/${ref.repo}`;
 
+/** Re-fetch every 30 seconds while the tab is visible; not at all while hidden. */
+export const GITHUB_POLL = { visible: 30_000, hidden: null };
+
+/** The paths whose text differs between two reads, including added and removed files. */
+export const changedPaths = (before: PlanTexts, after: PlanTexts): string[] =>
+  [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((path) => before[path] !== after[path]).sort();
+
 /** GitHubSource: reads a public repo's plan from raw.githubusercontent.com. Always read-only. */
-export const githubSource = (ref: GitHubRef, fetcher?: Fetcher): PlanSource => ({
-  info: {
-    kind: "github",
-    repo: repoName(ref),
-    ...(ref.ref ? { branch: ref.ref } : {}),
-    readOnly: true,
-    readOnlyReason: "This plan is loaded from GitHub, so changes can't be saved here.",
-  },
-  async read() {
+export const githubSource = (ref: GitHubRef, fetcher?: Fetcher): PlanSource => {
+  let texts: PlanTexts = {};
+  const read = async (): Promise<PlanTexts> => {
     try {
-      return await fetchPlanFolder(rawBase(ref), fetcher);
+      texts = await fetchPlanFolder(rawBase(ref), fetcher);
+      return { ...texts };
     } catch (error) {
       if (error instanceof MissingPlanError) {
         throw new PlanSourceError(
@@ -89,5 +92,29 @@ export const githubSource = (ref: GitHubRef, fetcher?: Fetcher): PlanSource => (
       }
       throw error;
     }
-  },
-});
+  };
+  return {
+    info: {
+      kind: "github",
+      repo: repoName(ref),
+      ...(ref.ref ? { branch: ref.ref } : {}),
+      readOnly: true,
+      readOnlyReason: "This plan is loaded from GitHub, so changes can't be saved here.",
+    },
+    read,
+    watch(handlers: WatchHandlers) {
+      const timer = poll(async () => {
+        const before = texts;
+        try {
+          const after = await read();
+          handlers.ok();
+          const changed = changedPaths(before, after);
+          if (changed.length > 0) handlers.changed(after, changed);
+        } catch (error) {
+          handlers.failed(error);
+        }
+      }, GITHUB_POLL);
+      return () => timer.stop();
+    },
+  };
+};
