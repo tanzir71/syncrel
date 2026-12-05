@@ -24,3 +24,13 @@
   gap: var(--space-24);
   margin-top: var(--space-24);
 }
+
+.gallery-cards {
+  display: grid;
+  grid-template-columns: repeat(7, 224px);
+  align-items: start;
+  gap: 28px;
+  margin-top: var(--space-32);
+  padding: var(--space-24);
+  background: var(--bg-workspace);
+}
