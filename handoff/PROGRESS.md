@@ -14,6 +14,52 @@ Answered:
 
 ## Entries
 
+### M7. Spec and Progress lenses · 2026-12-06
+- Live links to try:
+  - Spec: https://tanzir71.github.io/syncrel/app/?example=q3-product-strategy&lens=spec&card=F1. Jump around with the outline, switch a diagram to its Mermaid text, or add a diagram at the end.
+  - Progress: https://tanzir71.github.io/syncrel/app/?example=q3-product-strategy&lens=progress. Open a phase, follow "Spec SR-14", or answer the question (the example keeps your answer in this tab).
+- What works now:
+  - **Spec.** A card's spec reads as a document, with its outline on the left.
+    - Headings, lists, tables, code, links, bold and checkboxes render from the spec's markdown. Polls render read-only, with their agreement.
+    - On the right: "Why this exists" (the path up to the goal), the cards it's linked to, and "This spec is a file in your repo" with Copy path and Export.
+    - Other specs list every feature and say which have no spec yet. S opens the selected card's spec from the map.
+  - **Diagrams.** Mermaid blocks in a spec are drawn as diagrams, each with a Diagram and Mermaid switch.
+    - Mermaid loads only when a spec has a diagram, in its own chunk, so the map never pays for it.
+    - Add a diagram puts a Flow, Sequence, Entity relationship, State or Timeline example at the end of the spec.
+  - **Progress.** The phases on the left, with done counts and a bar per task. The phase under way opens to its tasks, and the task under way is marked "now".
+    - Working on now shows the task, the card it builds, a link to its spec, and its done-when list.
+    - Waiting on you lists open questions with their answers as buttons, or "Answer in your own words". The answer is added to `review.md` for the agent's next step. Syncrel makes the file when it's missing and leaves `plan.md` alone.
+    - Up next puts the best task that can start first, then the ones that wait on a phase or a task. Decisions and the session log come from `plan.md` and `log.md`.
+    - The toolbar counts the tasks done and runs the plan checks `rules.md` turns on. The checks live in `src/checks/` so the CLI can run them in M10.
+  - Tests: 524 unit tests and 49 Playwright tests. The viewer chunk is 315.1 kB of the 350 kB budget; Mermaid's own chunk is 683 kB and loads only with a diagram.
+- Choices made where the design was not explicit:
+  - **Spec (M7.1):**
+    - Polls are a fenced `poll` block: the question on the first line, then `- option: votes`. The example spec now has the poll the design shows.
+    - Polls are read-only. The footer says "API calls leads · votes are counted outside Syncrel" where the design says "You voted API calls · change vote". Agreement is Strong from 70%, Medium from 50%, Low below.
+    - The dashed "Suggested acceptance criteria" draft isn't built. Nothing in the files marks a suggestion yet, and accepting one would mean writing the spec.
+    - The byline "written by your agent, reviewed by you" is left out, because the files don't say who reviewed. The meta line names the last log author instead: "Claude Code edited 6h ago".
+    - Other specs say Draft, Active, Done, Archived, Missing (named in `plan.md` but not in the folder) or Empty (no spec).
+    - The Spec lens shows its own context panel where the inspector sits. Checkboxes show their state but aren't ticked here; the agent ticks them.
+  - **Diagrams (M7.2):**
+    - A heading straight above a Mermaid block becomes the box's title, as in screen 17. The tag names the kind: Flow, Sequence, Data, State or Timeline.
+    - Mermaid takes its colours and type from `tokens.css`. Boxes are square and nothing casts a shadow. Actor boxes are a little taller than in the picture, and the steps aren't numbered.
+    - A diagram Mermaid can't read says so in red, with Mermaid's message, and points to the text.
+    - Added diagrams go at the end of the spec under their own heading (Steps and decisions, Who talks to whom, What is stored, The states it moves through, Work over the weeks). Add a diagram isn't part of Undo, which follows `plan.md`.
+    - Found while closing the milestone: with reduced motion on, entity diagrams came out ten times too wide. The motion reset no longer reaches the element Mermaid lays drawings out in, and a test now checks it.
+  - **Progress (M7.3):**
+    - The toolbar reads "7 of 15 tasks" and 47%, which is what the example's phases add up to. The design says 9 of 15 and 60%.
+    - Checks read "6 passed, 1 warning": `rules.md` turns on 7 rules, and SSO for enterprise admins has no score. The design says 14 passed.
+    - Times read against today: "19:41", "Yesterday 22:10", then "4 Dec". The design pictures the evening of 5 December, so on other days the words differ.
+    - A `log.md` heading may say when a session ended: `## 2026-12-05 15:10 to 16:02 · Claude Code`. The example log now does, as the design shows. The newest session reads "to now" when it's from today and a task is under way.
+    - The spec link reads "Spec SR-14" without "section 3", because `plan.md` doesn't say which section a task belongs to.
+    - Answers are written as `- [ ] 2026-12-06 09:05 · Question 2.4 · Answer: Round up.`, the `review.md` format. Until the agent deals with it, the question says "You answered …". Send also works with Ctrl+Enter, and Esc cancels.
+    - While a plan is read-only, the answer buttons give way to a line saying how to answer.
+    - "You" in the session log shows "Y": Syncrel doesn't know the person's initials. The design shows "TZ".
+- Not checked by hand: answering a question in a real repo folder in Chrome. The tests use a stand-in folder.
+- Screenshots: progress/M7/spec-F1.png, progress/M7/spec-diagrams.png, progress/M7/progress.png
+- Commits: 7522d09..48a4b19
+- Blocked or deferred: none.
+
 ### M6. Fields and Roadmap lenses · 2026-12-06
 - Live links to try:
   - Fields: https://tanzir71.github.io/syncrel/app/?example=q3-product-strategy&lens=fields. Hover a score to see why it ranks there, or switch to All inputs.

@@ -5,7 +5,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 ## STATUS
 
 ```
-Current milestone: M7
+Current milestone: M8
 Last completed task: M7.3
 Live site: https://tanzir71.github.io/syncrel/app/
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
@@ -200,7 +200,7 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
   - a Diagram and Mermaid toggle per block;
   - "Add a diagram" (Flow, Sequence, Entity relationship, State, Timeline) inserts a template block;
   - the Mermaid chunk stays out of the app budget.
-- [x] **M7.3** Progress (`11-progress.png`):
+- [x] **M7.3** Progress (`11-progress.png`): `e987d0f`
   - phases with done counts and segment bars;
   - "Working on now" with the done-when list;
   - "Waiting on you" from Questions, with quick answers that append to `review.md`;

@@ -88,6 +88,23 @@ const MILESTONE_ROUTES = {
   ],
   M7: [
     { name: "spec-F1", path: "app/?example=q3-product-strategy&lens=spec&card=F1" },
+    {
+      name: "spec-diagrams",
+      path: "app/?example=q3-product-strategy&lens=spec&card=F1",
+      setup: async (page) => {
+        // Every diagram drawn, not just the first.
+        await page.waitForFunction(
+          () => {
+            const canvases = [...document.querySelectorAll(".spec-diagram [data-diagram-canvas]")];
+            return canvases.length > 0 && canvases.every((canvas) => canvas.querySelector("svg") || canvas.classList.contains("has-error"));
+          },
+          null,
+          { timeout: 20_000 },
+        );
+        await page.getByRole("navigation", { name: "Spec outline" }).getByRole("button", { name: "How a usage event becomes an invoice line" }).click();
+        await page.waitForTimeout(400);
+      },
+    },
     { name: "progress", path: "app/?example=q3-product-strategy&lens=progress" },
   ],
   M11: [
