@@ -206,3 +206,141 @@ button.score-chip-unscored:hover { background: var(--bg-hover); color: var(--tex
   width: 32px;
   height: 32px;
 }
+
+/* ---------- Button ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  height: 28px;
+  padding: 0 12px 0 10px;
+  border: 1px solid transparent;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.btn-text { padding: 0 12px; }
+.btn-icon { width: 28px; padding: 0; }
+.btn .icon { flex: none; }
+.btn-primary { background: var(--bg-inverse); color: var(--text-inverse); }
+.btn-primary:hover:not(:disabled) { background: var(--text-secondary); }
+.btn-secondary { background: var(--bg-panel); color: var(--text-primary); border-color: var(--line-strong); }
+.btn-secondary:hover:not(:disabled) { background: var(--bg-hover); }
+.btn-ghost { background: transparent; color: var(--text-primary); }
+.btn-ghost:hover:not(:disabled) { background: var(--bg-hover); }
+.btn:disabled { color: var(--text-placeholder); }
+.btn-primary:disabled { background: var(--line-strong); color: var(--text-inverse); }
+
+/* ---------- Edge label ---------- */
+.edge-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: 18px;
+  padding: 2px 6px;
+  background: var(--bg-canvas);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  white-space: nowrap;
+}
+.edge-label-blocks { background: var(--state-danger-tint); color: var(--state-danger); }
+.edge-label-signal { color: var(--entity-feedback-text); }
+
+/* ---------- Lens tab ---------- */
+.lens-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.lens-tab:hover { color: var(--text-primary); }
+.lens-tab.is-active { background: var(--bg-panel); border-color: var(--line-strong); color: var(--text-primary); }
+.lens-count {
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-variant-ligatures: none;
+  color: var(--text-placeholder);
+}
+
+/* ---------- Type filter (legend) ---------- */
+.type-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.type-filter:hover { background: var(--bg-hover); }
+.type-filter-count {
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-variant-ligatures: none;
+  color: var(--text-placeholder);
+}
+.type-filter.is-off { color: var(--text-placeholder); }
+.type-filter.is-off .glyph { opacity: 0.35; }
+
+/* ---------- Avatars ---------- */
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 2px var(--bg-panel);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  letter-spacing: 0.002em;
+}
+.avatar-ink { background: var(--bg-inverse); color: var(--text-inverse); }
+.avatar-light { background: var(--bg-hover); color: var(--text-secondary); }
+
+.agent-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  background: var(--bg-panel);
+  border: 1.5px solid var(--text-primary);
+  color: var(--text-primary);
+}
+
+/* ---------- Kbd ---------- */
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  min-height: 21px;
+  padding: 1px 4px 0;
+  background: var(--bg-sunken);
+  border: 1px solid var(--line-default);
+  border-bottom-width: 2px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-ligatures: none;
+  white-space: nowrap;
+}

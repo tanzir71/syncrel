@@ -6,7 +6,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 
 ```
 Current milestone: M1 (M0.3 and M0.4 wait for the owner)
-Last completed task: M1.5
+Last completed task: M1.6
 Live site: (set in M0.4)
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
 Blocked tasks: M0.3, M0.4 (Pages needs a public repo or GitHub Pro)
@@ -72,8 +72,8 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
 - [x] **M1.3** Add `src/viewer/ui/icons.ts`: the 41 icons plus `help`, as inline SVG at 16px, stroke 1.25, `currentColor`.
   - Match `design/system/icons.png`. Export the SVGs from Figma node `4:2` if the Figma MCP server is connected; otherwise redraw them. `ff876a8`
 - [x] **M1.4** Add the glyph, status, score meter and score chip, as described in DESIGN.md §3 and §4. `feed51b`
-- [x] **M1.5** Add the entity card: seven types, Default and Selected, matching `design/system/entity-cards.png`. Include the semantic zoom tiers.
-- [ ] **M1.6** Add the button, edge label, lens tab, type filter, avatar, agent avatar and kbd.
+- [x] **M1.5** Add the entity card: seven types, Default and Selected, matching `design/system/entity-cards.png`. Include the semantic zoom tiers. `8e8c319`
+- [x] **M1.6** Add the button, edge label, lens tab, type filter, avatar, agent avatar and kbd.
 - [ ] **M1.7** Build `/gallery/` as sections like the Figma Components and Foundations pages: colour swatches with token names, type specimens, then every component and state.
 - [ ] **M1.8** Add unit tests that render each component to a string and check its structure, labels and ARIA.
 

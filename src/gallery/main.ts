@@ -2,6 +2,7 @@ import "../viewer/styles/index.css";
 import "../viewer/placeholder.css";
 import "./gallery.css";
 import { renderBuildStamp } from "../viewer/ui/build-stamp";
+import { LENSES, agentAvatar, avatar, button, edgeLabel, kbd, lensTab, typeFilter } from "../viewer/ui/controls";
 import { ENTITY_STATUSES, ENTITY_TYPES } from "../viewer/ui/entity";
 import { type EntityCardData, entityCard } from "../viewer/ui/entity-card";
 import { glyph } from "../viewer/ui/glyph";
@@ -38,6 +39,31 @@ if (root) {
         ${scoreChip({ value: 367, level: 3, framework: "rice" })}
         ${scoreChip({ framework: "rice" })}
         ${scoreChip({ value: 800, level: 5 })}
+      </section>
+      <section class="gallery-row" aria-label="Buttons">
+        ${button({ label: "Share", kind: "primary", icon: "share" })}
+        ${button({ label: "Share", kind: "secondary", icon: "share" })}
+        ${button({ label: "Share", kind: "ghost", icon: "share" })}
+        ${button({ label: "Open spec", kind: "primary" })}
+        ${button({ label: "Close", kind: "ghost", icon: "close", iconOnly: true })}
+      </section>
+      <section class="gallery-row" aria-label="Edge labels">
+        ${edgeLabel("drives")}${edgeLabel("blocks")}${edgeLabel("signal")}${edgeLabel("handoff")}
+      </section>
+      <section class="gallery-row" role="tablist" aria-label="Lens tabs">
+        ${LENSES.map((lens, index) => lensTab({ lens: lens.id, active: index === 0, count: [12, 9, 6, 3, "60%"][index] })).join("")}
+      </section>
+      <section class="gallery-row" aria-label="Type filters">
+        ${ENTITY_TYPES.map((type) => typeFilter({ type, count: 3 })).join("")}
+      </section>
+      <section class="gallery-row" aria-label="Type filters off">
+        ${ENTITY_TYPES.map((type) => typeFilter({ type, count: 3, on: false })).join("")}
+      </section>
+      <section class="gallery-row" aria-label="Avatars and keys">
+        ${avatar({ name: "Tanzir", initials: "TZ" })}
+        ${avatar({ name: "Tanzir", initials: "TZ", tone: "light" })}
+        ${agentAvatar("Claude Code")}
+        ${kbd("⌘K")}${kbd("Esc")}${kbd("N")}
       </section>
       <section class="gallery-cards" aria-label="Entity cards">
         ${ENTITY_TYPES.map((type) => entityCard(sampleCard(type))).join("")}
