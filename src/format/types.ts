@@ -100,7 +100,10 @@ export interface MapBlock {
   startLine: number;
   /** Line of the closing fence, or the last line of the file when it is missing. */
   endLine: number;
-  headerLine: number;
+  /** False when the closing fence is missing. */
+  closed: boolean;
+  /** Line of `flowchart TD` (or `graph LR`…), or null when it is missing. */
+  headerLine: number | null;
   nodes: MapNode[];
   edges: MapEdge[];
   pins: MapPin[];
