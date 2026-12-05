@@ -473,3 +473,175 @@
     from { opacity: 0; transform: translateY(4px); }
   }
 }
+
+/* ---------- Score matrix layout (screen 06, Figma 21:1285) ---------- */
+/* Drawn in the map's world, so it pans and zooms. The plot is 776 × 588. */
+.matrix {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.matrix-plot {
+  position: absolute;
+  inset: 0;
+  background: var(--bg-panel);
+  outline: 1px solid var(--line-default);
+}
+/* Quick wins is the only tinted quadrant: high value, low effort. */
+.matrix-zone {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 50%;
+  height: 50%;
+  background: var(--state-success-tint);
+}
+.matrix-centre.is-across {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  border-left: 1px dashed var(--text-muted);
+}
+.matrix-centre.is-up {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  border-top: 1px dashed var(--text-muted);
+}
+.matrix-axis {
+  position: absolute;
+  background: var(--text-muted);
+}
+.matrix-axis.is-across { left: 0; right: 0; bottom: -1px; height: 1px; }
+.matrix-axis.is-up { top: 0; bottom: 0; left: -1px; width: 1px; }
+.matrix-quadrant {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.matrix-quadrant.is-top { top: 10px; }
+.matrix-quadrant.is-bottom { bottom: 11px; }
+.matrix-quadrant.is-left { left: 12px; }
+.matrix-quadrant.is-right { right: 12px; }
+.matrix-quadrant-name {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+.matrix-quadrant.is-quick-wins .matrix-quadrant-name { color: var(--state-success); }
+.matrix-quadrant-hint { color: var(--text-placeholder); }
+
+.matrix-tick {
+  position: absolute;
+  color: var(--text-placeholder);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-ligatures: none;
+  white-space: nowrap;
+}
+.matrix-tick.is-across { top: calc(588px + 6px); transform: translateX(-50%); }
+.matrix-tick.is-across:first-child { transform: none; }
+.matrix-tick.is-across.is-last { transform: translateX(-100%); }
+.matrix-tick.is-up { right: calc(100% + 8px); transform: translateY(-50%); }
+.matrix-axis-title {
+  position: absolute;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.matrix-axis-title.is-across {
+  top: calc(588px + 24px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+/* Read from the bottom up, so its arrow points up. */
+.matrix-axis-title.is-up {
+  top: 50%;
+  right: calc(100% + 34px);
+  writing-mode: vertical-rl;
+  transform: translateY(-50%) rotate(180deg);
+}
+.matrix-arrow { margin-left: 4px; }
+
+.matrix-note {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 360px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 20px;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.matrix-dot {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--card-strong);
+  box-shadow: 0 0 0 2px var(--bg-panel);
+  transform: translate(-50%, -50%);
+}
+/* A card on the matrix: its glyph, name and score, beside its dot. */
+.matrix-point,
+.matrix-tray-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.matrix-point {
+  position: absolute;
+  padding: 5px 8px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line-default);
+  transform: translateY(-50%);
+}
+.matrix-point:hover { border-color: var(--line-strong); }
+.matrix-point.is-selected {
+  border-color: var(--text-primary);
+  box-shadow: 0 0 0 0.5px var(--text-primary), var(--shadow-card-hover);
+}
+.matrix-point-name {
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+.matrix-tray {
+  position: absolute;
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  max-width: 776px;
+  padding: 8px 12px;
+  background: var(--bg-panel);
+  border: 1px dashed var(--line-strong);
+}
+.matrix-tray-label {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+}
+.matrix-tray-item { margin: -2px 0; padding: 2px 4px; }
+.matrix-tray-item.is-selected { box-shadow: 0 0 0 1.5px var(--text-primary); }
+.matrix-tray-needs {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}

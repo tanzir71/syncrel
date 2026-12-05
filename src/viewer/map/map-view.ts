@@ -6,7 +6,8 @@ import type { EntityType } from "../../domain/types";
 import { CARD_WIDTH, type Layout, layoutGraph } from "../../model/layout";
 import type { Start } from "../../model/starts";
 import type { PlanGraph } from "../../model/types";
-import { type AppState, type MapTool, SELECT_TOOL } from "../../store/app-state";
+import { scoreMatrix } from "../../model/matrix";
+import { type AppState, type MapLayout, type MapTool, SELECT_TOOL } from "../../store/app-state";
 import { quickAddForKey, quickAddMenuHtml, quickAddOptions } from "../edit/quick-add";
 import { isEditable } from "../shell/banner";
 import { closeMenu, closeMenuWithin } from "../shell/menu";
@@ -15,6 +16,7 @@ import { icon } from "../ui/icons";
 import type { Rect } from "./edges";
 import { DOCK_HTML, moveInDock, updateDock } from "./dock";
 import { type FirstRun, createFirstRun, showsFirstRun } from "./first-run";
+import { drawMatrix, matrixBounds, matrixRects } from "./matrix-view";
 import { boundsOf, drawCards, drawEdges, measureCards } from "./scene";
 import {
   IDENTITY,
@@ -102,7 +104,8 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
   /** A start or fit waiting for the canvas to have a size. */
   let pending: "start" | "fit" | null = null;
   let focus: Rect | null = null;
-  let drawn: { graph: PlanGraph; layout: Layout; hidden: AppState["hidden"]; selected: string | null } | null = null;
+  /** What is drawn: the plan's cards and links (free), or the score matrix. */
+  let drawn: { graph: PlanGraph; layout: Layout; mode: MapLayout; hidden: AppState["hidden"]; selected: string | null } | null = null;
   let spaceHeld = false;
   let drag: { pointer: number; x: number; y: number } | null = null;
   /** A drag moved the map, so the click that ends it selects nothing. */
@@ -138,7 +141,7 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
     const tier = zoomTier(CARD_WIDTH * view.zoom);
     if (canvas.dataset.zoom !== tier) {
       canvas.dataset.zoom = tier;
-      if (drawn) {
+      if (drawn?.mode === "free") {
         rects = measureCards(world, drawn.layout);
         redrawEdges(rects);
       }
@@ -194,7 +197,8 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
   /** Points the + handle at the selected card, with the types that may come next. */
   const showHandle = (state: AppState): void => {
     const card = state.selected ? state.graph?.cards.find((entry) => entry.id === state.selected) : undefined;
-    const next = card && actions.addLinked && isEditable(state) && quickAddOptions(card).length > 0 && rects.has(card.id) ? card.id : null;
+    const next =
+      card && actions.addLinked && isEditable(state) && state.layout === "free" && quickAddOptions(card).length > 0 && rects.has(card.id) ? card.id : null;
     if (next !== handleFor || !next) {
       closeMenuWithin(element);
       handleFor = next;
@@ -244,7 +248,7 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
   };
 
   const redrawEdges = (rects: Map<string, Rect>): void => {
-    if (!drawn) return;
+    if (!drawn || drawn.mode !== "free") return;
     drawEdges(world, drawn.graph, rects);
     hovered = null;
     showEdgeSelection();
@@ -252,7 +256,7 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
 
   /** Marks the selected card without redrawing, so keyboard focus stays where it is. */
   const markSelected = (id: string | null): void => {
-    for (const card of world.querySelectorAll<HTMLElement>(".entity-card[data-card-id]")) {
+    for (const card of world.querySelectorAll<HTMLElement>("[data-card-id][aria-pressed]")) {
       const on = card.dataset.cardId === id;
       card.classList.toggle("is-selected", on);
       card.setAttribute("aria-pressed", String(on));
@@ -261,7 +265,7 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
 
   /** Brings a card into view when it was selected from outside the map (the outline, a link, back). */
   const reveal = (id: string): void => {
-    const rect = drawn ? measureCards(world, drawn.layout).get(id) : undefined;
+    const rect = !drawn ? undefined : drawn.mode === "free" ? measureCards(world, drawn.layout).get(id) : matrixRects(world).get(id);
     const frame = size();
     if (!rect || frame.width === 0) return;
     const left = rect.x * view.zoom + view.x;
@@ -531,7 +535,7 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
       updateDock(dock, state);
       showFirstRun(state);
       // Only what the map shows matters: the sync pill changing doesn't redraw it.
-      if (drawn && drawn.graph === graph && drawn.hidden === state.hidden && state.source === source) {
+      if (drawn && drawn.graph === graph && drawn.hidden === state.hidden && drawn.mode === state.layout && state.source === source) {
         if (drawn.selected !== state.selected) {
           drawn = { ...drawn, selected: state.selected };
           markSelected(state.selected);
@@ -544,8 +548,28 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
       }
       const active = document.activeElement;
       const focusedCard = active instanceof HTMLElement && world.contains(active) ? active.dataset.cardId : undefined;
+      const switched = drawn !== null && drawn.mode !== state.layout;
       const layout = drawn?.graph === graph ? drawn.layout : layoutGraph(graph, graph.meta.direction);
-      drawn = { graph, layout, hidden: state.hidden, selected: state.selected };
+      drawn = { graph, layout, mode: state.layout, hidden: state.hidden, selected: state.selected };
+      if (state.layout === "matrix") {
+        // The score matrix: no links, no + handle; the whole plot fits on screen.
+        const matrix = scoreMatrix(graph, state.hidden);
+        drawMatrix(world, graph, matrix, state.selected);
+        if (focusedCard) world.querySelector<HTMLElement>(`[data-card-id="${CSS.escape(focusedCard)}"]`)?.focus({ preventScroll: true });
+        rects = matrixRects(world);
+        content = matrixBounds(matrix);
+        canvas.classList.add("is-matrix");
+        if (state.source !== source || switched) {
+          source = state.source;
+          fit();
+        }
+        handleFor = null;
+        showHandle(state);
+        labels = new Map(graph.cards.map((card) => [card.id, card.label]));
+        showTool(state.tool);
+        return;
+      }
+      canvas.classList.remove("is-matrix");
       drawCards(world, graph, layout, state.hidden, state.selected);
       if (focusedCard) world.querySelector<HTMLElement>(`[data-card-id="${CSS.escape(focusedCard)}"]`)?.focus({ preventScroll: true });
       rects = measureCards(world, layout);
@@ -555,7 +579,7 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
       // except when an empty plan gets its first cards.
       const firstCards = drawnCount === 0 && rects.size > 0;
       drawnCount = rects.size;
-      if (state.source !== source || firstCards) {
+      if (state.source !== source || firstCards || switched) {
         source = state.source;
         const top = [...rects.values()].sort((a, b) => a.y - b.y || a.x - b.x)[0] ?? null;
         focus = (state.selected ? rects.get(state.selected) : undefined) ?? top;
