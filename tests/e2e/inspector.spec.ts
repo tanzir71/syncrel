@@ -66,9 +66,13 @@ test("inspector tabs work by keyboard, links lead to other cards, and close clea
   await page.goto("/app/?example=q3-product-strategy&card=F1");
   await inspector.getByRole("button", { name: "Open spec" }).click();
   await expect(page.getByRole("tablist", { name: "Views of the plan" }).getByRole("tab", { name: /Spec/ })).toHaveAttribute("aria-selected", "true");
-  await expect(inspector.locator(".panel-title")).toHaveText("Usage-based billing");
+  // The Spec lens has its own context panel in the inspector's place (screen 04).
+  await expect(page.locator(".spec-title")).toHaveText("Usage-based billing");
+  await expect(inspector).toBeHidden();
+  await expect(page).toHaveURL(/card=F1/);
 
   // Close clears the selection.
+  await page.goto("/app/?example=q3-product-strategy&card=F1");
   await inspector.getByRole("button", { name: "Close the card details" }).click();
   await expect(page.locator(".inspector-empty")).toBeVisible();
   await expect(page).not.toHaveURL(/card=/);

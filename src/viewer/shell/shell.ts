@@ -16,6 +16,7 @@ import { type OutlineView, createOutlineView } from "../outline/outline-view";
 import { type InspectorView, createInspectorView } from "../inspector/inspector-view";
 import { type FieldsView, createFieldsView } from "../fields/fields-view";
 import { type RoadmapView, createRoadmapView } from "../roadmap/roadmap-view";
+import { type SpecView, createSpecView } from "../spec/spec-view";
 import { SHARED_KEY } from "../outline/tree";
 import { type SourcePanel, createSourcePanel } from "../map/source-view";
 import { type NewLink } from "../../model/edits";
@@ -96,6 +97,8 @@ interface Views {
   fields: FieldsView;
   /** The Roadmap lens: it keeps its lanes and card types. */
   roadmap: RoadmapView;
+  /** The Spec lens: the chosen card's spec as a document. */
+  spec: SpecView;
   /** The Mermaid source beside the map, while it is open. */
   source: SourcePanel | null;
   /** Makes the source panel when the split opens. */
@@ -153,6 +156,14 @@ const renderWorkspace = (regions: Regions, views: Views, state: AppState): void 
     views.roadmap.update(state);
     return;
   }
+  if (state.graph && state.lens === "spec") {
+    if (regions.workspace.firstElementChild !== views.spec.element) {
+      closeMenuWithin(regions.workspace);
+      regions.workspace.replaceChildren(views.spec.element);
+    }
+    views.spec.update(state);
+    return;
+  }
   if (state.graph && state.lens === "fields") {
     if (regions.workspace.firstElementChild !== views.fields.element) {
       closeMenuWithin(regions.workspace);
@@ -204,7 +215,8 @@ const render = (regions: Regions, views: Views, state: AppState, previous: AppSt
     const onMap = state.lens === "map" && state.graph !== null;
     const split = showsSource(state);
     // The roadmap uses the whole width until a card is chosen (screen 03).
-    const wide = state.lens === "roadmap" && !state.selected;
+    // The spec lens has its own outline and context panel (screen 04).
+    const wide = (state.lens === "roadmap" && !state.selected) || state.lens === "spec";
     regions.body.dataset.lens = state.graph ? state.lens : "none";
     regions.body.dataset.split = split ? "source" : "none";
     regions.body.dataset.inspector = wide ? "none" : "shown";
@@ -503,6 +515,27 @@ export const mountShell = (
           // Private windows may refuse; the link was still copied.
         }
         return true;
+      },
+    }),
+    spec: createSpecView({
+      select,
+      copyText: async (text) => {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      download: (name, text) => {
+        const url = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = name;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       },
     }),
     source: null,
