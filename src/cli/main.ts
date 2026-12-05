@@ -3,6 +3,7 @@
 
 import { parseArgs } from "node:util";
 import { type Flags, type Io, check, done, init, log, next, review } from "./commands";
+import { serve } from "./mcp";
 
 export type { Io } from "./commands";
 
@@ -19,6 +20,7 @@ Commands:
   log --did <text> [--next <text>] [--asked <text>] [--by <name>]
                               Add a session to the top of log.md
   review [--all] [--json]     The open notes in review.md; --all lists the done ones too
+  mcp                         Let an agent keep the plan with MCP tools, over stdin and stdout
 
 Run it anywhere inside a repo that has a .syncrel/ folder.
 `;
@@ -33,6 +35,7 @@ const OPTIONS: Record<string, Record<string, Option>> = {
   log: { did: { type: "string" }, next: { type: "string" }, asked: { type: "string" }, by: { type: "string" } },
   // --open is the default; it is accepted so `syncrel review --open` reads as it says.
   review: { all: { type: "boolean" }, open: { type: "boolean" }, json: { type: "boolean" } },
+  mcp: {},
 };
 
 /** Runs one command; resolves the exit code. */
@@ -63,6 +66,7 @@ export const run = async (argv: readonly string[], io: Io): Promise<number> => {
     if (command === "check") return await check(io, flags);
     if (command === "done") return await done(io, flags, positionals[0]);
     if (command === "log") return await log(io, flags);
+    if (command === "mcp") return await serve(io.input ?? process.stdin, io);
     return await review(io, flags);
   } catch (error) {
     io.err(`syncrel ${command} stopped: ${error instanceof Error ? error.message : String(error)}\n`);

@@ -23,20 +23,22 @@ export interface Io {
   err(text: string): void;
   /** The clock, for the dates log.md and review.md write. */
   now?: () => Date;
+  /** Where `syncrel mcp` reads messages: stdin unless a test gives a stream. */
+  input?: NodeJS.ReadableStream;
 }
 
 export type Flags = Record<string, string | boolean | undefined>;
 
 const NO_PLAN = `No ${PLAN_DIR}/plan.md here or in any folder above. Run syncrel init to start one.`;
 
-interface Plan {
+export interface Plan {
   dir: string;
   files: Record<string, string>;
   graph: PlanGraph;
 }
 
 /** The plan the command works on, or null after saying there is none. */
-const openPlan = async (io: Io): Promise<Plan | null> => {
+export const openPlan = async (io: Io): Promise<Plan | null> => {
   const dir = await findPlanDir(io.cwd);
   if (!dir) {
     io.err(`${NO_PLAN}\n`);
@@ -243,9 +245,12 @@ export const log = async (io: Io, flags: Flags): Promise<number> => {
 export const review = async (io: Io, flags: Flags): Promise<number> => {
   const plan = await openPlan(io);
   if (!plan) return 1;
-  const notes = parseReview(plan.files["review.md"] ?? "").notes.filter((note) => flags.all || !note.done);
+  // Numbered in file order, open or done, so review_resolve can name a note.
+  const notes = parseReview(plan.files["review.md"] ?? "")
+    .notes.map((note, index) => ({ ...note, number: index + 1 }))
+    .filter((note) => flags.all || !note.done);
   if (flags.json) {
-    json(io, notes.map(({ done: closed, date, subject, text, reply }) => ({ done: closed, date, subject, text, ...(reply ? { reply } : {}) })));
+    json(io, notes.map(({ number, done: closed, date, subject, text, reply }) => ({ number, done: closed, date, subject, text, ...(reply ? { reply } : {}) })));
     return 0;
   }
   if (!notes.length) {

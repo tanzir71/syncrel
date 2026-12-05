@@ -2,7 +2,7 @@
 // the agent ticks them and writes what it did after "done:". See ARCHITECTURE.md §4.5.
 
 import { CHECKBOX_LINE, isChecked } from "./checkbox";
-import { fromSource, insertLines, issue, lineAt, toSource } from "./source";
+import { fromSource, insertLines, issue, lineAt, replaceLine, toSource } from "./source";
 import type { FormatIssue, ReviewFile, ReviewNote, SourceText } from "./types";
 import { PART_SEPARATOR } from "./vocab";
 
@@ -81,4 +81,20 @@ export const questionSubject = (taskId: string | undefined, text: string): strin
 export const noteSentence = (text: string): string => {
   const line = text.replace(/\s+/g, " ").trim();
   return /[.!?]$/.test(line) ? line : `${line}.`;
+};
+
+/**
+ * Marks a note done and writes what was done after "done:", replacing an earlier reply. Only the
+ * note's line changes. The agent does this; Syncrel itself only adds notes.
+ */
+export const resolveReviewNote = (source: SourceText, note: Pick<ReviewNote, "line">, reply: string): SourceText => {
+  const text = lineAt(source, note.line);
+  const box = CHECKBOX_LINE.exec(text);
+  if (!box) throw new Error(`Line ${note.line} of review.md is not a note.`);
+  const head = text.slice(0, text.length - box[3].length).replace(/\[[ xX~!]\]/, "[x]");
+  let body = box[3];
+  const done = [...body.matchAll(new RegExp(DONE.source, "gi"))].at(-1);
+  if (done?.index !== undefined) body = body.slice(0, done.index);
+  const said = reply.replace(/[\r\n]+/g, " ").trim();
+  return replaceLine(source, note.line, `${head}${body.trimEnd()}${said ? ` done: ${said}` : ""}`);
 };

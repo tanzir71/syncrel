@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { addLogEntry, parseLog, writeNewLog } from "../../src/format/log";
-import { addReviewNote, appendReviewNote, noteDate, noteSentence, parseReview, questionSubject, writeNewReview } from "../../src/format/review";
+import { addReviewNote, appendReviewNote, noteDate, noteSentence, parseReview, questionSubject, resolveReviewNote, writeNewReview } from "../../src/format/review";
 import { DEFAULT_RULES, effectiveRules, parseRules, setRuleOn, writeDefaultRules } from "../../src/format/rules";
 import { fromSource } from "../../src/format/source";
 import { parseSpec, setSpecCheckbox, setSpecStatus, specCheckboxes, specPath, writeNewSpec } from "../../src/format/spec";
@@ -151,6 +151,21 @@ describe("review.md", () => {
     expect(noteSentence("Round up")).toBe("Round up.");
     expect(noteSentence("  Keep impact at 3\nfor finance teams  ")).toBe("Keep impact at 3 for finance teams.");
     expect(noteSentence("Why not both?")).toBe("Why not both?");
+  });
+
+  it("marks a note done with what was done, changing only its line", () => {
+    const text = `${writeNewReview()}\n- [ ] 2026-12-05 19:58 · F2 Shareable trip plans · Send back: Where does 280 come from?\n- [x] 2026-12-04 18:30 · Plan · Approved. done: started phase 1.\n`;
+    const review = parseReview(text);
+    const next = fromSource(resolveReviewNote(review.source, review.notes[0], "  Took it from the 2025 survey;\nsee the spec. "));
+    expect(changed(text, next)).toEqual([4]);
+    expect(next.split("\n")[3]).toBe(
+      "- [x] 2026-12-05 19:58 · F2 Shareable trip plans · Send back: Where does 280 come from? done: Took it from the 2025 survey; see the spec.",
+    );
+    expect(parseReview(next).notes[0]).toMatchObject({ done: true, text: "Send back: Where does 280 come from?", reply: "Took it from the 2025 survey; see the spec." });
+    // A second reply replaces the first.
+    const again = fromSource(resolveReviewNote(review.source, review.notes[1], "started phase 2."));
+    expect(again.split("\n")[4]).toBe("- [x] 2026-12-04 18:30 · Plan · Approved. done: started phase 2.");
+    expect(() => resolveReviewNote(review.source, { line: 1 }, "x")).toThrow("Line 1 of review.md is not a note.");
   });
 });
 
