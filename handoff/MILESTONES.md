@@ -6,7 +6,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 
 ```
 Current milestone: M0
-Last completed task: M0.1
+Last completed task: M0.2
 Live site: (set in M0.4)
 Draft pull request: (set in M0.5)
 Blocked tasks: none
@@ -21,11 +21,11 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
 
 **Goal:** every push to `redesign` is tested, built and deployed to GitHub Pages, so the owner can watch progress from the first commit.
 
-- [x] **M0.1** Create the `redesign` branch from `master` (`git switch -c redesign`).
+- [x] **M0.1** Create the `redesign` branch from `master` (`git switch -c redesign`). `35cd684`
   - Copy `handoff/ci/pages.yml` to `.github/workflows/pages.yml`. The handoff could not write into `.github/` directly.
   - Commit only these handoff files: `CLAUDE.md`, `handoff/`, `.github/workflows/pages.yml`. Do not stage `vitest.config.ts`, `Claude outputs/` or `_probe_wt`.
   - Push with `git push -u origin redesign`.
-- [ ] **M0.2** Make the build multi-page with a relative base.
+- [x] **M0.2** Make the build multi-page with a relative base.
   - In `vite.config.ts`: `base: './'`, and `rollupOptions.input` with `index.html` (the current app, unchanged for now), `app/index.html` and `gallery/index.html`.
   - `app/index.html` is a placeholder viewer: "The new Syncrel viewer is being built here." It shows the build stamp.
   - `gallery/index.html` is a placeholder with the same stamp.

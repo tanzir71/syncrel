@@ -1,9 +1,23 @@
 import { defineConfig } from "vite";
 import packageJson from "./package.json";
 
+// Vite runs this file in Node. The browser code has no Node types, so declare
+// the one global used here instead of pulling @types/node into every file.
+declare const process: { env: Record<string, string | undefined> };
+
+const env = process.env;
+const build = {
+  sha: env.SYNCREL_BUILD_SHA || "local",
+  ref: env.SYNCREL_BUILD_REF || "local",
+  milestone: env.SYNCREL_MILESTONE || "local",
+  time: new Date().toISOString(),
+};
+
 export default defineConfig({
+  base: "./",
   define: {
     __APP_VERSION__: JSON.stringify(packageJson.version),
+    __BUILD__: JSON.stringify(build),
   },
   server: {
     host: "127.0.0.1",
@@ -13,9 +27,13 @@ export default defineConfig({
     target: "es2022",
     sourcemap: true,
     chunkSizeWarningLimit: 1024,
+    // scripts/check-bundle.mjs reads the manifest to budget each entry.
+    manifest: true,
     rollupOptions: {
       input: {
         app: "index.html",
+        viewer: "app/index.html",
+        gallery: "gallery/index.html",
       },
       output: {
         manualChunks(id) {
