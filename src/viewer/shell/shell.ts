@@ -8,6 +8,7 @@ import { frameworkBar } from "./framework-bar";
 import { closeMenu, closeMenuWithin, installMenus, toggleMenu } from "./menu";
 import { inspectorPanel, lensView, outlinePanel } from "./panels";
 import { syncDetail, syncSentence, topBar } from "./topbar";
+import { type MapMemory, type MapView, createMapView } from "../map/map-view";
 
 interface Regions {
   shell: HTMLElement;
@@ -54,7 +55,31 @@ const patch = (region: HTMLElement, html: string): void => {
 const changed = (state: AppState, previous: AppState | null, keys: ReadonlyArray<keyof AppState>): boolean =>
   previous === null || keys.some((key) => state[key] !== previous[key]);
 
-const render = (regions: Regions, state: AppState, previous: AppState | null, options: ShellActions): void => {
+/** The live views that keep state between renders: the map keeps its pan and zoom. */
+interface Views {
+  map: MapView | null;
+  mapMemory: MapMemory | null;
+}
+
+const renderWorkspace = (regions: Regions, views: Views, state: AppState): void => {
+  if (state.graph && state.lens === "map") {
+    if (!views.map) {
+      closeMenuWithin(regions.workspace);
+      views.map = createMapView(views.mapMemory);
+      regions.workspace.replaceChildren(views.map.element);
+    }
+    views.map.update(state);
+    return;
+  }
+  if (views.map) {
+    views.mapMemory = views.map.memory();
+    views.map.destroy();
+    views.map = null;
+  }
+  patch(regions.workspace, lensView(state));
+};
+
+const render = (regions: Regions, views: Views, state: AppState, previous: AppState | null, options: ShellActions): void => {
   if (changed(state, previous, ["graph", "source"])) {
     const banner = readOnlyBanner(state, options.canEditFolders);
     patch(regions.banner, banner);
@@ -74,7 +99,7 @@ const render = (regions: Regions, state: AppState, previous: AppState | null, op
     regions.workspace.setAttribute("aria-labelledby", `lens-tab-${state.lens}`);
   }
   if (changed(state, previous, ["graph", "lens", "layout", "hidden", "selected", "sync", "error"])) {
-    patch(regions.workspace, lensView(state));
+    renderWorkspace(regions, views, state);
   }
   if (changed(state, previous, ["graph", "selected"])) patch(regions.inspector, inspectorPanel(state));
   if (state.graph && changed(state, previous, ["graph"])) document.title = `${state.graph.meta.name || "Plan"} · Syncrel`;
@@ -170,11 +195,13 @@ export const mountShell = (
   };
   installMenus();
   bindEvents(root, regions, store, actions);
-  render(regions, store.get(), null, actions);
-  const unsubscribe = store.subscribe((state, previous) => render(regions, state, previous, actions));
+  const views: Views = { map: null, mapMemory: null };
+  render(regions, views, store.get(), null, actions);
+  const unsubscribe = store.subscribe((state, previous) => render(regions, views, state, previous, actions));
   const timer = window.setInterval(() => tickSync(regions, store.get()), 1000);
   return () => {
     unsubscribe();
     window.clearInterval(timer);
+    views.map?.destroy();
   };
 };
