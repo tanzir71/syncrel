@@ -162,6 +162,9 @@ const MILESTONE_ROUTES = {
       },
     },
   ],
+  // M10 is the command line and MCP: its one screen is where the viewer hands over to it.
+  // handoff/progress/M10/cli-session.txt holds a real terminal session.
+  M10: [{ name: "start-a-plan", path: "app/" }],
   M11: [
     { name: "landing-1440", path: "", fullPage: true },
     { name: "landing-390", path: "", fullPage: true, viewport: { width: 390, height: 844 } },

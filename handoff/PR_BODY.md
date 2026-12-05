@@ -16,11 +16,13 @@ Live preview: https://tanzir71.github.io/syncrel/app/ (the viewer) and https://t
 - [x] M7 Spec and Progress lenses
 - [x] M8 The agent loop: review and history
 - [x] M9 Import, export, checks and sharing
-- [ ] M10 CLI, MCP and WebMCP
+- [x] M10 CLI, MCP and WebMCP
 - [ ] M11 Landing page with motion
 - [ ] M12 Retire the old layer, polish and hand back
 
 Progress notes and screenshots for each milestone: `handoff/PROGRESS.md`.
+
+One question is open for you in `handoff/PROGRESS.md`: whether to publish `syncrel` to npm, so that `npx syncrel init` works as the design shows.
 
 This pull request stays a draft until M12. Please do not merge before then.
 

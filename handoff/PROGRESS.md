@@ -14,6 +14,56 @@ Answered:
 
 ## Entries
 
+### M10. CLI, MCP and WebMCP · 2026-12-06
+- Try it (the "Done when" for M10). In an empty folder:
+
+  ```powershell
+  git init
+  npx --yes github:tanzir71/syncrel#redesign init
+  ```
+
+  The first run downloads and builds the command line, which took 81 seconds here. Later runs take about 13 seconds. Then try `npx github:tanzir71/syncrel#redesign next`, `check`, `done 1.1` and `log --did "…"`. Once `redesign` is merged into `master`, drop `#redesign`.
+- Live links to try:
+  - [docs/agents.md](../docs/agents.md) on the `redesign` branch: the files, the steps an agent follows each session, and setup for Claude Code, Codex and Cursor.
+  - https://tanzir71.github.io/syncrel/app/. Nothing new to see in the viewer: WebMCP shows up only in a browser that offers `navigator.modelContext`.
+- Screenshots: `progress/M10/start-a-plan.png` (where the viewer points at `init`), and `progress/M10/cli-session.txt`, a real terminal session in a copy of the Q3 example.
+- What works now:
+  - **The command line (M10.1).** `bin/syncrel.mjs`, built into `dist-cli/` by `vite.cli.config.ts` and the `prepare` script, so `npx github:tanzir71/syncrel <command>` works without npm. Node 20 or newer; no dependencies beyond Node.
+    - `next` prints the task under way, or else the first that can start, with its phase, card, spec and done-when list.
+    - `check` runs the rules and prints each problem with its file and line. It exits with 1 when a check fails.
+    - `done 2.4` ticks a task, says what's still open on its done-when list, and names what comes next.
+    - `log --did … --next … --asked … --by …` adds a session to the top of `log.md`.
+    - `review` lists the open notes; `--all` lists the done ones too.
+    - `next`, `check` and `review` take `--json`. Every command looks for `.syncrel/` in the folder it runs in and in the folders above.
+    - It reads and writes through the viewer's own format code, so a change touches only its lines.
+  - **`init` (M10.2).** At the top of the git repo, it writes `.syncrel/` from the templates and a "Keeping the plan" section in `AGENTS.md`. The section asks the agent to:
+    - read `review.md` first;
+    - keep the `plan.md` format;
+    - write one log entry per session;
+    - run `check` before ending.
+
+    `--ci` also writes `.github/workflows/syncrel-check.yml`, which runs the checks when `.syncrel/` changes. Anything already there is kept, so running it again changes nothing.
+  - **`syncrel mcp` (M10.3).** An MCP server over stdio, written by hand: initialize, ping, tools/list and tools/call. Its tools:
+    - `plan_read`, `plan_next` and `plan_check`;
+    - `task_done` and `log_add`;
+    - `review_list` and `review_resolve`, which ticks a note and writes what was done after "done:";
+    - `card_upsert`, which adds or changes a card: name, type, fields and links.
+
+    The tests play a recorded session against a copy of the Q3 example and check every answer and every line written.
+  - **WebMCP (M10.4).** In a browser with `navigator.modelContext`, the viewer registers four tools:
+    - `plan_read` and `changes_list`;
+    - `change_approve` and `change_send_back`, which do what the agent panel's Looks good and Send back do.
+
+    They load as their own 4 kB chunk. Without `navigator.modelContext`, nothing loads.
+  - **Docs (M10.5).** `docs/agents.md`, and the README now lists what works and points agents at it.
+  - Tests: 619 unit tests and 64 Playwright tests. The viewer chunk is 343.3 kB of the 350 kB budget.
+- Choices made where the plan was not explicit:
+  - `init` sets up at the top of the git repo, found by looking for `.git` above where it runs, or in the folder itself outside a repo.
+  - Everything `init` writes says `npx github:tanzir71/syncrel`, not `npx syncrel`, because syncrel is not on npm. See question 2 above.
+  - `review --open` is accepted, but open notes are already the default.
+  - `card_upsert` takes `id` to change a card, or `type` and `label` to add one. Its `links` take `to` or `from` and a relation (drives by default). A link to a card that doesn't exist is refused, and nothing is written.
+  - The MCP server answers in the protocol version the client asks for, from 2024-11-05 to 2025-11-25.
+
 ### M9. Import, export, checks and sharing · 2026-12-06
 - Live links to try:
   - https://tanzir71.github.io/syncrel/app/?example=q3-product-strategy. Open the plan name menu and choose Import and export…. Paste some Mermaid under Mermaid, then Bring in: the cards show on the map to review, with Save to plan and Cancel.
