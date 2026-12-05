@@ -1,0 +1,87 @@
+// Saves 1440 × 900 screenshots of the routes a milestone lists to handoff/progress/<milestone>/.
+//
+//   npm run shots            the current milestone from the STATUS block in handoff/MILESTONES.md
+//   npm run shots -- M3      a given milestone
+//
+// It serves the existing build with `vite preview` (npm run shots builds first).
+import { mkdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { chromium } from "playwright";
+import { preview } from "vite";
+
+const PORT = 4321;
+const VIEWPORT = { width: 1440, height: 900 };
+
+/**
+ * Routes per milestone. `path` is relative to the site root. `setup` runs after the page
+ * loads, for states that need a click. `viewport` overrides the default size.
+ */
+const MILESTONE_ROUTES = {
+  M0: [
+    { name: "app", path: "app/" },
+    { name: "gallery", path: "gallery/" },
+  ],
+  M1: [{ name: "gallery", path: "gallery/", fullPage: true }],
+  M3: [
+    { name: "app", path: "app/" },
+    { name: "app-example", path: "app/?example=q3-product-strategy" },
+  ],
+  M4: [{ name: "map-F1", path: "app/?example=q3-product-strategy&card=F1" }],
+  M6: [
+    { name: "fields", path: "app/?example=q3-product-strategy&lens=fields" },
+    { name: "roadmap", path: "app/?example=q3-product-strategy&lens=roadmap" },
+  ],
+  M7: [
+    { name: "spec-F1", path: "app/?example=q3-product-strategy&lens=spec&card=F1" },
+    { name: "progress", path: "app/?example=q3-product-strategy&lens=progress" },
+  ],
+  M11: [
+    { name: "landing-1440", path: "", fullPage: true },
+    { name: "landing-390", path: "", fullPage: true, viewport: { width: 390, height: 844 } },
+  ],
+};
+
+const currentMilestone = async () => {
+  const text = await readFile(join("handoff", "MILESTONES.md"), "utf8");
+  return text.match(/Current milestone:\s*(M\d+)/)?.[1] ?? "M0";
+};
+
+const milestone = (process.argv[2] ?? (await currentMilestone())).toUpperCase();
+const routes = MILESTONE_ROUTES[milestone];
+if (!routes) {
+  console.error(`No routes listed for ${milestone}. Add them to MILESTONE_ROUTES in scripts/shots.mjs.`);
+  process.exit(1);
+}
+
+const outDir = join("handoff", "progress", milestone);
+await mkdir(outDir, { recursive: true });
+
+const server = await preview({ preview: { host: "127.0.0.1", port: PORT, strictPort: true }, logLevel: "warn" });
+const browser = await chromium.launch();
+const errors = [];
+try {
+  for (const route of routes) {
+    const context = await browser.newContext({ viewport: route.viewport ?? VIEWPORT, reducedMotion: "reduce" });
+    const page = await context.newPage();
+    page.on("pageerror", (error) => errors.push(`${route.name}: ${error.message}`));
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(`${route.name}: ${message.text()}`);
+    });
+    await page.goto(`http://127.0.0.1:${PORT}/${route.path}`, { waitUntil: "networkidle" });
+    await page.evaluate(() => document.fonts.ready);
+    if (route.setup) await route.setup(page);
+    await page.waitForTimeout(300);
+    const file = join(outDir, `${route.name}.png`);
+    await page.screenshot({ path: file, fullPage: Boolean(route.fullPage) });
+    console.log(`saved ${file.replaceAll("\\", "/")}`);
+    await context.close();
+  }
+} finally {
+  await browser.close();
+  await new Promise((resolve) => server.httpServer.close(resolve));
+}
+
+if (errors.length > 0) {
+  console.error("Console errors while taking screenshots:\n" + errors.join("\n"));
+  process.exit(1);
+}

@@ -10,6 +10,7 @@
     "test": "vitest run",
     "check:bundle": "node scripts/check-bundle.mjs",
     "test:e2e": "playwright test",
+    "shots": "npm run build && node scripts/shots.mjs",
     "test:watch": "vitest"
   },
   "dependencies": {
