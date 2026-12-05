@@ -6,7 +6,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 
 ```
 Current milestone: M4 (M0.3 and M0.4 wait for the owner)
-Last completed task: M4.2
+Last completed task: M4.3
 Live site: (set in M0.4)
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
 Blocked tasks: M0.3, M0.4 (Pages needs a public repo or GitHub Pro)
@@ -141,10 +141,10 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
 **Goal:** screen 01 works with real data.
 
 - [x] **M4.1** Build the workspace canvas: the `--bg-workspace` surface with a `--line-dot` grid; pan (drag, space-drag, wheel) and zoom (control at bottom right, Ctrl+wheel, fit). `69e6884`
-- [x] **M4.2** Place cards with the layout from M2.7.
+- [x] **M4.2** Place cards with the layout from M2.7. `76266b5`
   - Edges are orthogonal, with relation styles, end markers and labels (DESIGN.md §3).
   - Hovering an edge shows its sentence.
-- [ ] **M4.3** Add selection with the light outline and halo. Selection persists across lenses, and shows in the outline and the inspector.
+- [x] **M4.3** Add selection with the light outline and halo. Selection persists across lenses, and shows in the outline and the inspector.
 - [ ] **M4.4** Build the outline panel: the tree by type, "Not linked yet", and the Getting started checklist.
 - [ ] **M4.5** Build the inspector.
   - **Header:** type chip, ID, title, status, horizon, owner, and the source line `plan.md:8 · by Claude Code, 4s ago`.

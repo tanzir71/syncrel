@@ -31,7 +31,7 @@ export const drawCards = (world: HTMLElement, graph: PlanGraph, layout: Layout, 
   const cards = shownCards(graph, hidden)
     .map((card) => {
       const at = layout.positions[card.id] ?? { x: 0, y: 0 };
-      const html = entityCard(cardData(card, graph), { selected: card.id === selected, className: "map-card" });
+      const html = entityCard(cardData(card, graph), { selected: card.id === selected, interactive: true, className: "map-card" });
       return `<div class="map-card-slot" data-card-slot="${esc(card.id)}" style="left:${at.x}px;top:${at.y}px">${html}</div>`;
     })
     .join("");

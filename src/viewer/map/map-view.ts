@@ -55,7 +55,13 @@ export interface MapMemory {
   view: Viewport;
 }
 
-export const createMapView = (memory: MapMemory | null = null): MapView => {
+/** What the map asks of the rest of the viewer. */
+export interface MapActions {
+  /** Selects a card, or clears the selection with null. */
+  select(id: string | null): void;
+}
+
+export const createMapView = (memory: MapMemory | null = null, actions: MapActions = { select: () => {} }): MapView => {
   const element = document.createElement("div");
   element.className = "map";
   element.innerHTML = MAP_HTML;
@@ -73,7 +79,15 @@ export const createMapView = (memory: MapMemory | null = null): MapView => {
   let drawn: { graph: PlanGraph; layout: Layout; hidden: AppState["hidden"]; selected: string | null } | null = null;
   let spaceHeld = false;
   let drag: { pointer: number; x: number; y: number } | null = null;
+  /** A drag moved the map, so the click that ends it selects nothing. */
+  let moved = false;
+  let pressedAt = { x: 0, y: 0 };
   let settleTimer: number | undefined;
+  /** The selected edge (map-only; it isn't in the URL), and the map point its popover hangs from. */
+  let selectedEdge: string | null = null;
+  let edgeAnchor: { x: number; y: number } | null = null;
+  /** The card the last click on the map selected, so the map doesn't jump to it. */
+  let clicked: string | null = null;
 
   const size = () => ({ width: canvas.clientWidth, height: canvas.clientHeight });
 
@@ -87,17 +101,90 @@ export const createMapView = (memory: MapMemory | null = null): MapView => {
     const tier = zoomTier(CARD_WIDTH * view.zoom);
     if (canvas.dataset.zoom !== tier) {
       canvas.dataset.zoom = tier;
-      if (drawn) {
-        const rects = measureCards(world, drawn.layout);
-        drawEdges(world, drawn.graph, rects);
-      }
+      if (drawn) redrawEdges(measureCards(world, drawn.layout));
     }
+    placePinned();
     const grid = gridFor(view);
     canvas.style.backgroundSize = `${grid.size}px ${grid.size}px`;
     canvas.style.backgroundPosition = `${grid.x}px ${grid.y}px`;
     const label = zoomLabel(view.zoom);
     level.textContent = label;
     level.setAttribute("aria-label", `Zoom ${label}. Back to 100%`);
+  };
+
+  /** The selected edge's popover sits above the middle of the edge and follows the map. */
+  const placePinned = (): void => {
+    if (!edgeAnchor) return;
+    tip.style.left = `${edgeAnchor.x * view.zoom + view.x}px`;
+    tip.style.top = `${edgeAnchor.y * view.zoom + view.y}px`;
+  };
+
+  /** Selecting an edge raises both its cards and dims everything else. */
+  const showEdgeSelection = (): void => {
+    const link = selectedEdge ? drawn?.graph.links.find((candidate) => candidate.id === selectedEdge) : undefined;
+    const group = link ? world.querySelector<SVGGElement>(`g.edge[data-link-id="${CSS.escape(link.id)}"]`) : null;
+    if (!link || !group) selectedEdge = null;
+    canvas.classList.toggle("has-edge-selection", selectedEdge !== null);
+    for (const edge of world.querySelectorAll<SVGGElement>("g.edge")) edge.classList.toggle("is-selected", edge === group);
+    for (const label of world.querySelectorAll<HTMLElement>(".map-edge-label")) label.classList.toggle("is-selected", label.dataset.linkId === selectedEdge);
+    for (const slot of world.querySelectorAll<HTMLElement>("[data-card-slot]")) {
+      slot.classList.toggle("is-raised", link !== undefined && (slot.dataset.cardSlot === link.from || slot.dataset.cardSlot === link.to));
+    }
+    edgeAnchor = null;
+    const line = group?.querySelector<SVGPathElement>(".edge-line");
+    if (group && line && typeof line.getTotalLength === "function") {
+      const middle = line.getPointAtLength(line.getTotalLength() / 2);
+      edgeAnchor = { x: middle.x, y: middle.y };
+    }
+    tip.classList.toggle("is-pinned", edgeAnchor !== null);
+    if (edgeAnchor && group) {
+      tip.textContent = group.dataset.sentence ?? "";
+      tip.hidden = false;
+      placePinned();
+    } else if (!hovered) {
+      tip.hidden = true;
+    }
+  };
+
+  const selectEdge = (id: string | null): void => {
+    selectedEdge = id;
+    showEdgeSelection();
+  };
+
+  const redrawEdges = (rects: Map<string, Rect>): void => {
+    if (!drawn) return;
+    drawEdges(world, drawn.graph, rects);
+    hovered = null;
+    showEdgeSelection();
+  };
+
+  /** Marks the selected card without redrawing, so keyboard focus stays where it is. */
+  const markSelected = (id: string | null): void => {
+    for (const card of world.querySelectorAll<HTMLElement>(".entity-card[data-card-id]")) {
+      const on = card.dataset.cardId === id;
+      card.classList.toggle("is-selected", on);
+      card.setAttribute("aria-pressed", String(on));
+    }
+  };
+
+  /** Brings a card into view when it was selected from outside the map (the outline, a link, back). */
+  const reveal = (id: string): void => {
+    const rect = drawn ? measureCards(world, drawn.layout).get(id) : undefined;
+    const frame = size();
+    if (!rect || frame.width === 0) return;
+    const left = rect.x * view.zoom + view.x;
+    const top = rect.y * view.zoom + view.y;
+    const inside = left >= 0 && top >= 0 && left + rect.width * view.zoom <= frame.width && top + rect.height * view.zoom <= frame.height;
+    if (inside) return;
+    const centreX = (rect.x + rect.width / 2) * view.zoom + view.x;
+    const centreY = (rect.y + rect.height / 2) * view.zoom + view.y;
+    apply(panBy(view, frame.width / 2 - centreX, frame.height / 2 - centreY), true);
+  };
+
+  const select = (id: string | null): void => {
+    clicked = id;
+    selectEdge(null);
+    actions.select(id);
   };
 
   const fit = (animate = false): void => {
@@ -158,6 +245,9 @@ export const createMapView = (memory: MapMemory | null = null): MapView => {
 
   // Hovering an edge shows its sentence: "Usage-based billing blocks Linear-ready engineering export".
   let hovered: SVGGElement | null = null;
+  const hideHoverTip = () => {
+    if (!edgeAnchor) tip.hidden = true;
+  };
   const placeTip = (event: PointerEvent) => {
     const box = element.getBoundingClientRect();
     tip.style.left = `${event.clientX - box.left + 12}px`;
@@ -168,8 +258,8 @@ export const createMapView = (memory: MapMemory | null = null): MapView => {
     if (edge === hovered) return;
     hovered?.classList.remove("is-hovered");
     hovered = edge;
-    if (!edge || drag) {
-      tip.hidden = true;
+    if (!edge || drag || edgeAnchor) {
+      hideHoverTip();
       return;
     }
     edge.classList.add("is-hovered");
@@ -178,15 +268,37 @@ export const createMapView = (memory: MapMemory | null = null): MapView => {
     placeTip(event);
   });
   canvas.addEventListener("pointermove", (event) => {
-    if (hovered && !drag) placeTip(event);
+    if (hovered && !drag && !edgeAnchor) placeTip(event);
   });
   canvas.addEventListener("pointerleave", () => {
     hovered?.classList.remove("is-hovered");
     hovered = null;
-    tip.hidden = true;
+    hideHoverTip();
+  });
+
+  // A click selects the card or edge under it; a click on the empty map clears the selection.
+  canvas.addEventListener("click", (event) => {
+    if (moved) {
+      moved = false;
+      return;
+    }
+    const target = event.target as Element;
+    const card = target.closest<HTMLElement>("[data-card-id]");
+    if (card) {
+      select(card.dataset.cardId ?? null);
+      return;
+    }
+    const edge = target.closest<SVGGElement>("g.edge");
+    if (edge) {
+      selectEdge(edge.dataset.linkId ?? null);
+      return;
+    }
+    select(null);
   });
 
   canvas.addEventListener("pointerdown", (event) => {
+    moved = false;
+    pressedAt = { x: event.clientX, y: event.clientY };
     if (event.button !== 0 && event.button !== 1) return;
     const onBackground = event.target === canvas || event.target === world;
     if (!onBackground && !spaceHeld && event.button !== 1) return;
@@ -198,6 +310,7 @@ export const createMapView = (memory: MapMemory | null = null): MapView => {
   });
   canvas.addEventListener("pointermove", (event) => {
     if (!drag || event.pointerId !== drag.pointer) return;
+    if (Math.abs(event.clientX - pressedAt.x) + Math.abs(event.clientY - pressedAt.y) > 3) moved = true;
     apply(panBy(view, event.clientX - drag.x, event.clientY - drag.y));
     drag = { ...drag, x: event.clientX, y: event.clientY };
   });
@@ -210,7 +323,19 @@ export const createMapView = (memory: MapMemory | null = null): MapView => {
   canvas.addEventListener("pointercancel", endDrag);
 
   canvas.addEventListener("keydown", (event) => {
-    if (event.target !== canvas || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "Escape" && (selectedEdge !== null || drawn?.selected)) {
+      event.preventDefault();
+      select(null);
+      return;
+    }
+    const card = (event.target as Element).closest?.<HTMLElement>("[data-card-id]");
+    if (card && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      select(card.dataset.cardId ?? null);
+      return;
+    }
+    if (event.target !== canvas) return;
     const step = event.shiftKey ? PAN_STEP * 4 : PAN_STEP;
     const moves: Record<string, [number, number]> = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
     const move = moves[event.key];
@@ -255,12 +380,23 @@ export const createMapView = (memory: MapMemory | null = null): MapView => {
       const graph = state.graph;
       if (!graph) return;
       // Only what the map shows matters: the sync pill changing doesn't redraw it.
-      if (drawn && drawn.graph === graph && drawn.hidden === state.hidden && drawn.selected === state.selected && state.source === source) return;
+      if (drawn && drawn.graph === graph && drawn.hidden === state.hidden && state.source === source) {
+        if (drawn.selected !== state.selected) {
+          drawn = { ...drawn, selected: state.selected };
+          markSelected(state.selected);
+          if (state.selected && state.selected !== clicked) reveal(state.selected);
+          clicked = null;
+        }
+        return;
+      }
+      const active = document.activeElement;
+      const focusedCard = active instanceof HTMLElement && world.contains(active) ? active.dataset.cardId : undefined;
       const layout = drawn?.graph === graph ? drawn.layout : layoutGraph(graph, graph.meta.direction);
       drawn = { graph, layout, hidden: state.hidden, selected: state.selected };
       drawCards(world, graph, layout, state.hidden, state.selected);
+      if (focusedCard) world.querySelector<HTMLElement>(`[data-card-id="${CSS.escape(focusedCard)}"]`)?.focus({ preventScroll: true });
       const rects = measureCards(world, layout);
-      drawEdges(world, graph, rects);
+      redrawEdges(rects);
       content = boundsOf(rects);
       // A different plan opens at its start view; the same plan keeps its place as it changes.
       if (state.source !== source) {

@@ -59,13 +59,15 @@ const changed = (state: AppState, previous: AppState | null, keys: ReadonlyArray
 interface Views {
   map: MapView | null;
   mapMemory: MapMemory | null;
+  /** Selects a card from the map. */
+  select(id: string | null): void;
 }
 
 const renderWorkspace = (regions: Regions, views: Views, state: AppState): void => {
   if (state.graph && state.lens === "map") {
     if (!views.map) {
       closeMenuWithin(regions.workspace);
-      views.map = createMapView(views.mapMemory);
+      views.map = createMapView(views.mapMemory, { select: views.select });
       regions.workspace.replaceChildren(views.map.element);
     }
     views.map.update(state);
@@ -195,7 +197,7 @@ export const mountShell = (
   };
   installMenus();
   bindEvents(root, regions, store, actions);
-  const views: Views = { map: null, mapMemory: null };
+  const views: Views = { map: null, mapMemory: null, select: (id) => store.set({ selected: id }) };
   render(regions, views, store.get(), null, actions);
   const unsubscribe = store.subscribe((state, previous) => render(regions, views, state, previous, actions));
   const timer = window.setInterval(() => tickSync(regions, store.get()), 1000);

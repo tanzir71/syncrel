@@ -112,3 +112,57 @@ test("cards sit where the layout puts them, joined by labelled edges that explai
   await expect(page.locator(".map-card-slot")).toHaveCount(8);
   await expect(page.locator(".map-edges g.edge")).toHaveCount(4);
 });
+
+test("selecting cards and edges on the map", async ({ page }) => {
+  await page.goto("/app/?example=q3-product-strategy");
+  await page.getByRole("button", { name: "Fit the plan on screen" }).click();
+  await page.waitForTimeout(350);
+  const polls = page.getByRole("button", { name: /^Feature: Inline spec polls/ });
+  const inspectorTitle = page.locator(".inspector-panel .panel-title");
+
+  // A click selects the card: outline and halo on the map, its details in the inspector, its id in the link.
+  await polls.click();
+  await expect(polls).toHaveAttribute("aria-pressed", "true");
+  await expect(polls).toHaveClass(/is-selected/);
+  await expect(inspectorTitle).toHaveText("Inline spec polls");
+  await expect(page).toHaveURL(/card=F2$/);
+
+  // Selection stays across lenses.
+  await page.getByRole("tab", { name: /Fields/ }).click();
+  await expect(inspectorTitle).toHaveText("Inline spec polls");
+  await page.getByRole("tab", { name: /Map/ }).click();
+  await expect(page.getByRole("button", { name: /^Feature: Inline spec polls/ })).toHaveAttribute("aria-pressed", "true");
+
+  // Escape clears it; Enter on a focused card selects it and keeps focus there.
+  await page.getByRole("button", { name: /^Feature: Inline spec polls/ }).focus();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".inspector-empty")).toBeVisible();
+  const billing = page.getByRole("button", { name: /^Feature: Usage-based billing/ });
+  await billing.focus();
+  await page.keyboard.press("Enter");
+  await expect(billing).toHaveAttribute("aria-pressed", "true");
+  await expect(billing).toBeFocused();
+  await expect(inspectorTitle).toHaveText("Usage-based billing");
+
+  // Clicking an edge raises its ends, dims the rest and pins its sentence above it.
+  const point = await page.locator(".map-edges g.edge-blocks .edge-hit").evaluate((path) => {
+    const line = path as SVGPathElement;
+    const at = line.getPointAtLength(line.getTotalLength() / 2);
+    const matrix = line.getScreenCTM() as DOMMatrix;
+    return { x: at.x * matrix.a + matrix.e, y: at.y * matrix.d + matrix.f };
+  });
+  await page.mouse.click(point.x, point.y);
+  await expect(page.locator(".map-canvas")).toHaveClass(/has-edge-selection/);
+  await expect(page.locator('[data-card-slot="F1"]')).toHaveClass(/is-raised/);
+  await expect(page.locator('[data-card-slot="F4"]')).toHaveClass(/is-raised/);
+  await expect(page.locator('[data-card-slot="G1"]')).not.toHaveClass(/is-raised/);
+  await expect(page.getByRole("tooltip")).toHaveText("Usage-based billing blocks Linear-ready engineering export");
+
+  // A click on the empty map clears everything.
+  const box = (await page.locator(".map-canvas").boundingBox()) as { x: number; y: number };
+  await page.mouse.click(box.x + 10, box.y + 10);
+  await expect(page.locator(".map-canvas")).not.toHaveClass(/has-edge-selection/);
+  await expect(page.getByRole("tooltip")).toBeHidden();
+  await expect(page.locator(".inspector-empty")).toBeVisible();
+  await expect(page).toHaveURL(/\?example=q3-product-strategy$/);
+});

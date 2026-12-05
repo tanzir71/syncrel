@@ -139,7 +139,6 @@
   stroke: transparent;
   stroke-width: 12;
   pointer-events: stroke;
-  cursor: default;
 }
 
 .edge-drives .edge-line,
@@ -196,16 +195,64 @@
   pointer-events: none;
 }
 
+/* The edge's sentence (Interaction details, 26:184): a white popover beside the pointer, or
+   pinned above the middle of a selected edge. */
 .edge-tip {
   position: absolute;
   z-index: 2;
-  max-width: 320px;
-  padding: 4px 8px;
-  background: var(--bg-inverse);
-  color: var(--text-inverse);
-  font-size: 12px;
-  line-height: 16px;
+  max-width: 280px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-default);
+  background: var(--bg-panel);
+  box-shadow: var(--shadow-popover);
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 18px;
   pointer-events: none;
+}
+
+.edge-tip.is-pinned {
+  transform: translate(-50%, calc(-100% - 12px));
+}
+
+/* ---------- Selection ---------- */
+
+.map-card {
+  cursor: pointer;
+}
+
+.map-canvas.is-space-held .map-card,
+.map-canvas.is-panning .map-card {
+  cursor: inherit;
+}
+
+.edge-hit {
+  cursor: pointer;
+}
+
+.has-edge-selection .edge-hit {
+  cursor: default;
+}
+
+.edge.is-selected .edge-line {
+  stroke-width: 2.5;
+}
+
+/* Selecting an edge raises both ends and dims everything else. */
+.map-card-slot,
+.map-edges .edge,
+.map-edge-label {
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.has-edge-selection .map-card-slot:not(.is-raised),
+.has-edge-selection .map-edges .edge:not(.is-selected),
+.has-edge-selection .map-edge-label:not(.is-selected) {
+  opacity: 0.35;
+}
+
+.has-edge-selection .map-card-slot.is-raised .entity-card {
+  box-shadow: var(--shadow-card-hover);
 }
 
 .edge-tip[hidden] {
