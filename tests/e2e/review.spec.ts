@@ -90,6 +90,25 @@ test("the last-seen snapshot outlives a reload, and the person's own edits are n
   await page.keyboard.press("Enter");
   await expect(page.getByRole("tab", { name: /^Map/ })).toHaveText("Map 13");
   await expect(agentButton(page)).toHaveAttribute("aria-label", "Claude Code: nothing new since you looked");
+  // The note is added as "New note" and renamed in a second write: wait for the rename to be saved,
+  // in plan.md and in the last-seen snapshot, before the reload.
+  await expect.poll(async () => (await readFile(page, ".syncrel/plan.md")) ?? "").toContain("Check the export pricing");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<string>((resolve) => {
+            const open = indexedDB.open("syncrel-viewer");
+            open.onerror = () => resolve("");
+            open.onsuccess = () => {
+              const request = open.result.transaction("seen").objectStore("seen").getAll();
+              request.onsuccess = () => resolve(JSON.stringify(request.result));
+              request.onerror = () => resolve("");
+            };
+          }),
+      ),
+    )
+    .toContain("Check the export pricing");
 
   // The page reloads with the folder as it first was: the note the person added is gone.
   await page.reload();

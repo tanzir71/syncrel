@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { appendReviewNote } from "../../src/format/review";
 import { graphFromFolder } from "../../src/model/graph";
 import { initialState } from "../../src/store/app-state";
+import { askText, changedFiles, checksPanelHtml } from "../../src/viewer/progress/checks-panel";
 import { createProgressView, whenOf, whenWords } from "../../src/viewer/progress/progress-view";
 
 const DIR = "public/examples/q3-product-strategy/.syncrel";
@@ -20,7 +21,7 @@ const NOW = new Date(2026, 11, 5, 20, 10).getTime();
 const text = (element: Element | null) => (element?.textContent ?? "").replace(/\s+/g, " ").trim();
 
 const setup = (files: Record<string, string> = FILES, readOnly = false) => {
-  const actions = { openSpec: vi.fn(), answer: vi.fn(async () => true) };
+  const actions = { openSpec: vi.fn(), answer: vi.fn(async () => true), openCard: vi.fn(), ask: vi.fn(async () => true) };
   const view = createProgressView(actions, { now: () => NOW });
   document.body.replaceChildren(view.element);
   const graph = graphFromFolder(files);
@@ -163,5 +164,84 @@ describe("the progress lens", () => {
       'No decisions yet. Your agent writes them in plan.md under "## Decisions".',
       "No sessions yet. Your agent adds one to log.md when it finishes a session: what it did, what is next, and what it asked.",
     ]);
+  });
+});
+
+describe("plan checks", () => {
+  const SCORE_NOTE = "Check: Every feature has a score. SSO for enterprise admins";
+
+  it("open in the log's place: problems first, with Ask the agent and Open card, then what passed", async () => {
+    const { $, $$, actions } = setup();
+    const toggle = $("[data-checks-toggle]");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    toggle.click();
+    await vi.waitFor(() => expect($(".checks-title")).toBeTruthy());
+    expect($("[data-checks-toggle]").getAttribute("aria-expanded")).toBe("true");
+    expect($("#progress-side").getAttribute("aria-labelledby")).toBe("progress-checks-label");
+    expect(text($(".checks-run"))).toBe("Last run 20:10, when the plan opened");
+    expect(text($(".checks-counts"))).toBe("6 passed 1 warning 0 failing");
+    const problem = $(".checks-problem");
+    expect(problem.classList.contains("is-warning")).toBe(true);
+    expect(text(problem.querySelector(".checks-rule"))).toBe("Warning: Every feature has a score");
+    expect(text(problem.querySelector(".checks-finding"))).toMatch(/^SSO for enterprise admins/);
+    expect(text(problem.querySelector(".checks-note"))).toBe("Asking adds a line to review.md for the next session.");
+    expect($$(".checks-pass")).toHaveLength(6);
+    expect($(".checks-more")).toBeNull();
+    expect(text($(".checks-place-list"))).toBe("Here every time a plan file changes npx syncrel check before the agent ends a session GitHub Action on every pull request");
+
+    (problem.querySelector("[data-check-open]") as HTMLElement).click();
+    expect(actions.openCard).toHaveBeenCalledWith("F3");
+    (problem.querySelector("[data-check-ask]") as HTMLElement).click();
+    expect(actions.ask).toHaveBeenCalledWith("F3 SSO for enterprise admins", expect.stringMatching(/^Check: Every feature has a score\. SSO for enterprise admins/));
+
+    // Clicking the button again goes back to the session log.
+    $("[data-checks-toggle]").click();
+    expect($(".checks-title")).toBeNull();
+    expect(text($("#progress-log-label"))).toBe("Session log");
+  });
+
+  it("say a check was asked once review.md has the note, and which file changed", async () => {
+    const { view, $ } = setup();
+    $("[data-checks-toggle]").click();
+    await vi.waitFor(() => expect($(".checks-title")).toBeTruthy());
+    const review = appendReviewNote(FILES["review.md"], { date: "2026-12-05 20:10", subject: "F3 SSO for enterprise admins", text: `${SCORE_NOTE} cannot be ranked yet.` });
+    view.update(initialState({ graph: graphFromFolder({ ...FILES, "review.md": review }), source: { kind: "example", readOnly: false }, lens: "progress" }));
+    expect(text($(".checks-run"))).toBe("Last run 20:10, when review.md changed");
+    expect($("[data-check-ask]")).toBeNull();
+    expect(text($(".checks-asked"))).toBe("Asked. The note is in review.md for the next session.");
+  });
+
+  it("can't ask while the plan is read-only, and Esc closes them", async () => {
+    const { $ } = setup(FILES, true);
+    $("[data-checks-toggle]").click();
+    await vi.waitFor(() => expect($(".checks-title")).toBeTruthy());
+    expect(($("[data-check-ask]") as HTMLButtonElement).disabled).toBe(true);
+    expect(text($(".checks-note"))).toBe("This plan is read-only here, so nothing can be added to review.md.");
+    $("[data-check-open]").focus();
+    $("[data-check-open]").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect($(".checks-title")).toBeNull();
+    expect(document.activeElement).toBe($("[data-checks-toggle]"));
+  });
+
+  it("show the first six passed rules, and the rest on request", () => {
+    const graph = graphFromFolder(FILES);
+    const rules = Array.from({ length: 9 }, (_, index) => ({ id: "no-self-block", on: true, label: `Rule ${index + 1}`, line: index + 2 }));
+    const panel = (showAll: boolean) => {
+      document.body.innerHTML = checksPanelHtml({ ...graph, rules }, { ranAt: NOW, before: null, showAll, editable: true });
+      return document.body;
+    };
+    expect(text(panel(false).querySelector(".checks-more"))).toBe("Show 3 more");
+    expect(panel(false).querySelectorAll(".checks-pass")).toHaveLength(6);
+    expect(panel(true).querySelectorAll(".checks-pass")).toHaveLength(9);
+    expect(text(panel(true).querySelector(".checks-more"))).toBe("Show fewer");
+    expect(text(panel(false).querySelector(".checks-counts"))).toBe("9 passed 0 warnings 0 failing");
+  });
+
+  it("name the files that changed, and keep review.md's separator out of a note", () => {
+    const graph = graphFromFolder(FILES);
+    const log = graphFromFolder({ ...FILES, "log.md": `${FILES["log.md"]}\n## 2026-12-05 20:30 · Claude Code\n- Did: More.\n` });
+    expect(changedFiles(graph, log)).toEqual(["log.md"]);
+    expect(changedFiles(graph, graphFromFolder({ ...FILES, "plan.md": FILES["plan.md"].replace("Usage-based billing", "Usage billing") }))).toEqual(["plan.md"]);
+    expect(askText({ id: "x", label: "A rule", status: "warning", findings: [{ message: "One · two." }] })).toBe("Check: A rule. One, two.");
   });
 });

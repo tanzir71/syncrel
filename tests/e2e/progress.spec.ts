@@ -59,3 +59,43 @@ test("answering a question adds a note to review.md for the agent", async ({ pag
   // The plan itself doesn't change: the agent marks the question answered.
   expect(await fileText(page, ".syncrel/plan.md")).toBe(read("plan.md"));
 });
+
+test("checks open in the log's place, and asking about one adds a note to review.md", async ({ page }) => {
+  await installFakeFolder(page, "acme-app", {
+    ".syncrel/plan.md": read("plan.md"),
+    ".syncrel/log.md": read("log.md"),
+    ".syncrel/rules.md": read("rules.md"),
+    ".syncrel/review.md": read("review.md"),
+    ".syncrel/specs/SR-14-usage-billing.md": read("specs/SR-14-usage-billing.md"),
+  });
+  await page.goto("/app/");
+  await page.getByRole("button", { name: "Choose folder" }).click();
+  await lensTab(page, "Progress").click();
+
+  const toggle = page.getByRole("button", { name: "Checks: 6 passed, 1 warning" });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const checks = page.getByRole("region", { name: "Checks", exact: true });
+  await expect(checks).toContainText(/Last run \d\d:\d\d, when the plan opened/);
+  await expect(checks.locator(".checks-counts")).toHaveText("6 passed 1 warning 0 failing");
+  const problem = checks.getByRole("list", { name: "To fix" }).getByRole("listitem").first();
+  await expect(problem.getByRole("heading")).toHaveText("Warning: Every feature has a score");
+  await expect(checks.getByRole("region", { name: "Passed" }).getByRole("listitem")).toHaveCount(6);
+  await expect(checks.getByRole("region", { name: "Where checks run" })).toContainText("Rules live in .syncrel/rules.md");
+
+  await problem.getByRole("button", { name: "Ask the agent" }).click();
+  await expect(problem.locator(".checks-asked")).toHaveText("Asked. The note is in review.md for the next session.");
+  await expect(problem.locator(".checks-asked")).toBeFocused();
+  await expect(checks).toContainText(/when review\.md changed/);
+  const review = (await fileText(page, ".syncrel/review.md")) as string;
+  expect(review).toMatch(/\n- \[ \] \d{4}-\d{2}-\d{2} \d{2}:\d{2} · F3 SSO for enterprise admins · Check: Every feature has a score\. SSO for enterprise admins/);
+
+  // Esc goes back to the session log; Open card shows the card on the map.
+  await page.keyboard.press("Escape");
+  await expect(toggle).toBeFocused();
+  await expect(page.getByRole("region", { name: "Session log" })).toBeVisible();
+  await toggle.click();
+  await checks.getByRole("button", { name: "Open card" }).click();
+  await expect(lensTab(page, "Map")).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/card=F3/);
+});

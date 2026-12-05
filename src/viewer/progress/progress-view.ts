@@ -22,6 +22,10 @@ export interface ProgressActions {
   openSpec(cardId: string): void;
   /** Adds the person's answer to review.md; resolves whether it was saved. */
   answer(question: Question, text: string): Promise<boolean>;
+  /** Shows a card on the map, selected. */
+  openCard(cardId: string): void;
+  /** Adds a note for the agent to review.md; resolves whether it was saved. */
+  ask(subject: string, text: string): Promise<boolean>;
 }
 
 export interface ProgressOptions {
@@ -94,7 +98,7 @@ const phaseWaits = (numbers: string[]): string => `${numbers.length === 1 ? "pha
 
 // ---------- Toolbar ----------
 
-const toolbarHtml = (progress: Progress, graph: PlanGraph): string => {
+const toolbarHtml = (progress: Progress, graph: PlanGraph, checksOpen: boolean): string => {
   const counts = countChecks(runChecks(graph));
   const tone = counts.failing ? "failing" : counts.warnings ? "warning" : "passed";
   return `<header class="progress-toolbar">
@@ -112,7 +116,14 @@ const toolbarHtml = (progress: Progress, graph: PlanGraph): string => {
       })}><span class="progress-meter-fill" style="width:${progress.percent}%"></span></span>
       <span class="progress-percent">${progress.percent}%</span>
       <span class="progress-rule" aria-hidden="true"></span>
-      <span class="${cx("progress-checks", `is-${tone}`)}"><span class="progress-dot" aria-hidden="true"></span>Checks: ${esc(checkWords(counts))}</span>
+      <button${attrs({
+        type: "button",
+        id: "progress-checks-toggle",
+        class: cx("progress-checks", `is-${tone}`, checksOpen && "is-open"),
+        "data-checks-toggle": "",
+        "aria-expanded": String(checksOpen),
+        "aria-controls": "progress-side",
+      })}><span class="progress-dot" aria-hidden="true"></span>Checks: ${esc(checkWords(counts))}</button>
     </div>
   </header>`;
 };
@@ -329,7 +340,7 @@ export const createProgressView = (actions: ProgressActions, options: ProgressOp
     <div class="progress-columns">
       <section class="progress-phases" aria-labelledby="progress-phases-label"></section>
       <div class="progress-middle"></div>
-      <section class="progress-log" aria-labelledby="progress-log-label"></section>
+      <section class="progress-log" id="progress-side" aria-labelledby="progress-log-label"></section>
     </div>`;
   const top = element.querySelector(".progress-top") as HTMLElement;
   const phases = element.querySelector(".progress-phases") as HTMLElement;
@@ -342,13 +353,22 @@ export const createProgressView = (actions: ProgressActions, options: ProgressOp
   /** Phases the person opened or closed; the phase under way starts open. */
   let open: Set<string> | null = null;
   const drafts = new Map<number, Draft>();
+  /** The checks panel, in the log's place, and its lazy module once loaded. */
+  let checksOpen = false;
+  let checksShowAll = false;
+  let checksPanel: typeof import("./checks-panel") | null = null;
+  /** When the plan last changed, and what it was before: the checks ran then. */
+  let ranAt = clock();
+  let before: PlanGraph | null = null;
+  /** A check just asked about: focus moves to its "Asked" line once it shows. */
+  let askedFocus: string | null = null;
 
   /** Re-renders a region, keeping focus on the same control. */
   const fill = (region: HTMLElement, html: string) => {
     const active = document.activeElement as HTMLElement | null;
     let selector: string | null = null;
     if (active && region.contains(active)) {
-      for (const name of ["data-phase", "data-option", "data-own", "data-open-spec"]) {
+      for (const name of ["data-phase", "data-option", "data-own", "data-open-spec", "data-check-ask", "data-check-open", "data-checks-more"]) {
         const value = active.getAttribute(name);
         if (value !== null) {
           selector = name === "data-option" ? `[data-answer="${CSS.escape(active.dataset.answer ?? "")}"][data-option="${CSS.escape(value)}"]` : `[${name}="${CSS.escape(value)}"]`;
@@ -393,10 +413,58 @@ export const createProgressView = (actions: ProgressActions, options: ProgressOp
       open = new Set(first ? [first] : []);
     }
     const now = clock();
-    fill(top, toolbarHtml(progress, graph));
+    fill(top, toolbarHtml(progress, graph, checksOpen));
     renderPhases();
     renderMiddle();
-    fill(log, logHtml(graph, progress.current !== null, now));
+    renderSide();
+  };
+
+  /** The right column: the session log, or the checks when they are open. */
+  const renderSide = () => {
+    const graph = state?.graph;
+    if (!graph || !progress) return;
+    log.classList.toggle("is-checks", checksOpen);
+    log.setAttribute("aria-labelledby", checksOpen ? "progress-checks-label" : "progress-log-label");
+    if (!checksOpen) {
+      fill(log, logHtml(graph, progress.current !== null, clock()));
+      return;
+    }
+    if (checksPanel) {
+      fill(log, checksPanel.checksPanelHtml(graph, { ranAt, before, showAll: checksShowAll, editable: state ? isEditable(state) : false }));
+      focusAsked();
+      return;
+    }
+    log.innerHTML = `<p class="progress-empty">Loading checks…</p>`;
+    void import("./checks-panel").then((module) => {
+      checksPanel = module;
+      if (checksOpen) renderSide();
+    });
+  };
+
+  const toggleChecks = (open: boolean) => {
+    checksOpen = open;
+    if (!open) checksShowAll = false;
+    if (progress && state?.graph) fill(top, toolbarHtml(progress, state.graph, checksOpen));
+    renderSide();
+  };
+
+  const focusAsked = () => {
+    const line = askedFocus ? log.querySelector<HTMLElement>(`[data-check-asked="${CSS.escape(askedFocus)}"]`) : null;
+    if (!line) return;
+    askedFocus = null;
+    line.focus();
+  };
+
+  const ask = (id: string) => {
+    const graph = state?.graph;
+    const note = graph && checksPanel ? checksPanel.askFor(graph, id) : null;
+    if (!note) return;
+    askedFocus = id;
+    void actions.ask(note.subject, note.text).then((saved) => {
+      // The new graph shows the check as asked, now or when the file is read again; focus goes there.
+      if (saved) focusAsked();
+      else askedFocus = null;
+    });
   };
 
   const send = (line: number, text: string) => {
@@ -414,6 +482,25 @@ export const createProgressView = (actions: ProgressActions, options: ProgressOp
 
   element.addEventListener("click", (event) => {
     const target = event.target as HTMLElement;
+    if (target.closest("[data-checks-toggle]")) {
+      toggleChecks(!checksOpen);
+      return;
+    }
+    if (target.closest("[data-checks-more]")) {
+      checksShowAll = !checksShowAll;
+      renderSide();
+      return;
+    }
+    const check = target.closest<HTMLElement>("[data-check-ask]");
+    if (check && !check.hasAttribute("disabled")) {
+      ask(check.dataset.checkAsk as string);
+      return;
+    }
+    const card = target.closest<HTMLElement>("[data-check-open]")?.dataset.checkOpen;
+    if (card) {
+      actions.openCard(card);
+      return;
+    }
     const phase = target.closest<HTMLElement>("[data-phase]")?.dataset.phase;
     if (phase !== undefined && open) {
       if (open.has(phase)) open.delete(phase);
@@ -468,6 +555,11 @@ export const createProgressView = (actions: ProgressActions, options: ProgressOp
         event.preventDefault();
         send(Number(form.dataset.ownAnswer), area.value);
       }
+    } else if (event.key === "Escape" && checksOpen && log.contains(area)) {
+      // Esc closes the checks and goes back to the button that opened them.
+      event.stopPropagation();
+      toggleChecks(false);
+      top.querySelector<HTMLElement>("[data-checks-toggle]")?.focus();
     } else if (event.key === "Escape" && area instanceof HTMLTextAreaElement) {
       const line = area.closest<HTMLElement>("[data-own-answer]")?.dataset.ownAnswer;
       if (line) {
@@ -489,6 +581,10 @@ export const createProgressView = (actions: ProgressActions, options: ProgressOp
         // Keep the person's open phases when the plan changes; drop the ones that went away.
         const numbers = new Set(next.graph.phases.map((phase) => phase.number));
         if (open) for (const number of [...open]) if (!numbers.has(number)) open.delete(number);
+      }
+      if (next.graph !== shown) {
+        before = shown;
+        ranAt = clock();
       }
       shown = next.graph;
       render();

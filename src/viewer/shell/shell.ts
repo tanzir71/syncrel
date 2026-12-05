@@ -626,6 +626,10 @@ export const mountShell = (
               { create: true },
             )
           : Promise.resolve(false),
+      openCard: (cardId) => store.set({ lens: "map", selected: cardId }),
+      // A check the person asks about becomes a note the agent reads before its next step.
+      ask: (subject, text) =>
+        actions.editFile ? actions.editFile("review.md", (review: string) => appendReviewNote(review, { date: noteDate(), subject, text }), { create: true }) : Promise.resolve(false),
     }),
     agent: createAgentPanel({
       approve: (keys) => actions.approve?.(keys),
