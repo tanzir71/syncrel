@@ -76,3 +76,9 @@ export const noteDate = (date: Date = new Date()): string => {
 
 /** The subject of a note that answers the question holding up a task: "Question 2.4". */
 export const questionSubject = (taskId: string | undefined, text: string): string => (taskId ? `Question ${taskId}` : `Question: ${text}`);
+
+/** A note's text on one line, ending in a full stop unless it ends in one already: "Round up." */
+export const noteSentence = (text: string): string => {
+  const line = text.replace(/\s+/g, " ").trim();
+  return /[.!?]$/.test(line) ? line : `${line}.`;
+};

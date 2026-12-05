@@ -1,28 +1,9 @@
 // Recent folders: the folder handles the person opened, kept in IndexedDB (Dexie) so the
 // Open a plan dialog can offer them again. The browser asks for permission again on reopen.
 
-import Dexie, { type Table } from "dexie";
-
-export interface RecentFolderRow {
-  id?: number;
-  name: string;
-  handle: FileSystemDirectoryHandle;
-  openedAt: number;
-}
+import { db } from "./db";
 
 const KEEP = 5;
-
-class ViewerDatabase extends Dexie {
-  folders!: Table<RecentFolderRow, number>;
-
-  constructor() {
-    super("syncrel-viewer");
-    this.version(1).stores({ folders: "++id, openedAt" });
-  }
-}
-
-let database: ViewerDatabase | null = null;
-const db = (): ViewerDatabase => (database ??= new ViewerDatabase());
 
 /** Newest first. Empty when IndexedDB is unavailable. */
 export const listRecentFolders = async (): Promise<Array<{ id: string; name: string }>> => {

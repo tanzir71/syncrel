@@ -7,6 +7,9 @@ import { CARD_WIDTH, type Layout, layoutGraph } from "../../model/layout";
 import type { Start } from "../../model/starts";
 import type { PlanGraph } from "../../model/types";
 import { scoreMatrix } from "../../model/matrix";
+import type { ReviewItem } from "../../model/review";
+import { changeWords, seenScores } from "../review/changes";
+import { esc } from "../ui/html";
 import { type AppState, type MapLayout, type MapTool, SELECT_TOOL } from "../../store/app-state";
 import { quickAddForKey, quickAddMenuHtml, quickAddOptions } from "../edit/quick-add";
 import { isEditable } from "../shell/banner";
@@ -133,6 +136,8 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
   let rects = new Map<string, Rect>();
   /** The card the + handle belongs to, when the plan can be edited. */
   let handleFor: string | null = null;
+  /** The links added since the person last looked, drawn dashed (screen 09). */
+  let newLinks = new Set<string>();
   let tool: MapTool = SELECT_TOOL;
   /** Card names, for the connect tool's hint. */
   let labels = new Map<string, string>();
@@ -269,6 +274,57 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
     hovered = null;
     showEdgeSelection();
     markTrace();
+    markNewLinks();
+  };
+
+  const markNewLinks = (): void => {
+    for (const edge of world.querySelectorAll<SVGGElement>("g.edge")) edge.classList.toggle("is-new", newLinks.has(edge.dataset.linkId as string));
+    for (const label of world.querySelectorAll<HTMLElement>(".map-edge-label")) label.classList.toggle("is-new", newLinks.has(label.dataset.linkId as string));
+  };
+
+  /**
+   * "Changed since you looked" on the map (screen 09): a dashed outline and a New tag on cards the
+   * agent added, a chip with the old and new score (or "Changed") on cards it changed, and its new
+   * links dashed. Card names say it too, for screen readers.
+   */
+  const showMarks = (state: AppState): void => {
+    const graph = state.graph;
+    const added = new Set<string>();
+    const changes = new Map<string, ReviewItem>();
+    newLinks = new Set();
+    for (const item of state.review?.items ?? []) {
+      if (item.kind === "card-added") added.add(item.card.id);
+      else if (item.kind === "card-changed") changes.set(item.card.id, item);
+      else if (item.kind === "link-added") newLinks.add(item.link.id);
+    }
+    const before = state.review && graph && changes.size > 0 ? seenScores(state.review.seen, graph) : {};
+    const agent = `<span class="agent-avatar agent-avatar-mark" aria-hidden="true">${icon("sparkle", { size: 10 })}</span>`;
+    for (const slot of world.querySelectorAll<HTMLElement>("[data-card-slot]")) {
+      const id = slot.dataset.cardSlot as string;
+      const change = changes.get(id);
+      const isNew = added.has(id);
+      slot.querySelector(".review-mark")?.remove();
+      slot.classList.toggle("is-new", isNew);
+      slot.classList.toggle("is-changed", change !== undefined);
+      const card = slot.querySelector<HTMLElement>("[data-card-id]");
+      if (card) {
+        const base = card.dataset.baseLabel ?? card.getAttribute("aria-label") ?? "";
+        card.dataset.baseLabel = base;
+        card.setAttribute("aria-label", isNew ? `${base}, new from your agent` : change ? `${base}, changed since you looked` : base);
+      }
+      if (isNew) {
+        slot.insertAdjacentHTML("beforeend", `<span class="review-mark review-tag" aria-hidden="true">${agent}<span>New</span></span>`);
+      } else if (change && graph) {
+        const score = changeWords(change, graph, before).score;
+        slot.insertAdjacentHTML(
+          "beforeend",
+          `<span class="review-mark review-chip" aria-hidden="true">${agent}${
+            score ? `<s class="review-was">${esc(score.before)}</s>${icon("arrowRight", { size: 12 })}<span>${esc(score.after)}</span>` : "<span>Changed</span>"
+          }</span>`,
+        );
+      }
+    }
+    markNewLinks();
   };
 
   /** Marks the traced path in what is drawn: its cards and links stay, the rest dims; badges number the steps. */
@@ -645,6 +701,7 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
         showHandle(state);
         if (state.tool !== tool) showTool(state.tool);
         showTrace(state);
+        if (state.layout !== "matrix") showMarks(state);
         return;
       }
       const active = document.activeElement;
@@ -693,6 +750,7 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
       labels = new Map(graph.cards.map((card) => [card.id, card.label]));
       showTool(state.tool);
       showTrace(state);
+      showMarks(state);
     },
     memory: () => ({ source: source ?? null, view }),
     destroy() {

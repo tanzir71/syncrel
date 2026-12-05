@@ -18,7 +18,8 @@ import { type FieldsView, createFieldsView } from "../fields/fields-view";
 import { type RoadmapView, createRoadmapView } from "../roadmap/roadmap-view";
 import { type SpecView, createSpecView } from "../spec/spec-view";
 import { type ProgressView, createProgressView } from "../progress/progress-view";
-import { appendReviewNote, noteDate, questionSubject } from "../../format/review";
+import { type AgentPanel, createAgentPanel } from "../review/agent-panel";
+import { appendReviewNote, noteDate, noteSentence, questionSubject } from "../../format/review";
 import { drawDiagram } from "../spec/diagrams";
 import { appendSpecDiagram } from "../../format/spec";
 import { SHARED_KEY } from "../outline/tree";
@@ -68,12 +69,6 @@ const noticeHtml = (state: AppState): string =>
       }<button type="button" class="inspector-tool" data-action="dismiss-notice" aria-label="Dismiss" title="Dismiss">${icon("close")}</button>`
     : "";
 
-/** One line, ending in a full stop unless it already ends in one: "Round up." */
-const sentence = (text: string): string => {
-  const line = text.replace(/\s+/g, " ").trim();
-  return /[.!?]$/.test(line) ? line : `${line}.`;
-};
-
 /** A selector that finds the same control after a re-render. */
 const focusSelector = (element: Element | null): string | null => {
   if (!(element instanceof HTMLElement)) return null;
@@ -111,6 +106,8 @@ interface Views {
   spec: SpecView;
   /** The Progress lens: phases, the task under way, questions and the session log. */
   progress: ProgressView;
+  /** The agent panel: the changes since the person last looked. It takes the inspector's place. */
+  agent: AgentPanel;
   /** The Mermaid source beside the map, while it is open. */
   source: SourcePanel | null;
   /** Makes the source panel when the split opens. */
@@ -224,23 +221,32 @@ const render = (regions: Regions, views: Views, state: AppState, previous: AppSt
     // Editing controls carry data-edit; CSS hides them while the plan is read-only.
     regions.shell.dataset.editable = String(isEditable(state));
   }
-  if (changed(state, previous, ["graph", "source", "lens", "sync"])) patch(regions.topbar, topBar(state));
+  if (changed(state, previous, ["graph", "source", "lens", "sync", "review", "agentOpen"])) patch(regions.topbar, topBar(state));
   regions.framework.hidden = !state.graph;
   if (changed(state, previous, ["graph", "hidden", "layout", "lens", "sourceOpen"])) {
     patch(regions.framework, frameworkBar(state));
     if (isGuideOpen()) regions.framework.querySelector(".framework-button")?.setAttribute("aria-expanded", "true");
   }
   if (!state.graph && isGuideOpen()) closeGuide(false);
-  if (changed(state, previous, ["graph", "lens", "sourceOpen", "selected"])) {
+  if (changed(state, previous, ["graph", "lens", "sourceOpen", "selected", "agentOpen"])) {
     const onMap = state.lens === "map" && state.graph !== null;
     const split = showsSource(state);
     // The roadmap uses the whole width until a card is chosen (screen 03).
     // The spec lens has its own outline and context panel (screen 04), Progress its log (screen 11).
-    const wide = (state.lens === "roadmap" && !state.selected) || state.lens === "spec" || state.lens === "progress";
+    // The agent panel shows on any lens once it is opened (screen 09).
+    const wide = !state.agentOpen && ((state.lens === "roadmap" && !state.selected) || state.lens === "spec" || state.lens === "progress");
     regions.body.dataset.lens = state.graph ? state.lens : "none";
     regions.body.dataset.split = split ? "source" : "none";
     regions.body.dataset.inspector = wide ? "none" : "shown";
     regions.inspector.hidden = !state.graph || split || wide;
+    const panel = state.agentOpen ? views.agent.element : views.inspector.element;
+    if (regions.inspector.firstElementChild !== panel) {
+      const hadFocus = regions.inspector.contains(document.activeElement);
+      closeMenuWithin(regions.inspector);
+      regions.inspector.replaceChildren(panel);
+      regions.inspector.setAttribute("aria-label", state.agentOpen ? "Your agent" : "Inspector");
+      if (hadFocus) regions.topbar.querySelector<HTMLElement>('[data-action="agent"]')?.focus();
+    }
     regions.outline.hidden = !onMap || split;
     regions.source.hidden = !split;
     if (!onMap) closeMenuWithin(regions.outline);
@@ -249,10 +255,11 @@ const render = (regions: Regions, views: Views, state: AppState, previous: AppSt
   if (state.graph && state.lens === "map" && changed(state, previous, ["graph", "lens", "hidden", "selected"])) {
     views.outline.update(state);
   }
-  if (changed(state, previous, ["graph", "lens", "layout", "hidden", "selected", "sync", "error", "tool", "history", "lastType", "startBlank", "sourceOpen", "trace"])) {
+  if (changed(state, previous, ["graph", "lens", "layout", "hidden", "selected", "sync", "error", "tool", "history", "lastType", "startBlank", "sourceOpen", "trace", "review"])) {
     renderWorkspace(regions, views, state);
   }
   if (changed(state, previous, ["graph", "selected", "sync", "source"])) views.inspector.update(state);
+  if (state.agentOpen && changed(state, previous, ["graph", "sync", "source", "review", "agentWrites", "agentOpen"])) views.agent.update(state);
   if (changed(state, previous, ["graph", "lens", "selected", "source", "sourceOpen"])) renderSource(regions, views, state);
   if (changed(state, previous, ["notice"])) {
     patch(regions.notice, noticeHtml(state));
@@ -264,6 +271,7 @@ const render = (regions: Regions, views: Views, state: AppState, previous: AppSt
 /** Updates "updated 4s ago" without re-rendering the top bar or the inspector. */
 const tickSync = (regions: Regions, views: Views, state: AppState): void => {
   views.inspector.tick();
+  if (state.agentOpen) views.agent.tick();
   const pill = regions.topbar.querySelector<HTMLElement>(".sync-pill");
   const time = pill?.querySelector(".sync-time");
   if (!pill || !time) return;
@@ -316,6 +324,7 @@ const runCommand = (command: NonNullable<ReturnType<typeof commandFor>>, store: 
       else if (state.tool.kind !== "select") views.setTool(SELECT_TOOL);
       else if (activeTrace(state)) views.traceControl("exit");
       else if (state.selected) store.set({ selected: null });
+      else if (state.agentOpen) store.set({ agentOpen: false });
       else return false;
       return true;
   }
@@ -353,6 +362,7 @@ const bindEvents = (root: HTMLElement, regions: Regions, store: Store, actions: 
     else if (action === "how-it-works") actions.guide?.({});
     else if (action === "browse-frameworks") actions.guide?.({ all: true });
     else if (action === "source") store.set({ sourceOpen: !store.get().sourceOpen });
+    else if (action === "agent") store.set({ agentOpen: !store.get().agentOpen, ...(store.get().sourceOpen ? { sourceOpen: false } : {}) });
     else if (action === "retry-edit") actions.retryEdit?.();
     else if (action === "dismiss-notice") store.set({ notice: null });
   });
@@ -390,6 +400,10 @@ export interface ShellActions {
   retryEdit?(): void;
   undo?(): void;
   redo?(): void;
+  /** Looks good: these changes since the person last looked (or all of them) count as seen. */
+  approve?(keys: ReadonlySet<string> | "all"): void;
+  /** Send back: appends the note to review.md, then counts the changes as seen. */
+  sendBack?(keys: ReadonlySet<string> | "all", note: string): Promise<boolean>;
   /** Opens search; the shell fills this in itself. */
   search?(): void;
   /** Opens the framework guide (or closes it, with toggle); the shell fills this in itself. */
@@ -449,7 +463,8 @@ export const mountShell = (
     });
   };
   bindEvents(root, regions, store, { ...actions, search: openSearchDialog, guide });
-  const select = (id: string | null) => store.set({ selected: id });
+  /** Choosing a card shows it in the inspector, in place of the agent panel. */
+  const select = (id: string | null) => store.set({ selected: id, ...(id !== null && store.get().agentOpen ? { agentOpen: false } : {}) });
   const outline = createOutlineView({ select, setHidden: (hidden) => store.set({ hidden }) });
   regions.outline.replaceChildren(outline.element);
   const edit = actions.edit ?? NO_EDITS;
@@ -570,10 +585,16 @@ export const mountShell = (
           ? actions.editFile(
               "review.md",
               (review: string) =>
-                appendReviewNote(review, { date: noteDate(), subject: questionSubject(question.taskId, question.text), text: `Answer: ${sentence(text)}` }),
+                appendReviewNote(review, { date: noteDate(), subject: questionSubject(question.taskId, question.text), text: `Answer: ${noteSentence(text)}` }),
               { create: true },
             )
           : Promise.resolve(false),
+    }),
+    agent: createAgentPanel({
+      approve: (keys) => actions.approve?.(keys),
+      sendBack: (keys, note) => (actions.sendBack ? actions.sendBack(keys, note) : Promise.resolve(false)),
+      show: (id) => store.set({ selected: id }),
+      changeFolder: () => actions.openPlan(),
     }),
     source: null,
     makeSource: () => createSourcePanel({ edit }),

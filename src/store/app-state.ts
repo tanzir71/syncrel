@@ -2,6 +2,7 @@
 // One small store with plain objects; the shell re-renders the parts a change touches.
 
 import type { EntityType } from "../domain/types";
+import type { ReviewItem, SeenPlan } from "../model/review";
 import type { PlanGraph } from "../model/types";
 
 export type LensId = "map" | "fields" | "roadmap" | "spec" | "progress";
@@ -57,6 +58,19 @@ export interface Notice {
   retry: boolean;
 }
 
+/** What changed since the person last looked: the snapshot and the changes from it. */
+export interface ReviewState {
+  seen: SeenPlan;
+  items: ReviewItem[];
+}
+
+/** One file the agent changed while the plan was open: "19:58 plan.md · added a link". */
+export interface AgentWrite {
+  at: number;
+  path: string;
+  words: string;
+}
+
 export interface AppState {
   graph: PlanGraph | null;
   source: SourceInfo | null;
@@ -83,6 +97,12 @@ export interface AppState {
   sourceOpen: boolean;
   /** Tracing a card's path on the map, or null. */
   trace: TraceState | null;
+  /** Changes since the person last looked; null until the snapshot loads. */
+  review: ReviewState | null;
+  /** The agent panel shows in place of the inspector. */
+  agentOpen: boolean;
+  /** What the agent wrote while the plan was open, oldest first. */
+  agentWrites: readonly AgentWrite[];
 }
 
 export const initialState = (patch: Partial<AppState> = {}): AppState => ({
@@ -101,6 +121,9 @@ export const initialState = (patch: Partial<AppState> = {}): AppState => ({
   startBlank: false,
   sourceOpen: false,
   trace: null,
+  review: null,
+  agentOpen: false,
+  agentWrites: [],
   ...patch,
 });
 

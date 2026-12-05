@@ -45,7 +45,7 @@ export const cardChanges = (before: Card, after: Card): FieldChange[] => {
 };
 
 /** Links match by their ends and relation, not by line or position. */
-const linkKey = (link: Link): string => `${link.from}\u0000${link.relation}\u0000${link.to}\u0000${link.text ?? ""}`;
+export const linkKey = (link: Link): string => `${link.from}\u0000${link.relation}\u0000${link.to}\u0000${link.text ?? ""}`;
 
 const countKeys = (links: readonly Link[]): Map<string, Link[]> => {
   const map = new Map<string, Link[]>();

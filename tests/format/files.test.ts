@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { addLogEntry, parseLog, writeNewLog } from "../../src/format/log";
-import { addReviewNote, appendReviewNote, noteDate, parseReview, questionSubject, writeNewReview } from "../../src/format/review";
+import { addReviewNote, appendReviewNote, noteDate, noteSentence, parseReview, questionSubject, writeNewReview } from "../../src/format/review";
 import { DEFAULT_RULES, effectiveRules, parseRules, setRuleOn, writeDefaultRules } from "../../src/format/rules";
 import { fromSource } from "../../src/format/source";
 import { parseSpec, setSpecCheckbox, setSpecStatus, specCheckboxes, specPath, writeNewSpec } from "../../src/format/spec";
@@ -145,6 +145,12 @@ describe("review.md", () => {
 
   it("writes the date as review.md and log.md do, in local time", () => {
     expect(noteDate(new Date(2026, 11, 6, 9, 5))).toBe("2026-12-06 09:05");
+  });
+
+  it("keeps a note on one line, ending in a full stop", () => {
+    expect(noteSentence("Round up")).toBe("Round up.");
+    expect(noteSentence("  Keep impact at 3\nfor finance teams  ")).toBe("Keep impact at 3 for finance teams.");
+    expect(noteSentence("Why not both?")).toBe("Why not both?");
   });
 });
 

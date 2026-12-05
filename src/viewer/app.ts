@@ -3,13 +3,16 @@
 
 import type { PlanEdit } from "../model/edits";
 import { type PlanFiles as ParsedFolder, buildGraph, parsePlanFolder, reparsePlanFolder } from "../model/graph";
+import { type SeenPlan, absorb, acknowledge, describeFileChange, noteSubject, reviewItems, snapshotOf } from "../model/review";
+import type { PlanGraph } from "../model/types";
+import { appendReviewNote, noteDate, noteSentence } from "../format/review";
 import { captureDrop, dropSource, fileListSource, pickFolderAsFiles } from "../sources/drop";
 import { exampleName, exampleSource } from "../sources/example";
 import { canPickFolders, ensurePermission, folderSource, pickFolder } from "../sources/folder";
 import { formatSrc, githubSource, parseSrc } from "../sources/github";
 import { type PlanSource, describeSourceError } from "../sources/types";
 import { createActivity } from "../store/activity";
-import { type Store, type SyncStatus, createStore, initialState } from "../store/app-state";
+import { type AgentWrite, type SourceInfo, type Store, type SyncStatus, createStore, initialState } from "../store/app-state";
 import { createEditHistory } from "./edit/history";
 import { PLAN_PATH, applyEdit, createWriteQueue } from "./edit/writer";
 import { installDropZone } from "./open/drop-zone";
@@ -25,6 +28,18 @@ export interface Viewer {
 
 /** The recent-folders store loads only when needed: it brings IndexedDB (Dexie) with it. */
 const recentStore = () => import("../store/recent");
+/** The last-seen snapshots, kept in the same database. */
+const seenStore = () => import("../store/seen");
+
+/** How many of the agent's file writes the agent panel lists. */
+const WRITES_KEPT = 6;
+
+/**
+ * Where a plan's last-seen snapshot is kept: by source and repository or plan name. An example
+ * has none: its changes are the person's own and stay in the tab, so it starts fresh each time.
+ */
+const seenKeyOf = (info: SourceInfo, graph: PlanGraph): string | null =>
+  info.kind === "example" ? null : `${info.kind}:${info.repo ?? graph.meta.repo ?? (graph.meta.name || "plan")}`;
 
 export const startViewer = (element: HTMLElement): Viewer => {
   const startView = readViewState(location.search);
@@ -81,6 +96,32 @@ export const startViewer = (element: HTMLElement): Viewer => {
   let stopWatching: (() => void) | null = null;
   let settleTimer: number | undefined;
   const activity = createActivity();
+  /** The plan as the person last acknowledged it, and where it is kept (null: only in this tab). */
+  let seen: SeenPlan | null = null;
+  let seenKey: string | null = null;
+
+  /** Lists what differs from the snapshot; opening the agent panel when the first change arrives. */
+  const showReview = (graph: PlanGraph, { open = false }: { open?: boolean } = {}): void => {
+    if (!seen) return;
+    const items = reviewItems(seen, graph);
+    const state = store.get();
+    const before = state.review?.items.length ?? 0;
+    const opens = open && items.length > 0 && before === 0 && !state.selected && (state.lens === "map" || state.lens === "fields");
+    store.set({ review: { seen, items }, ...(opens ? { agentOpen: true } : {}) });
+  };
+
+  const keepSeen = (next: SeenPlan): void => {
+    seen = next;
+    const key = seenKey;
+    if (key) void seenStore().then((store) => store.saveSeen(key, next), () => undefined);
+  };
+
+  /** The person's own write is acknowledged as it is made, so only what someone else wrote is listed. */
+  const absorbOwn = (before: PlanGraph | null, after: PlanGraph): void => {
+    if (!seen || !before) return;
+    keepSeen(absorb(seen, before, after));
+    showReview(after);
+  };
 
   /** Follows the source's changes: re-parse what changed, and keep the sync pill honest. */
   const watch = (source: PlanSource): void => {
@@ -94,11 +135,15 @@ export const startViewer = (element: HTMLElement): Viewer => {
         changed: (files, paths) => {
           if (!isCurrent() || !parsed) return;
           const now = Date.now();
+          const before = store.get().graph;
           texts = files;
           parsed = reparsePlanFolder(parsed, files, paths);
           activity.record(now);
           const status: SyncStatus = !editable ? "read-only" : activity.writing(now) ? "writing" : "watching";
-          store.set({ graph: buildGraph(parsed), sync: { status, updatedAt: now } });
+          const graph = buildGraph(parsed);
+          const writes: AgentWrite[] = before ? paths.map((path) => ({ at: now, path, words: describeFileChange(path, before, graph) })) : [];
+          store.set({ graph, sync: { status, updatedAt: now }, agentWrites: [...store.get().agentWrites, ...writes].slice(-WRITES_KEPT) });
+          showReview(graph, { open: true });
           window.clearTimeout(settleTimer);
           const settles = activity.settlesAt();
           if (editable && settles !== null) {
@@ -145,10 +190,14 @@ export const startViewer = (element: HTMLElement): Viewer => {
         history: steps.counts(),
         startBlank: false,
         trace: null,
+        review: null,
+        agentOpen: false,
+        agentWrites: [],
       });
       // A card the plan doesn't have, or a lens that doesn't exist, drops out of the link.
       writeView("replace");
       watch(source);
+      void loadSeen(source, graph);
       return true;
     } catch (error) {
       const message = describeSourceError(error);
@@ -160,6 +209,41 @@ export const startViewer = (element: HTMLElement): Viewer => {
       }
       return false;
     }
+  };
+
+  /** Reads the plan's last-seen snapshot, or takes one now: a plan seen for the first time has no changes. */
+  const loadSeen = async (source: PlanSource, graph: PlanGraph): Promise<void> => {
+    seen = null;
+    seenKey = seenKeyOf(source.info, graph);
+    const key = seenKey;
+    const stored = key ? await seenStore().then((store) => store.loadSeen(key), () => null) : null;
+    if (current !== source) return;
+    const now = store.get().graph ?? graph;
+    if (stored) seen = stored;
+    else keepSeen(snapshotOf(graph));
+    showReview(now, { open: true });
+  };
+
+  /** Looks good: the snapshot takes these changes (or all of them), so their marks go. */
+  const approve = (keys: ReadonlySet<string> | "all"): void => {
+    const graph = store.get().graph;
+    if (!seen || !graph) return;
+    keepSeen(acknowledge(seen, graph, keys));
+    showReview(graph);
+  };
+
+  /** Send back: the note goes to review.md for the agent, then the changes count as seen. */
+  const sendBack = async (keys: ReadonlySet<string> | "all", note: string): Promise<boolean> => {
+    const graph = store.get().graph;
+    const items = store.get().review?.items ?? [];
+    if (!graph || !note.trim()) return false;
+    const chosen = keys === "all" ? items : items.filter((item) => keys.has(item.key));
+    const subject = noteSubject(chosen, graph);
+    const saved = await editFile("review.md", (text: string) => appendReviewNote(text, { date: noteDate(), subject, text: `Send back: ${noteSentence(note)}` }), {
+      create: true,
+    });
+    if (saved) approve(keys === "all" ? "all" : new Set(chosen.map((item) => item.key)));
+    return saved;
   };
 
   const openFolder = async (handle: FileSystemDirectoryHandle): Promise<void> => {
@@ -231,6 +315,7 @@ export const startViewer = (element: HTMLElement): Viewer => {
         else steps.redone();
         texts = { ...texts, [PLAN_PATH]: outcome.after };
         parsed = reparsePlanFolder(parsed, texts, [PLAN_PATH]);
+        const before = store.get().graph;
         const graph = buildGraph(parsed);
         const selected = store.get().selected;
         store.set({
@@ -241,6 +326,7 @@ export const startViewer = (element: HTMLElement): Viewer => {
           notice: null,
           history: steps.counts(),
         });
+        absorbOwn(before, graph);
       } else if (store.get().notice) {
         store.set({ notice: null });
       }
@@ -264,7 +350,10 @@ export const startViewer = (element: HTMLElement): Viewer => {
       if (outcome.status === "saved") {
         texts = { ...texts, [path]: outcome.after };
         parsed = reparsePlanFolder(parsed, texts, [path]);
-        store.set({ graph: buildGraph(parsed), sync: { ...store.get().sync, updatedAt: Date.now(), author: "You" }, notice: null });
+        const before = store.get().graph;
+        const graph = buildGraph(parsed);
+        store.set({ graph, sync: { ...store.get().sync, updatedAt: Date.now(), author: "You" }, notice: null });
+        absorbOwn(before, graph);
       }
       return true;
     });
@@ -282,6 +371,8 @@ export const startViewer = (element: HTMLElement): Viewer => {
     retryEdit: () => {
       if (failedEdit) void edit(failedEdit);
     },
+    approve,
+    sendBack,
   });
   installDropZone((data) => {
     const items = captureDrop(data);

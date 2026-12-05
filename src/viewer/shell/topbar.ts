@@ -8,6 +8,7 @@ import { attrs, esc } from "../ui/html";
 import { icon } from "../ui/icons";
 import { isMac, searchKeys } from "./shortcuts";
 import { lensCounts, planPeople, timeAgo } from "./summary";
+import { agentName } from "../review/changes";
 
 /** The Syncrel mark: an ink square with a white corner triangle, as in the favicon. */
 export const logoMark = (size = 22): string =>
@@ -91,6 +92,24 @@ export const syncPill = (sync: SyncState): string => {
   </div>`;
 };
 
+/** The agent beside the people (screen 09): opens the agent panel, with the count of changes to look at. */
+export const agentButton = (state: AppState): string => {
+  if (!state.graph) return "";
+  const name = agentName(state.graph);
+  const count = state.review?.items.length ?? 0;
+  const label = count > 0 ? `${name}: ${count} ${count === 1 ? "change" : "changes"} since you looked` : `${name}: nothing new since you looked`;
+  return `<button${attrs({
+    type: "button",
+    class: "agent-button",
+    "data-action": "agent",
+    "aria-pressed": String(state.agentOpen),
+    "aria-label": label,
+    title: label,
+  })}><span class="agent-avatar" aria-hidden="true">${icon("sparkle", { size: 14 })}</span>${
+    count > 0 ? `<span class="agent-badge" aria-hidden="true">${count}</span>` : ""
+  }</button>`;
+};
+
 const searchButton = (): string =>
   `<button${attrs({
     type: "button",
@@ -116,7 +135,7 @@ export const topBar = (state: AppState): string => {
       }),
     ).join("")}</div>
     <div class="topbar-end">
-      ${people.length ? `<span class="people">${people.map((name) => avatar({ name })).join("")}</span>` : ""}
+      ${people.length || state.graph ? `<span class="people">${people.map((name) => avatar({ name })).join("")}${agentButton(state)}</span>` : ""}
       ${state.sync.status === "idle" ? "" : syncPill(state.sync)}
       ${state.graph ? button({ label: "Share", kind: "primary", icon: "share", attrs: { "data-action": "share" } }) : ""}
       ${searchButton()}
