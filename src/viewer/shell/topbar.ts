@@ -117,7 +117,7 @@ export const topBar = (state: AppState): string => {
     <div class="topbar-end">
       ${people.length ? `<span class="people">${people.map((name) => avatar({ name })).join("")}</span>` : ""}
       ${state.sync.status === "idle" ? "" : syncPill(state.sync)}
-      ${button({ label: "Share", kind: "primary", icon: "share", attrs: { "data-action": "share" } })}
+      ${state.graph ? button({ label: "Share", kind: "primary", icon: "share", attrs: { "data-action": "share" } }) : ""}
       ${searchButton()}
     </div>`;
 };

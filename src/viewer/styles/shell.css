@@ -438,6 +438,8 @@ body {
 
 /* ---------- Body ---------- */
 .shell-body {
+  /* Row 3 even when the framework bar is hidden. */
+  grid-row: 3;
   display: grid;
   grid-template-columns: var(--outline-w) minmax(0, 1fr) var(--inspector-w);
   min-height: 0;

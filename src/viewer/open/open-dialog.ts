@@ -14,6 +14,8 @@ export interface OpenDialogOptions {
   recent: readonly RecentFolder[];
   /** The browser can open a folder for editing (File System Access). */
   canEdit: boolean;
+  /** Why the last attempt to open a plan failed. */
+  error?: string;
 }
 
 export interface OpenHandlers {
@@ -53,6 +55,7 @@ export const openDialogHtml = (options: OpenDialogOptions): string => {
       <p class="open-lead">A plan is a .syncrel folder of plain files in your repo. Point Syncrel at it; nothing is uploaded anywhere.</p>
       <button${attrs({ type: "button", class: "btn btn-ghost btn-icon open-close", "data-open": "close", "aria-label": "Close", title: "Close" })}>${icon("close", { size: 16 })}</button>
     </div>
+    ${options.error ? `<p class="open-alert" role="alert">${icon("blocked", { size: 14 })}<span>${esc(options.error)}</span></p>` : ""}
     ${step(
       "01",
       "Open your repo folder",

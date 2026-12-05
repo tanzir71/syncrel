@@ -1,6 +1,9 @@
 // GitHub addresses: what people paste ("acme/acme-app", "github.com/acme/acme-app",
 // a /tree/ link) and the `?src=gh:<owner>/<repo>[@<ref>][:<path>]` parameter (ARCHITECTURE.md §2).
 
+import { type Fetcher, MissingPlanError, fetchPlanFolder } from "./fetch-folder";
+import { type PlanSource, PlanSourceError } from "./types";
+
 export interface GitHubRef {
   owner: string;
   repo: string;
@@ -65,3 +68,26 @@ export const rawBase = (ref: GitHubRef): string =>
 
 /** "acme/acme-app", for the plan name line. */
 export const repoName = (ref: GitHubRef): string => `${ref.owner}/${ref.repo}`;
+
+/** GitHubSource: reads a public repo's plan from raw.githubusercontent.com. Always read-only. */
+export const githubSource = (ref: GitHubRef, fetcher?: Fetcher): PlanSource => ({
+  info: {
+    kind: "github",
+    repo: repoName(ref),
+    ...(ref.ref ? { branch: ref.ref } : {}),
+    readOnly: true,
+    readOnlyReason: "This plan is loaded from GitHub, so changes can't be saved here.",
+  },
+  async read() {
+    try {
+      return await fetchPlanFolder(rawBase(ref), fetcher);
+    } catch (error) {
+      if (error instanceof MissingPlanError) {
+        throw new PlanSourceError(
+          `Couldn't find ${ref.path ?? DEFAULT_PLAN_PATH}/plan.md in ${repoName(ref)}${ref.ref ? ` at ${ref.ref}` : ""}. Check that the repo is public and has a plan.`,
+        );
+      }
+      throw error;
+    }
+  },
+});

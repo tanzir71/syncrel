@@ -37,6 +37,9 @@ export default defineConfig({
       },
       output: {
         manualChunks(id) {
+          // Rollup's CommonJS helpers are shared by Yjs and Dexie; keep them out of the sync chunk
+          // so the viewer does not load Yjs to reach them.
+          if (id.includes("commonjsHelpers")) return "commonjs-helpers";
           const normalized = id.replaceAll("\\", "/");
           if (
             normalized.includes("/node_modules/yjs/") ||

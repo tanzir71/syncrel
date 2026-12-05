@@ -6,7 +6,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 
 ```
 Current milestone: M3 (M0.3 and M0.4 wait for the owner)
-Last completed task: M3.2
+Last completed task: M3.3
 Live site: (set in M0.4)
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
 Blocked tasks: M0.3, M0.4 (Pages needs a public repo or GitHub Pro)
@@ -114,13 +114,13 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
   - **Top bar:** logo, the plan name menu, lens tabs with counts, the sync pill, Share, and search.
   - **Framework bar:** "Planning with [RICE ▾] ranks features by value for the effort · How it works"; a Layout select; the type legend, which doubles as the filter.
   - **Body:** outline (232px) | workspace | inspector (328px).
-- [x] **M3.2** Build the Open a plan screen from `10-open-a-plan.png`.
+- [x] **M3.2** Build the Open a plan screen from `10-open-a-plan.png`. `e261343`
   - Open your repo folder.
   - Load from GitHub (owner/repo).
   - Example plans.
   - Drop a folder, PLAN.md or `.mmd` anywhere.
   - Recent folders.
-- [ ] **M3.3** Add the sources: FolderSource, GitHubSource (`?src=gh:`), ExampleSource (`?example=`) and DropSource. See ARCHITECTURE.md §6.
+- [x] **M3.3** Add the sources: FolderSource, GitHubSource (`?src=gh:`), ExampleSource (`?example=`) and DropSource. See ARCHITECTURE.md §6.
 - [ ] **M3.4** Watch for changes: FileSystemObserver or polling.
   - Sync pill states: "Watching .syncrel/ · updated 4s ago", "Your agent is writing…", "Read-only", and "Can't reach the folder".
 - [ ] **M3.5** Add read-only mode and its banner for the GitHub source, dropped files, and browsers without File System Access.

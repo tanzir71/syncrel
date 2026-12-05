@@ -39,6 +39,21 @@
   color: var(--text-secondary);
 }
 
+.open-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-20);
+  border-bottom: 1px solid var(--line-default);
+  background: var(--state-danger-tint);
+  color: var(--state-danger);
+}
+
+.open-alert .icon {
+  flex: none;
+  margin-top: 3px;
+}
+
 .open-step {
   padding: var(--space-20);
   border-bottom: 1px solid var(--line-default);

@@ -5,7 +5,7 @@
 // box or a question box rewrites one line; a new card row adds one line.
 
 import { setCheckboxMark } from "./checkbox";
-import { frontmatterValue, parseFrontmatter, writeFrontmatter } from "./frontmatter";
+import { frontmatterValue, parseFrontmatter, unquote, writeFrontmatter } from "./frontmatter";
 import { findMermaidFence, parseMapBlock } from "./mermaid";
 import { appendLines, insertLines, issue, lineAt, removeLines, replaceLine, toSource } from "./source";
 import { cellValue, insertCell, isDividerRow, isTableLine, setCell, splitRow, writeDivider, writeRow } from "./table";
@@ -356,6 +356,44 @@ export const writeNewPlan = (name: string, framework = "none"): string =>
     "|----|--------|",
     "",
   ].join("\n");
+
+/**
+ * A plan around a Mermaid diagram that was dropped on its own (a `.mmd` file): the
+ * diagram becomes the Map block. A Mermaid front-matter `title:` names the plan.
+ */
+export const planFromMermaid = (fallbackName: string, mermaid: string): string => {
+  let body = mermaid.replace(/^﻿/, "").replace(/\r\n?/g, "\n");
+  let name = fallbackName;
+  const front = /^---\n([\s\S]*?)\n---\n/.exec(body);
+  if (front) {
+    const title = /^title:\s*(.+)$/m.exec(front[1])?.[1];
+    if (title) name = unquote(title.trim());
+    body = body.slice(front[0].length);
+  }
+  body = body
+    .replace(/^\s*```(?:mermaid)?[ \t]*\n/, "")
+    .replace(/\n```\s*$/, "")
+    .replace(/^\n+|\s+$/g, "");
+  const lines = body ? body.split("\n") : [];
+  const first = lines.find((line) => line.trim() !== "" && !line.trim().startsWith("%%")) ?? "";
+  const hasHeader = /^\s*(flowchart|graph)\b/.test(first);
+  return [
+    ...writeFrontmatter([
+      ["plan", name],
+      ["framework", "none"],
+    ]),
+    "",
+    `# ${name}`,
+    "",
+    "## Map",
+    "",
+    "```mermaid",
+    ...(hasHeader ? [] : ["flowchart TD"]),
+    ...lines,
+    "```",
+    "",
+  ].join("\n");
+};
 
 // ---------- Writing the cards table ----------
 
