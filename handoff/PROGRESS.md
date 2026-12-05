@@ -21,6 +21,25 @@ Until then every push still runs the tests, the build and the bundle check in th
 
 ## Entries
 
+### M3. Viewer shell and opening plans · 2026-12-05
+- Live (once Pages is on, question 1): `/app/`, `/app/?example=q3-product-strategy`, `/app/?example=q3-product-strategy&lens=roadmap&card=F1`, `/app/?src=gh:<owner>/<repo>` for any public repo with a `.syncrel/` folder. Locally: `npm run build && npm run preview`, then the same paths.
+- What works now:
+  - The shell: top bar (plan menu, lens tabs with their counts, sync pill, Share, search), the framework bar ("Planning with RICE ranks features by value for the effort · How it works", Layout, and the type legend that doubles as the filter), and outline 232px | workspace | inspector 328px. The lenses are still placeholders; the map arrives in M4.
+  - Open a plan (`10-open-a-plan.png`): choose your repo folder (Chrome and Edge), load a public GitHub repo, copy `npx syncrel init`, open an example, reopen a recent folder, or drop a `.syncrel` folder, a `PLAN.md` or a `.mmd` file anywhere on the page.
+  - Watching: a local folder updates within a second or two of the agent writing (FileSystemObserver where the browser has it, polling otherwise); GitHub is checked every 30 seconds while the tab is visible. The sync pill reads "Watching .syncrel/ · updated 4s ago", "Your agent is writing…", "Read-only" or "Can't reach the folder".
+  - Read-only mode: GitHub plans, dropped files and folders read in browsers without File System Access show a banner saying why, with "Open a folder to edit" (or "Open in Chrome or Edge to edit."), and editing controls hide.
+  - The URL keeps `?lens=` and `?card=`; back and forward step through lenses and selections, and a reload or a shared link opens on the same view.
+  - 346 unit tests and 12 Playwright tests, including the example route, the GitHub route (with raw files served by the test), drops, and a fake folder the test writes to while the viewer watches.
+- Choices made where the design was not explicit:
+  - Examples can be edited, and the changes stay in the tab: the pill reads "Example plan · changes stay in this tab" and there is no read-only banner, so the example looks like the design's map screen.
+  - The read-only banner (a quiet strip under the framework bar) is my design; no screen shows one.
+  - The Fields tab counts features (4 in the Q3 example), the Roadmap tab counts cards with a horizon, and Progress shows the share of tasks done.
+  - "File format" in the Open a plan footer links to ARCHITECTURE.md §4 on this branch until the landing page has a page for it (M11).
+- Not checked by hand: editing `plan.md` in another program while a real folder is open in Chrome. The Playwright test does the same with a stand-in folder; please try it once with a real repo.
+- Screenshots: progress/M3/app.png, progress/M3/app-example.png
+- Commits: 27c8a3a..3093faa
+- Blocked or deferred: none in M3. M0.3 and M0.4 still wait for question 1.
+
 ### M2. The .syncrel file format · 2026-12-05
 - Live: nothing new to look at; M2 has no screens. The example plans are now served at `/examples/q3-product-strategy/.syncrel/plan.md` (and `trailmark`, `empty`) once Pages is on, ready for `?example=` in M3.
 - What works now:

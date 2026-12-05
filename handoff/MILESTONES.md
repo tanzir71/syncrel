@@ -5,7 +5,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 ## STATUS
 
 ```
-Current milestone: M3 (M0.3 and M0.4 wait for the owner)
+Current milestone: M4 (M0.3 and M0.4 wait for the owner)
 Last completed task: M3.6
 Live site: (set in M0.4)
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
@@ -124,7 +124,7 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
 - [x] **M3.4** Watch for changes: FileSystemObserver or polling. `edc292b`
   - Sync pill states: "Watching .syncrel/ · updated 4s ago", "Your agent is writing…", "Read-only", and "Can't reach the folder".
 - [x] **M3.5** Add read-only mode and its banner for the GitHub source, dropped files, and browsers without File System Access. `210a9f0`
-- [x] **M3.6** Put state in the URL: `?lens=` and `?card=`. The back button works.
+- [x] **M3.6** Put state in the URL: `?lens=` and `?card=`. The back button works. `3093faa`
 
 **Screenshots:** `/app/`, `/app/?example=q3-product-strategy`.
 
