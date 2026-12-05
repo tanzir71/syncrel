@@ -1,11 +1,12 @@
+import type { ScoreLevel } from "../../model/types";
 import { attrs, cx, esc } from "./html";
+
+export type { ScoreLevel };
 
 // Score meter (Components, node 5:76): five bars, 2.4 wide, gap 2, 20 × 12, rising from
 // 4.8 to 12 high. Lit bars are ink, the rest are --line-strong. Level 0 to 5 is the
 // quintile of the score among cards of the same type.
 const BAR_HEIGHTS = [4.8, 6.6, 8.4, 10.2, 12];
-
-export type ScoreLevel = 0 | 1 | 2 | 3 | 4 | 5;
 
 export const clampLevel = (level: number): ScoreLevel =>
   Math.max(0, Math.min(5, Math.round(Number.isFinite(level) ? level : 0))) as ScoreLevel;

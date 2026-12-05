@@ -1,4 +1,5 @@
 import type { EntityType } from "../../domain/types";
+import type { RelationKind } from "../../model/types";
 import { ENTITY_META } from "./entity";
 import { glyph } from "./glyph";
 import { attrs, cx, esc } from "./html";
@@ -38,7 +39,7 @@ export const button = (options: ButtonOptions): string => {
 // ---------- Edge label (Components, node 9:200) ----------
 // 18px high, padding 2/6. Blocks is the only relation that is always labelled.
 
-export type RelationKind = "drives" | "blocks" | "signal" | "handoff";
+export type { RelationKind };
 
 export const RELATION_LABELS: Record<RelationKind, string> = {
   drives: "Drives",

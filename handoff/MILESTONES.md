@@ -6,7 +6,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 
 ```
 Current milestone: M2 (M0.3 and M0.4 wait for the owner)
-Last completed task: M1.8
+Last completed task: M2.1
 Live site: (set in M0.4)
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
 Blocked tasks: M0.3, M0.4 (Pages needs a public repo or GitHub Pro)
@@ -87,7 +87,7 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
 
 **Goal:** parse and write every plan file exactly, with tests. Pure TypeScript in `src/format/` and `src/model/`, no DOM.
 
-- [ ] **M2.1** Define the types for plan, card, link, phase, task, decision, question, spec, log entry, review note and rule, as described in ARCHITECTURE.md §4–5.
+- [x] **M2.1** Define the types for plan, card, link, phase, task, decision, question, spec, log entry, review note and rule, as described in ARCHITECTURE.md §4–5.
 - [ ] **M2.2** Write the frontmatter parser and writer, keeping unknown keys and their order.
 - [ ] **M2.3** Write the Mermaid subset parser and writer, as described in ARCHITECTURE.md §4.2.
   - Keep raw lines.
