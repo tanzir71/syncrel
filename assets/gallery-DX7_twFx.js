@@ -1,4 +1,4 @@
-import"./modulepreload-polyfill-B5Qt9EMX.js";import{E as l,g as p,e as s,f as v,I as w,i as k,o as S,s as T,u as E,v as c,h as f,d as i,j as z,R as C,L as j,l as M,t as m,b as u,n as A,k as I,r as L}from"./entity-card-wv7-1uRY.js";const N=`/* Syncrel design tokens.
+import"./modulepreload-polyfill-B5Qt9EMX.js";import{E as l,g as p,e as s,f as v,I as w,i as k,o as S,s as T,u as E,v as c,h as f,d as i,j as z,R as C,L as j,l as M,t as m,b as u,n as A,k as I,r as L}from"./entity-card-CcOg1-_M.js";const N=`/* Syncrel design tokens.
    Generated from the Figma file "Syncrel" (VD8qAnOteHehzRfqJ1YceU), variables and styles, 2026-12-05.
    This file is a frozen contract: change a value here only together with the Figma variable. */
 
@@ -184,4 +184,4 @@ em, i, cite, var, dfn { font-style: normal; }
     </main>
     ${L()}
   `);
-//# sourceMappingURL=gallery-CDp8Kxj8.js.map
+//# sourceMappingURL=gallery-DX7_twFx.js.map
