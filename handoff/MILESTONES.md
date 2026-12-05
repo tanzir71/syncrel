@@ -6,7 +6,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 
 ```
 Current milestone: M4
-Last completed task: M4.3
+Last completed task: M4.4
 Live site: https://tanzir71.github.io/syncrel/app/
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
 Blocked tasks: none
@@ -129,8 +129,8 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
 - [x] **M4.2** Place cards with the layout from M2.7. `76266b5`
   - Edges are orthogonal, with relation styles, end markers and labels (DESIGN.md §3).
   - Hovering an edge shows its sentence.
-- [x] **M4.3** Add selection with the light outline and halo. Selection persists across lenses, and shows in the outline and the inspector.
-- [ ] **M4.4** Build the outline panel: the tree by type, "Not linked yet", and the Getting started checklist.
+- [x] **M4.3** Add selection with the light outline and halo. Selection persists across lenses, and shows in the outline and the inspector. `3958658`
+- [x] **M4.4** Build the outline panel: the tree by type, "Not linked yet", and the Getting started checklist.
 - [ ] **M4.5** Build the inspector.
   - **Header:** type chip, ID, title, status, horizon, owner, and the source line `plan.md:8 · by Claude Code, 4s ago`.
   - **Tabs:** Overview, Score, Spec, Links.

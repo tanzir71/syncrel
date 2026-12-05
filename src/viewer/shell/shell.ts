@@ -6,9 +6,10 @@ import { type AppState, type LensId, type MapLayout, type Store, LENS_IDS, isLen
 import { isEditable, readOnlyBanner } from "./banner";
 import { frameworkBar } from "./framework-bar";
 import { closeMenu, closeMenuWithin, installMenus, toggleMenu } from "./menu";
-import { inspectorPanel, lensView, outlinePanel } from "./panels";
+import { inspectorPanel, lensView } from "./panels";
 import { syncDetail, syncSentence, topBar } from "./topbar";
 import { type MapMemory, type MapView, createMapView } from "../map/map-view";
+import { type OutlineView, createOutlineView } from "../outline/outline-view";
 
 interface Regions {
   shell: HTMLElement;
@@ -55,10 +56,12 @@ const patch = (region: HTMLElement, html: string): void => {
 const changed = (state: AppState, previous: AppState | null, keys: ReadonlyArray<keyof AppState>): boolean =>
   previous === null || keys.some((key) => state[key] !== previous[key]);
 
-/** The live views that keep state between renders: the map keeps its pan and zoom. */
+/** The live views that keep state between renders: the map keeps its pan and zoom, the
+    outline what is collapsed and searched for. */
 interface Views {
   map: MapView | null;
   mapMemory: MapMemory | null;
+  outline: OutlineView;
   /** Selects a card from the map. */
   select(id: string | null): void;
 }
@@ -97,8 +100,11 @@ const render = (regions: Regions, views: Views, state: AppState, previous: AppSt
     regions.body.dataset.lens = state.graph ? state.lens : "none";
     regions.inspector.hidden = !state.graph;
     regions.outline.hidden = !onMap;
-    if (onMap) patch(regions.outline, outlinePanel(state));
+    if (!onMap) closeMenuWithin(regions.outline);
     regions.workspace.setAttribute("aria-labelledby", `lens-tab-${state.lens}`);
+  }
+  if (state.graph && state.lens === "map" && changed(state, previous, ["graph", "lens", "hidden", "selected"])) {
+    views.outline.update(state);
   }
   if (changed(state, previous, ["graph", "lens", "layout", "hidden", "selected", "sync", "error"])) {
     renderWorkspace(regions, views, state);
@@ -197,7 +203,10 @@ export const mountShell = (
   };
   installMenus();
   bindEvents(root, regions, store, actions);
-  const views: Views = { map: null, mapMemory: null, select: (id) => store.set({ selected: id }) };
+  const select = (id: string | null) => store.set({ selected: id });
+  const outline = createOutlineView({ select, setHidden: (hidden) => store.set({ hidden }) });
+  regions.outline.replaceChildren(outline.element);
+  const views: Views = { map: null, mapMemory: null, outline, select };
   render(regions, views, store.get(), null, actions);
   const unsubscribe = store.subscribe((state, previous) => render(regions, views, state, previous, actions));
   const timer = window.setInterval(() => tickSync(regions, store.get()), 1000);

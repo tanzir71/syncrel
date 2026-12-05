@@ -45,7 +45,8 @@ export interface EntityCardOptions {
 
 const QUOTED = /^["“'‘]/;
 
-const quote = (text: string): string => (QUOTED.test(text.trim()) ? text : `“${text}”`);
+/** Feedback reads as a quote: “like this”, unless it already starts with one. */
+export const quote = (text: string): string => (QUOTED.test(text.trim()) ? text : `“${text}”`);
 
 /** The accessible name: type, title, status and score in one sentence. */
 export const cardLabel = (card: EntityCardData): string => {

@@ -1,19 +1,9 @@
-// The body: outline (232px) | workspace | inspector (328px). The outline shows on the map
-// only; the lenses fill the workspace.
+// The body: outline (232px) | workspace | inspector (328px). The outline (outline/) shows on
+// the map only; the lenses fill the workspace.
 
 import type { AppState, LensId } from "../../store/app-state";
-import { plural } from "../../model/framework-copy";
 import { LENSES } from "../ui/controls";
 import { esc } from "../ui/html";
-
-export const outlinePanel = (state: AppState): string => {
-  if (!state.graph) return "";
-  const count = state.graph?.cards.length ?? 0;
-  return `<div class="panel-header">
-      <h2 class="panel-title">Outline</h2>
-      <span class="panel-count">${count} ${plural(count, "card")}</span>
-    </div>`;
-};
 
 /** What each lens will hold, while it is being built. */
 const LENS_PLACEHOLDERS: Record<LensId, string> = {

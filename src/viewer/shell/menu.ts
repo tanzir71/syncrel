@@ -2,7 +2,7 @@
 // between items, and focus goes back to the button.
 
 const items = (menu: HTMLElement): HTMLElement[] =>
-  [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')].filter(
+  [...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')].filter(
     (item) => !item.hasAttribute("disabled") && item.getAttribute("aria-disabled") !== "true",
   );
 
