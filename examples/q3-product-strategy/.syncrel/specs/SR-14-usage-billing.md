@@ -13,6 +13,13 @@ Enterprise admins pay per seat, so expansion stalls when usage grows faster than
 
 Meter billable events per workspace and invoice monthly against a committed tier. Seats stay as an access control, not a price.
 
+```poll
+Which billing unit should ship first?
+- API calls: 7
+- Active seat-hours: 3
+- Storage (GB): 2
+```
+
 ## How a usage event becomes an invoice line
 
 ```mermaid
@@ -45,7 +52,7 @@ erDiagram
 
 ## Success metrics
 
-Expansion revenue from existing enterprise accounts grows 15% within two quarters.
+Expansion revenue from existing enterprise accounts grows 15% within two quarters. Billing support tickets drop by a third.
 
 ## Out of scope
 
