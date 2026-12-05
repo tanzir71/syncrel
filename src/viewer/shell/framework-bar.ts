@@ -2,8 +2,7 @@
 // effort · How it works", the Layout select, and the type legend that doubles as the filter.
 // 44px high.
 
-import { frameworkTemplate } from "../../domain/framework-manager";
-import { FRAMEWORK_DOES } from "../../model/framework-copy";
+import { FRAMEWORK_DOES, FRAMEWORK_GUIDE } from "../../model/framework-copy";
 import type { PlanMeta } from "../../model/types";
 import type { AppState, MapLayout } from "../../store/app-state";
 import { typeFilter } from "../ui/controls";
@@ -15,7 +14,7 @@ import { typeCounts } from "./summary";
 /** The short name on the framework button and the sentence after it. */
 export const frameworkWords = (framework: PlanMeta["framework"]): { name: string; does: string } => {
   if (!framework || framework === "none") return { name: "None yet", does: "A framework adds scoring fields and a layout. Your cards stay when you switch." };
-  return { name: frameworkTemplate(framework).shortLabel, does: FRAMEWORK_DOES[framework] };
+  return { name: FRAMEWORK_GUIDE[framework].name, does: FRAMEWORK_DOES[framework] };
 };
 
 export const LAYOUTS: ReadonlyArray<{ id: MapLayout; label: string }> = [
@@ -63,6 +62,7 @@ export const frameworkBar = (state: AppState): string => {
         "data-action": "framework",
         "aria-describedby": "framework-label framework-does",
         "aria-haspopup": "dialog",
+        "aria-expanded": "false",
       })}>${icon("framework", { size: 14 })}<span class="framework-name">${esc(name)}</span>${icon("chevronDown", { size: 14 })}</button>
       <span class="framework-does${none ? " is-none" : ""}" id="framework-does">${esc(does)}</span>
       ${none ? "" : `<button type="button" class="btn btn-ghost framework-how" data-action="how-it-works">${icon("help", { size: 14 })}<span>How it works</span></button>`}

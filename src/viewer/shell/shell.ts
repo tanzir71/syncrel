@@ -2,7 +2,7 @@
 // when the state it shows changes, keeping keyboard focus where it was.
 
 import type { EntityType } from "../../domain/types";
-import { type PlanEdit, addCard, linkCards } from "../../model/edits";
+import { type PlanEdit, addCard, linkCards, setFramework } from "../../model/edits";
 import { type Start, startPlan } from "../../model/starts";
 import { type AppState, type LensId, type MapLayout, type MapTool, type Store, LENS_IDS, SELECT_TOOL, isLensId } from "../../store/app-state";
 import { isEditable, readOnlyBanner } from "./banner";
@@ -17,6 +17,7 @@ import { type InspectorView, createInspectorView } from "../inspector/inspector-
 import { type NewLink } from "../../model/edits";
 import { newCardLabel, quickAddOptions, relationBetween } from "../edit/quick-add";
 import { isMenuOpen } from "./menu";
+import { closeGuide, isGuideOpen, openGuide } from "./framework-guide";
 import { isSearchOpen, openSearch } from "./search";
 import { commandFor, isTypingTarget } from "./shortcuts";
 import { esc } from "../ui/html";
@@ -137,7 +138,11 @@ const render = (regions: Regions, views: Views, state: AppState, previous: AppSt
   }
   if (changed(state, previous, ["graph", "source", "lens", "sync"])) patch(regions.topbar, topBar(state));
   regions.framework.hidden = !state.graph;
-  if (changed(state, previous, ["graph", "hidden", "layout"])) patch(regions.framework, frameworkBar(state));
+  if (changed(state, previous, ["graph", "hidden", "layout"])) {
+    patch(regions.framework, frameworkBar(state));
+    if (isGuideOpen()) regions.framework.querySelector(".framework-button")?.setAttribute("aria-expanded", "true");
+  }
+  if (!state.graph && isGuideOpen()) closeGuide(false);
   if (changed(state, previous, ["graph", "lens"])) {
     const onMap = state.lens === "map" && state.graph !== null;
     regions.body.dataset.lens = state.graph ? state.lens : "none";
@@ -243,6 +248,9 @@ const bindEvents = (root: HTMLElement, regions: Regions, store: Store, actions: 
       closeMenu(false);
       actions.openPlan();
     } else if (action === "search") actions.search?.();
+    else if (action === "framework") actions.guide?.({ toggle: true });
+    else if (action === "how-it-works") actions.guide?.({});
+    else if (action === "browse-frameworks") actions.guide?.({ all: true });
     else if (action === "retry-edit") actions.retryEdit?.();
     else if (action === "dismiss-notice") store.set({ notice: null });
   });
@@ -280,6 +288,8 @@ export interface ShellActions {
   redo?(): void;
   /** Opens search; the shell fills this in itself. */
   search?(): void;
+  /** Opens the framework guide (or closes it, with toggle); the shell fills this in itself. */
+  guide?(options: { all?: boolean; toggle?: boolean }): void;
 }
 
 const NO_EDITS = async (): Promise<boolean> => false;
@@ -317,7 +327,23 @@ export const mountShell = (
       },
     });
   };
-  bindEvents(root, regions, store, { ...actions, search: openSearchDialog });
+  const guide = ({ all = false, toggle = false }: { all?: boolean; toggle?: boolean }) => {
+    const state = store.get();
+    if (!state.graph) return;
+    if (toggle && isGuideOpen()) {
+      closeGuide();
+      return;
+    }
+    const framework = state.graph.meta.framework;
+    openGuide({
+      current: framework && framework !== "none" ? framework : null,
+      editable: isEditable(state),
+      all,
+      anchor: () => regions.framework.querySelector<HTMLElement>(".framework-button"),
+      use: (id) => edit(setFramework(id)),
+    });
+  };
+  bindEvents(root, regions, store, { ...actions, search: openSearchDialog, guide });
   const select = (id: string | null) => store.set({ selected: id });
   const outline = createOutlineView({ select, setHidden: (hidden) => store.set({ hidden }) });
   regions.outline.replaceChildren(outline.element);
@@ -376,7 +402,7 @@ export const mountShell = (
   };
   // Shortcuts (DESIGN.md §7). Keys typed into a field stay there, except Ctrl+K.
   const onShortcut = (event: KeyboardEvent) => {
-    if (event.defaultPrevented || isMenuOpen() || isSearchOpen() || event.repeat) return;
+    if (event.defaultPrevented || isMenuOpen() || isSearchOpen() || isGuideOpen() || event.repeat) return;
     const command = commandFor(event);
     if (!command || (command.kind !== "search" && isTypingTarget(event.target))) return;
     if (command.kind === "search" && (event.target as HTMLElement | null)?.closest?.("dialog")) return;

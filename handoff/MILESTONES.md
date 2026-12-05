@@ -6,7 +6,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 
 ```
 Current milestone: M5
-Last completed task: M5.1
+Last completed task: M5.2
 Live site: https://tanzir71.github.io/syncrel/app/
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
 Blocked tasks: none
@@ -146,8 +146,8 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
 
 ## M5. Map extras: first run, guide, matrix, source and trace
 
-- [x] **M5.1** First run (`05-first-run.png`): an empty plan shows the intent picker with three starts and a ghost preview chain with labelled arrows. Choosing a start writes the `framework:` line and the ghost cards.
-- [ ] **M5.2** Framework guide popover (`14-framework-guide.png`, `14b-guide-other-methods.png`).
+- [x] **M5.1** First run (`05-first-run.png`): an empty plan shows the intent picker with three starts and a ghost preview chain with labelled arrows. Choosing a start writes the `framework:` line and the ghost cards. `fc6fb6a`
+- [x] **M5.2** Framework guide popover (`14-framework-guide.png`, `14b-guide-other-methods.png`).
   - Group the 31 frameworks by job.
   - Write one sentence per framework in `framework-copy.ts`.
   - Visual explainers for RICE, Impact mapping and MoSCoW. Other methods get the sentence and "where you will see it" only.

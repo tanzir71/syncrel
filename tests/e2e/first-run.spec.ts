@@ -79,7 +79,7 @@ test("Start blank and Esc keep an empty canvas; a ghost card fills in its own st
   await picker.getByRole("button", { name: /What to release, in what order/ }).hover();
   await page.getByRole("button", { name: "Fill in the feature: What is the first thing they do?" }).click();
   await expect(mapCount(page)).toHaveText("Map 3");
-  await expect(page.locator(".framework-name")).toHaveText("Story Map");
+  await expect(page.locator(".framework-name")).toHaveText("Story map");
   await expect(page.locator(".inspector-panel")).toContainText("F1");
   await expect(page.locator(".inspector-panel").getByRole("textbox", { name: "Card name" })).toHaveValue("What is the first thing they do?");
 });

@@ -103,7 +103,7 @@ export const FIRST_RUN_HTML = (previewing: Start = DEFAULT_START): string => `
       <p class="start-lead">Pick a starting point. You can switch frameworks any time and your cards stay.</p>
       <div class="start-options" role="group" aria-labelledby="start-title">${STARTS.map((start) => optionHtml(start, start === previewing)).join("")}</div>
       <div class="start-footer">
-        <button type="button" class="start-browse" data-action="framework">Browse all 31 frameworks</button>
+        <button type="button" class="start-browse" data-action="browse-frameworks" aria-haspopup="dialog">Browse all 31 frameworks</button>
         <span class="start-spacer"></span>
         <a class="btn btn-secondary btn-text" href="?example=q3-product-strategy">Open an example</a>
         <button type="button" class="btn btn-ghost btn-text" data-start-blank>Start blank</button>
