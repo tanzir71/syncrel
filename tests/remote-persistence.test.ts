@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-// @ts-expect-error This browser app does not ship Node types; Vitest still runs this contract in Node.
 import { readFileSync } from "node:fs";
 import {
   loadRemoteRoomSnapshot,
