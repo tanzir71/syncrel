@@ -1,0 +1,25 @@
+Rebuilds Syncrel as a free, static viewer for the plans a coding agent keeps: plain files in `.syncrel/`, shown as a map, fields, a roadmap, specs and progress. The person reviews what changed and sends notes back through `review.md`.
+
+The design is in the Figma file "Syncrel". The full handoff is in `handoff/`.
+
+Live preview: https://tanzir71.github.io/syncrel/ (updates on every push to this branch)
+
+## Milestones
+
+- [ ] M0 Live pipeline
+- [ ] M1 Design system and gallery
+- [ ] M2 The .syncrel file format
+- [ ] M3 Viewer shell and opening plans
+- [ ] M4 Map lens and inspector
+- [ ] M5 Map extras: first run, guide, matrix, source and trace
+- [ ] M6 Fields and Roadmap lenses
+- [ ] M7 Spec and Progress lenses
+- [ ] M8 The agent loop: review and history
+- [ ] M9 Import, export, checks and sharing
+- [ ] M10 CLI, MCP and WebMCP
+- [ ] M11 Landing page with motion
+- [ ] M12 Retire the old layer, polish and hand back
+
+Progress notes and screenshots for each milestone: `handoff/PROGRESS.md`.
+
+This pull request stays a draft until M12. Please do not merge before then.
