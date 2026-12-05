@@ -1,0 +1,84 @@
+// The viewer's state: which plan is open, where it came from, and what the person is looking at.
+// One small store with plain objects; the shell re-renders the parts a change touches.
+
+import type { EntityType } from "../domain/types";
+import type { PlanGraph } from "../model/types";
+
+export type LensId = "map" | "fields" | "roadmap" | "spec" | "progress";
+
+export const LENS_IDS: readonly LensId[] = ["map", "fields", "roadmap", "spec", "progress"];
+
+export const isLensId = (value: unknown): value is LensId => LENS_IDS.includes(value as LensId);
+
+/** How the map arranges cards. */
+export type MapLayout = "free" | "matrix";
+
+export type SourceKind = "folder" | "github" | "example" | "drop";
+
+/** Where the open plan came from. */
+export interface SourceInfo {
+  kind: SourceKind;
+  /** The repository or folder name, shown after the plan name in mono. */
+  repo?: string;
+  /** The branch, when known (from `.git/HEAD` or the GitHub ref). */
+  branch?: string;
+  readOnly: boolean;
+  /** Why the plan can't be edited, for the read-only banner. */
+  readOnlyReason?: string;
+}
+
+export type SyncStatus = "loading" | "watching" | "writing" | "read-only" | "offline";
+
+export interface SyncState {
+  status: SyncStatus;
+  /** When the files last changed (ms since epoch), for "updated 4s ago". */
+  updatedAt: number | null;
+}
+
+export interface AppState {
+  graph: PlanGraph | null;
+  source: SourceInfo | null;
+  lens: LensId;
+  /** The selected card's id. */
+  selected: string | null;
+  /** Card types switched off in the legend. */
+  hidden: readonly EntityType[];
+  layout: MapLayout;
+  sync: SyncState;
+}
+
+export const initialState = (patch: Partial<AppState> = {}): AppState => ({
+  graph: null,
+  source: null,
+  lens: "map",
+  selected: null,
+  hidden: [],
+  layout: "free",
+  sync: { status: "loading", updatedAt: null },
+  ...patch,
+});
+
+export type Listener = (state: AppState, previous: AppState) => void;
+
+export interface Store {
+  get(): AppState;
+  set(patch: Partial<AppState>): void;
+  subscribe(listener: Listener): () => void;
+}
+
+export const createStore = (initial: AppState = initialState()): Store => {
+  let state = initial;
+  const listeners = new Set<Listener>();
+  return {
+    get: () => state,
+    set(patch) {
+      const previous = state;
+      state = { ...state, ...patch };
+      for (const listener of listeners) listener(state, previous);
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+};

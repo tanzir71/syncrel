@@ -292,13 +292,13 @@ describe("controls", () => {
     const idle = render(lensTab({ lens: "progress", count: "60%" }));
     expect(idle.getAttribute("aria-selected")).toBe("false");
     expect(idle.getAttribute("tabindex")).toBe("-1");
-    expect(idle.textContent).toBe("Progress60%");
+    expect(idle.textContent).toBe("Progress 60%");
   });
 
   it("renders the type filter as a toggle", () => {
     const on = render(typeFilter({ type: "feature", count: 4 }));
     expect(on.getAttribute("aria-pressed")).toBe("true");
-    expect(on.textContent).toBe("Features4");
+    expect(on.textContent).toBe("Features 4");
     expect(on.getAttribute("title")).toBe("Hide features");
     const off = render(typeFilter({ type: "feedback", on: false }));
     expect(off.getAttribute("aria-pressed")).toBe("false");

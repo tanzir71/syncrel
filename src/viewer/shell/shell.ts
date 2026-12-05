@@ -1,0 +1,149 @@
+// The viewer shell: top bar, framework bar and the three-panel body. Each region re-renders
+// when the state it shows changes, keeping keyboard focus where it was.
+
+import type { EntityType } from "../../domain/types";
+import { type AppState, type LensId, type MapLayout, type Store, LENS_IDS, isLensId } from "../../store/app-state";
+import { frameworkBar } from "./framework-bar";
+import { closeMenu, closeMenuWithin, installMenus, toggleMenu } from "./menu";
+import { inspectorPanel, lensView, outlinePanel } from "./panels";
+import { syncDetail, syncSentence, topBar } from "./topbar";
+
+interface Regions {
+  topbar: HTMLElement;
+  framework: HTMLElement;
+  body: HTMLElement;
+  outline: HTMLElement;
+  workspace: HTMLElement;
+  inspector: HTMLElement;
+}
+
+const SHELL_HTML = `
+  <div class="shell">
+    <header class="topbar" data-region="topbar"></header>
+    <div class="framework-bar" data-region="framework"></div>
+    <div class="shell-body" data-region="body">
+      <aside class="outline-panel" data-region="outline" aria-label="Outline"></aside>
+      <main class="workspace" id="workspace" role="tabpanel" data-region="workspace" tabindex="-1"></main>
+      <aside class="inspector-panel" data-region="inspector" aria-label="Inspector"></aside>
+    </div>
+  </div>`;
+
+/** A selector that finds the same control after a re-render. */
+const focusSelector = (element: Element | null): string | null => {
+  if (!(element instanceof HTMLElement)) return null;
+  for (const name of ["data-lens", "data-type", "data-action", "id"]) {
+    const value = element.getAttribute(name);
+    if (value) return `[${name}="${CSS.escape(value)}"]`;
+  }
+  return null;
+};
+
+/** Replaces a region's content, then puts focus back on the matching control. */
+const patch = (region: HTMLElement, html: string): void => {
+  closeMenuWithin(region);
+  const active = document.activeElement;
+  const selector = active && region.contains(active) ? focusSelector(active) : null;
+  region.innerHTML = html;
+  if (selector) region.querySelector<HTMLElement>(selector)?.focus();
+};
+
+const changed = (state: AppState, previous: AppState | null, keys: ReadonlyArray<keyof AppState>): boolean =>
+  previous === null || keys.some((key) => state[key] !== previous[key]);
+
+const render = (regions: Regions, state: AppState, previous: AppState | null): void => {
+  if (changed(state, previous, ["graph", "source", "lens", "sync"])) patch(regions.topbar, topBar(state));
+  if (changed(state, previous, ["graph", "hidden", "layout"])) patch(regions.framework, frameworkBar(state));
+  if (changed(state, previous, ["graph", "lens"])) {
+    const onMap = state.lens === "map";
+    regions.body.dataset.lens = state.lens;
+    regions.outline.hidden = !onMap;
+    if (onMap) patch(regions.outline, outlinePanel(state));
+    regions.workspace.setAttribute("aria-labelledby", `lens-tab-${state.lens}`);
+  }
+  if (changed(state, previous, ["graph", "lens", "layout", "hidden", "selected"])) patch(regions.workspace, lensView(state));
+  if (changed(state, previous, ["graph", "selected"])) patch(regions.inspector, inspectorPanel(state));
+  if (state.graph && changed(state, previous, ["graph"])) document.title = `${state.graph.meta.name || "Plan"} · Syncrel`;
+};
+
+/** Updates "updated 4s ago" without re-rendering the top bar. */
+const tickSync = (regions: Regions, state: AppState): void => {
+  const pill = regions.topbar.querySelector<HTMLElement>(".sync-pill");
+  const time = pill?.querySelector(".sync-time");
+  if (!pill || !time) return;
+  const detail = syncDetail(state.sync);
+  if (time.textContent !== detail) time.textContent = detail;
+  pill.title = syncSentence(state.sync);
+};
+
+const toggleType = (hidden: readonly EntityType[], type: EntityType): EntityType[] =>
+  hidden.includes(type) ? hidden.filter((candidate) => candidate !== type) : [...hidden, type];
+
+const bindEvents = (root: HTMLElement, regions: Regions, store: Store): void => {
+  root.addEventListener("click", (event) => {
+    const target = event.target as HTMLElement;
+    const lens = target.closest<HTMLElement>("[data-lens]");
+    if (lens && regions.topbar.contains(lens)) {
+      const id = lens.dataset.lens;
+      if (isLensId(id)) store.set({ lens: id });
+      return;
+    }
+    const type = target.closest<HTMLElement>(".type-filter[data-type]");
+    if (type) {
+      store.set({ hidden: toggleType(store.get().hidden, type.dataset.type as EntityType) });
+      return;
+    }
+    const layout = target.closest<HTMLElement>("[data-layout]");
+    if (layout) {
+      closeMenu();
+      store.set({ layout: layout.dataset.layout as MapLayout });
+      return;
+    }
+    const control = target.closest<HTMLElement>("[data-action]");
+    const action = control?.dataset.action;
+    // A click from the keyboard (Enter or Space) has no pointer detail: focus the first item.
+    if (control && action?.endsWith("-menu")) toggleMenu(control, event.detail === 0);
+    else if (action === "open-another") closeMenu(false);
+  });
+
+  root.addEventListener("keydown", (event) => {
+    const target = event.target as HTMLElement;
+    // Lens tabs: arrows, Home and End move between tabs and open them (roving tabindex).
+    if (target.matches?.('[role="tab"][data-lens]')) {
+      const index = LENS_IDS.indexOf(target.dataset.lens as LensId);
+      const next =
+        event.key === "ArrowRight" ? index + 1 : event.key === "ArrowLeft" ? index - 1 : event.key === "Home" ? 0 : event.key === "End" ? LENS_IDS.length - 1 : null;
+      if (next === null) return;
+      event.preventDefault();
+      store.set({ lens: LENS_IDS[(next + LENS_IDS.length) % LENS_IDS.length] });
+      regions.topbar.querySelector<HTMLElement>(`[data-lens="${store.get().lens}"]`)?.focus();
+      return;
+    }
+    if (target.matches?.('[aria-haspopup="menu"]') && event.key === "ArrowDown") {
+      event.preventDefault();
+      toggleMenu(target, true);
+    }
+  });
+};
+
+/** Mounts the shell into `root` and keeps it in step with the store. */
+export const mountShell = (root: HTMLElement, store: Store): (() => void) => {
+  root.innerHTML = SHELL_HTML;
+  const region = (name: string) => root.querySelector<HTMLElement>(`[data-region="${name}"]`) as HTMLElement;
+  const regions: Regions = {
+    topbar: region("topbar"),
+    framework: region("framework"),
+    body: region("body"),
+    outline: region("outline"),
+    workspace: region("workspace"),
+    inspector: region("inspector"),
+  };
+  installMenus();
+  bindEvents(root, regions, store);
+  render(regions, store.get(), null);
+  const unsubscribe = store.subscribe((state, previous) => render(regions, state, previous));
+  const timer = window.setInterval(() => tickSync(regions, store.get()), 1000);
+  return () => {
+    unsubscribe();
+    window.clearInterval(timer);
+  };
+};

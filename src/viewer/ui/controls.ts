@@ -1,5 +1,6 @@
 import type { EntityType } from "../../domain/types";
 import type { RelationKind } from "../../model/types";
+import type { LensId } from "../../store/app-state";
 import { ENTITY_META } from "./entity";
 import { glyph } from "./glyph";
 import { attrs, cx, esc } from "./html";
@@ -56,7 +57,7 @@ export const edgeLabel = (relation: RelationKind, text: string = RELATION_LABELS
 // ---------- Lens tab (Components, node 9:215) ----------
 // 30px high, icon + label + count; the active tab has a white fill and a strong line.
 
-export type LensId = "map" | "fields" | "roadmap" | "spec" | "progress";
+export type { LensId };
 
 export const LENSES: ReadonlyArray<{ id: LensId; label: string; icon: IconName }> = [
   { id: "map", label: "Map", icon: "connector" },
@@ -78,7 +79,7 @@ export const lensTab = (options: LensTabOptions): string => {
   const lens = LENSES.find((entry) => entry.id === options.lens) ?? LENSES[0];
   const active = Boolean(options.active);
   const count =
-    options.count === undefined || options.count === "" ? "" : `<span class="lens-count">${esc(options.count)}</span>`;
+    options.count === undefined || options.count === "" ? "" : ` <span class="lens-count">${esc(options.count)}</span>`;
   return `<button${attrs({
     type: "button",
     role: "tab",
@@ -103,7 +104,7 @@ export interface TypeFilterOptions {
 export const typeFilter = (options: TypeFilterOptions): string => {
   const on = options.on ?? true;
   const plural = ENTITY_META[options.type].plural;
-  const count = options.count === undefined ? "" : `<span class="type-filter-count">${options.count}</span>`;
+  const count = options.count === undefined ? "" : ` <span class="type-filter-count">${options.count}</span>`;
   return `<button${attrs({
     type: "button",
     class: cx("type-filter", !on && "is-off"),

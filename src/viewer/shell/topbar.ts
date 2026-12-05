@@ -1,0 +1,119 @@
+// The top bar (screen 01): logo, the plan name menu, lens tabs with counts, the sync pill,
+// Share and search. 48px high.
+
+import type { AppState, SourceInfo, SyncState } from "../../store/app-state";
+import { renderBuildStamp } from "../ui/build-stamp";
+import { LENSES, avatar, button, kbd, lensTab } from "../ui/controls";
+import { attrs, esc } from "../ui/html";
+import { icon } from "../ui/icons";
+import { lensCounts, planPeople, timeAgo } from "./summary";
+
+/** The Syncrel mark: an ink square with a white corner triangle, as in the favicon. */
+export const logoMark = (size = 22): string =>
+  `<svg class="logo-mark" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect width="64" height="64"/><path d="M8 9H56L8 57Z"/></svg>`;
+
+/** "acme-app · main", shown in mono after the plan name. */
+export const sourceLabel = (source: SourceInfo | null, repo?: string): string =>
+  [source?.repo ?? repo, source?.branch].filter(Boolean).join(" · ");
+
+const SOURCE_KIND_LABEL: Record<SourceInfo["kind"], string> = {
+  folder: "A folder on this computer",
+  github: "A public GitHub repository",
+  example: "An example plan",
+  drop: "Files you dropped here",
+};
+
+const planMenu = (state: AppState): string => {
+  const name = state.graph?.meta.name || "Untitled plan";
+  const where = sourceLabel(state.source, state.graph?.meta.repo);
+  const kind = state.source ? SOURCE_KIND_LABEL[state.source.kind] : "";
+  return `<div class="plan-menu" data-menu-root>
+    <button${attrs({
+      type: "button",
+      class: "plan-menu-button",
+      "data-action": "plan-menu",
+      "aria-haspopup": "menu",
+      "aria-expanded": "false",
+      "aria-controls": "plan-menu",
+    })}><span class="plan-name">${esc(name)}</span>${
+      where ? `<span class="plan-source">${esc(where)}</span>` : ""
+    }${icon("chevronDown", { size: 14 })}</button>
+    <div class="menu" id="plan-menu" role="menu" aria-label="Plan" hidden>
+      <div class="menu-header">
+        <span class="menu-title">${esc(name)}</span>
+        ${kind ? `<span class="menu-caption">${esc(kind)}</span>` : ""}
+      </div>
+      <a class="menu-item" role="menuitem" href="./" data-action="open-another">${icon("outline", { size: 14 })}<span>Open another plan</span></a>
+      <div class="menu-footer">${renderBuildStamp()}</div>
+    </div>
+  </div>`;
+};
+
+const SYNC_WORDS: Record<SyncState["status"], string> = {
+  loading: "Opening",
+  watching: "Watching",
+  writing: "Your agent is writing…",
+  "read-only": "Read-only",
+  offline: "Can't reach the folder",
+};
+
+/** The words after the status: "updated 4s ago". */
+export const syncDetail = (sync: SyncState, now: number = Date.now()): string =>
+  sync.updatedAt !== null && (sync.status === "watching" || sync.status === "read-only")
+    ? `updated ${timeAgo(sync.updatedAt, now)}`
+    : "";
+
+/** The full sentence, for screen readers and the tooltip. */
+export const syncSentence = (sync: SyncState, now: number = Date.now()): string => {
+  const detail = syncDetail(sync, now);
+  const words = sync.status === "watching" ? "Watching .syncrel/" : SYNC_WORDS[sync.status];
+  return detail ? `${words} · ${detail}` : words;
+};
+
+export const syncPill = (sync: SyncState): string => {
+  const mark =
+    sync.status === "read-only"
+      ? icon("lock", { size: 14 })
+      : sync.status === "offline"
+        ? icon("blocked", { size: 14 })
+        : `<span class="sync-dot" aria-hidden="true"></span>`;
+  const detail = syncDetail(sync);
+  return `<div class="sync-pill" data-sync="${sync.status}" title="${esc(syncSentence(sync))}">
+    ${mark}<span class="sync-state" role="status">${esc(SYNC_WORDS[sync.status])}</span><span class="sync-time">${esc(detail)}</span>
+  </div>`;
+};
+
+const isMac = (): boolean =>
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+
+const searchButton = (): string =>
+  `<button${attrs({
+    type: "button",
+    class: "search-button",
+    "data-action": "search",
+    "aria-keyshortcuts": isMac() ? "Meta+K" : "Control+K",
+  })}>${icon("search", { size: 14 })}<span>Search</span>${kbd(isMac() ? "⌘K" : "Ctrl K")}</button>`;
+
+export const topBar = (state: AppState): string => {
+  const counts = state.graph ? lensCounts(state.graph) : null;
+  const people = state.graph ? planPeople(state.graph).slice(0, 3) : [];
+  return `<div class="topbar-start">
+      <a class="brand" href="../" aria-label="Syncrel home">${logoMark()}<span class="brand-name">Syncrel</span></a>
+      <span class="bar-divider" aria-hidden="true"></span>
+      ${planMenu(state)}
+    </div>
+    <div class="lens-tabs" role="tablist" aria-label="Views of the plan">${LENSES.map((lens) =>
+      lensTab({
+        lens: lens.id,
+        active: state.lens === lens.id,
+        count: counts?.[lens.id],
+        attrs: { id: `lens-tab-${lens.id}`, "aria-controls": "workspace" },
+      }),
+    ).join("")}</div>
+    <div class="topbar-end">
+      ${people.length ? `<span class="people">${people.map((name) => avatar({ name })).join("")}</span>` : ""}
+      ${syncPill(state.sync)}
+      ${button({ label: "Share", kind: "primary", icon: "share", attrs: { "data-action": "share" } })}
+      ${searchButton()}
+    </div>`;
+};
