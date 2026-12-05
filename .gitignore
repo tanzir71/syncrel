@@ -10,3 +10,4 @@ playwright-report/
 .DS_Store
 .git_broken_ignore/
 *.timestamp-*.mjs
+dist-cli/
