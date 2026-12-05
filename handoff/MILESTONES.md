@@ -5,7 +5,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 ## STATUS
 
 ```
-Current milestone: M8
+Current milestone: M9
 Last completed task: M8.2
 Live site: https://tanzir71.github.io/syncrel/app/
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
@@ -221,7 +221,7 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
   - the agent panel listing each change with Looks good and Send back;
   - Send back opens a note box and appends to `review.md`;
   - Approve all.
-- [x] **M8.2** History (`12-version-history.png`):
+- [x] **M8.2** History (`12-version-history.png`): `7d4e926`
   - snapshots in IndexedDB (ARCHITECTURE.md §7) and commits from `.git/logs/HEAD`;
   - a history panel opened from the sync pill;
   - compare any two versions (green outline on added cards, old → new chips on changed values, unchanged cards dimmed);

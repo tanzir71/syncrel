@@ -14,6 +14,43 @@ Answered:
 
 ## Entries
 
+### M8. The agent loop: review and history · 2026-12-06
+- Live links to try (in Chrome or Edge, with a repo that has a `.syncrel/` folder):
+  - Open a folder at https://tanzir71.github.io/syncrel/app/, then let your agent change `plan.md`. The agent button in the top bar counts what changed since you looked, and the agent panel opens beside the map.
+  - Click the sync pill ("Watching · updated 4s ago") to open History. Choose an earlier version to compare it with now, then Restore it or go Back to now.
+  - Without a folder: https://tanzir71.github.io/syncrel/app/?example=q3-product-strategy. Make an edit, open History from the sync pill, and compare. An example keeps its history in the tab.
+- What works now:
+  - **Changed since you looked.** Syncrel keeps, per plan, the plan as you last acknowledged it.
+    - Cards the agent added are tagged New, changed cards show their score as old → new (or say Changed), and new links are dashed. Screen readers hear "new from your agent" in the card's name.
+    - The agent panel lists each change in plain words ("Score: Linear-ready engineering export, impact 3 → 2", "RICE 731 → 488."), with Looks good and Send back on each, and Approve all.
+    - Send back opens a note box. The note goes to `review.md` for the agent's next step, then the change counts as seen.
+    - Your own edits are never listed: only someone else's writes are.
+  - **History.** Each change to a file in `.syncrel/` is saved as a version, in this browser.
+    - Versions say who wrote them (the newest author in `log.md`, or "You") and what they changed, grouped by day, with cards added, changed and removed counted.
+    - Commits from the repo's `.git/logs/HEAD` are listed among them, and link to GitHub when the origin is on GitHub.
+    - Choosing a version compares the map with it: a banner names both versions and counts the changes. Added cards are outlined in green, removed ones are drawn from the older version in red, changed values show old → new, and the rest is dimmed.
+    - View puts an older version on the map, read-only. Restore writes it back as a new change.
+  - Tests: 564 unit tests and 53 Playwright tests. The viewer chunk is 344.1 kB of the 350 kB budget; history loads in its own chunks on first use.
+- Choices made where the design was not explicit:
+  - **Changed since you looked (M8.1):**
+    - The last-seen plan is kept in IndexedDB per folder. A plan seen for the first time has no changes. An example keeps it in the tab only: its edits are yours, so a reload starts fresh.
+    - The panel opens by itself when the first change arrives, unless a card is selected or the lens is Spec, Roadmap or Progress. Choosing a card closes it, the agent button brings it back, and Esc closes it.
+    - "You asked" comes from a `- Request:` line in the agent's newest `log.md` session. ARCHITECTURE §4.4 lists Did, Next and Asked, so Request is an addition; without it the box is hidden. The design's "in the terminal" is dropped, because Syncrel can't know where the request was made.
+    - "Watching acme-app/.syncrel" names the folder, not the full path: browsers don't give pages the full path.
+    - Send back writes `- [ ] <date> · F4 Linear-ready engineering export · Send back: <note>.` to `review.md`. Several changes at once get the subject "Plan".
+    - A read-only plan offers Looks good only, and the footer says why.
+  - **History (M8.2):**
+    - Versions are saved when the watcher sees an outside change and when Syncrel writes one. The last 300 per plan are kept.
+    - Commits are listed but can't be compared. Reading git's packed objects in the browser would need a pack reader, so only versions Syncrel saved can be compared. The design shows "Compared with" on a commit.
+    - The sync pill is a button that opens History in the inspector's place. Esc closes the panel, and a second Esc leaves the comparison.
+    - View appears on a version when it's hovered or focused. The first version has nothing before it, so View shows it on its own.
+    - Restore writes back `plan.md` and the specs. `log.md` and `review.md` are left as they are, so the session log and your notes to the agent aren't lost.
+    - While an older version is on the map, the plan can't be edited. The outline still lists the plan as it is now.
+- Not checked by hand: a real agent writing to a real repo folder in Chrome. The tests use a stand-in folder that changes the way an agent would.
+- Screenshots: progress/M8/agent-review.png, progress/M8/compare.png
+- Commits: 29e3ebe..7d4e926
+- Blocked or deferred: none. The viewer is close to its budget, so M9 starts by loading the lenses on demand.
+
 ### M7. Spec and Progress lenses · 2026-12-06
 - Live links to try:
   - Spec: https://tanzir71.github.io/syncrel/app/?example=q3-product-strategy&lens=spec&card=F1. Jump around with the outline, switch a diagram to its Mermaid text, or add a diagram at the end.

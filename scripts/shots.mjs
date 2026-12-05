@@ -13,8 +13,8 @@ const PORT = 4321;
 const VIEWPORT = { width: 1440, height: 900 };
 
 /**
- * Routes per milestone. `path` is relative to the site root. `setup` runs after the page
- * loads, for states that need a click. `viewport` overrides the default size.
+ * Routes per milestone. `path` is relative to the site root. `init` runs before the page loads,
+ * `setup` after it, for states that need a click. `viewport` overrides the default size.
  */
 const MILESTONE_ROUTES = {
   M0: [
@@ -107,11 +107,62 @@ const MILESTONE_ROUTES = {
     },
     { name: "progress", path: "app/?example=q3-product-strategy&lens=progress" },
   ],
+  M8: [
+    { name: "agent-review", path: "app/", init: exampleFolder, setup: agentWrites },
+    {
+      name: "compare",
+      path: "app/",
+      init: exampleFolder,
+      setup: async (page) => {
+        await agentWrites(page);
+        await page.locator('button[data-action="history"]').click();
+        await page.getByRole("button", { name: /^Compare with .*The plan as Syncrel first saw it/ }).click();
+        await page.getByRole("region", { name: "Comparing versions" }).waitFor();
+        await page.evaluate(() => document.activeElement?.blur());
+      },
+    },
+  ],
   M11: [
     { name: "landing-1440", path: "", fullPage: true },
     { name: "landing-390", path: "", fullPage: true, viewport: { width: 390, height: 844 } },
   ],
 };
+
+// M8: the example plan in a stand-in folder, changed the way an agent would change it.
+const EXAMPLE = "public/examples/q3-product-strategy/.syncrel";
+const exampleText = (path) => readFile(join(EXAMPLE, path), "utf8");
+
+async function exampleFolder(page) {
+  const { installFakeFolder } = await import("../tests/e2e/support/fake-folder.ts");
+  const files = {};
+  for (const path of ["plan.md", "log.md", "review.md"]) files[`.syncrel/${path}`] = await exampleText(path);
+  await installFakeFolder(page, "acme-app", files);
+}
+
+const mapCount = (page, count) =>
+  page.waitForFunction((count) => document.getElementById("lens-tab-map")?.textContent?.replace(/\s+/g, " ").trim() === `Map ${count}`, count);
+
+async function agentWrites(page) {
+  const { agentChange, agentLogEntry } = await import("../tests/support/agent-change.ts");
+  await page.getByRole("button", { name: "Choose folder" }).click();
+  await mapCount(page, 12);
+  const [plan, log] = [agentChange(await exampleText("plan.md")), agentLogEntry(await exampleText("log.md"))];
+  await page.evaluate(
+    ([plan, log]) => {
+      window.__folder.write(".syncrel/plan.md", plan);
+      window.__folder.write(".syncrel/log.md", log);
+    },
+    [plan, log],
+  );
+  await mapCount(page, 13);
+  await page.getByRole("complementary", { name: "Your agent" }).waitFor();
+  // The new card lands past the left edge of the view: step back and bring the changes into view.
+  for (let step = 0; step < 3; step += 1) await page.getByRole("button", { name: "Zoom out" }).click();
+  const box = await page.locator(".map-canvas").boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, 120);
+  await page.waitForTimeout(300);
+}
 
 const currentMilestone = async () => {
   const text = await readFile(join("handoff", "MILESTONES.md"), "utf8");
@@ -144,6 +195,7 @@ try {
     page.on("console", (message) => {
       if (message.type() === "error") errors.push(`${route.name}: ${message.text()}`);
     });
+    if (route.init) await route.init(page);
     await page.goto(`http://127.0.0.1:${PORT}/${route.path}`, { waitUntil: "networkidle" });
     await page.evaluate(() => document.fonts.ready);
     if (route.setup) await route.setup(page);
