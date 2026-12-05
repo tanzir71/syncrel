@@ -65,6 +65,17 @@ export const insertLines = (source: SourceText, after: number, texts: readonly s
   return { ...source, lines };
 };
 
+/**
+ * Adds lines at the end of the file. When the file ends with a line break they go before
+ * the empty last line, so it still ends with one.
+ */
+export const appendLines = (source: SourceText, texts: readonly string[]): SourceText => {
+  const count = source.lines.length;
+  const last = source.lines[count - 1];
+  const endsWithBreak = count > 1 && last.text === "" && last.eol === "";
+  return insertLines(source, endsWithBreak ? count - 1 : count, texts);
+};
+
 /** Removes lines `from` to `to`, inclusive. */
 export const removeLines = (source: SourceText, from: number, to: number = from): SourceText => {
   checkLine(source, from);

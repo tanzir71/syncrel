@@ -206,7 +206,8 @@ export interface PlanFile {
   frontmatter: Frontmatter | null;
   /** Known frontmatter values. Unknown keys stay in `frontmatter.entries`. */
   plan: string;
-  framework: FrameworkId | "none" | null;
+  /** The `framework:` value as written. The model checks it against the framework list. */
+  framework: string | null;
   repo?: string;
   updated?: string;
   /** The `# ` heading. */
