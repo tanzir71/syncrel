@@ -2,6 +2,7 @@
 // with its row in the cards table, the links, the scores, and everything else as read.
 
 import { frameworkCatalog } from "../domain/framework-manager";
+import { frontmatterValue } from "../format/frontmatter";
 import { parseLog } from "../format/log";
 import { mapBlockLines } from "../format/mermaid";
 import { parsePlan } from "../format/plan";
@@ -172,6 +173,7 @@ export const buildGraph = (files: PlanFiles): PlanGraph => {
       ...(plan.updated !== undefined ? { updated: plan.updated } : {}),
       ...(plan.title !== undefined ? { title: plan.title } : {}),
       ...(plan.map ? { direction: plan.map.direction } : {}),
+      ...capacityOf(plan),
     },
     cards,
     links,
@@ -198,3 +200,10 @@ const mapTextOf = (plan: PlanFile): MapText => {
 
 /** Reads a folder (path → text) straight into a graph. */
 export const graphFromFolder = (files: Record<string, string>): PlanGraph => buildGraph(parsePlanFolder(files));
+
+/** `capacity: 40` (or `40 pw`) in the frontmatter: person-weeks per roadmap horizon. */
+const capacityOf = (plan: PlanFile): { capacity?: number } => {
+  const raw = frontmatterValue(plan.frontmatter, "capacity")?.trim().replace(/\s*pw$/i, "");
+  const value = raw ? Number(raw) : Number.NaN;
+  return Number.isFinite(value) && value > 0 ? { capacity: value } : {};
+};

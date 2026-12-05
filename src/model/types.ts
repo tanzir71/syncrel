@@ -138,6 +138,8 @@ export interface PlanMeta {
   title?: string;
   /** Which way the map flows, from its `flowchart` line. */
   direction?: MapDirection;
+  /** Person-weeks each roadmap horizon holds, from `capacity:`. */
+  capacity?: number;
 }
 
 /** The Map block's text, for the source split: the lines between its fences. */

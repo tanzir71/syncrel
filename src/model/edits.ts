@@ -201,3 +201,10 @@ export const addField = (name: string): PlanEdit =>
     }
     return addCardColumn(source, plan, column);
   });
+
+/** Sets how many person-weeks each roadmap horizon holds: the `capacity:` line. */
+export const setCapacity = (personWeeks: number): PlanEdit =>
+  edit((source, plan) => {
+    if (!Number.isFinite(personWeeks) || personWeeks <= 0) throw new EditConflict("Capacity needs a number of person-weeks above zero.");
+    return setFrontmatterValue(source, plan.frontmatter, "capacity", String(Math.round(personWeeks * 10) / 10));
+  });

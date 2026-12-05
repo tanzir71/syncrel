@@ -15,6 +15,8 @@ import { type MapMemory, type MapView, createMapView } from "../map/map-view";
 import { type OutlineView, createOutlineView } from "../outline/outline-view";
 import { type InspectorView, createInspectorView } from "../inspector/inspector-view";
 import { type FieldsView, createFieldsView } from "../fields/fields-view";
+import { type RoadmapView, createRoadmapView } from "../roadmap/roadmap-view";
+import { SHARED_KEY } from "../outline/tree";
 import { type SourcePanel, createSourcePanel } from "../map/source-view";
 import { type NewLink } from "../../model/edits";
 import { newCardLabel, quickAddOptions, relationBetween } from "../edit/quick-add";
@@ -92,6 +94,8 @@ interface Views {
   inspector: InspectorView;
   /** The Fields lens: it keeps its grouping, sort, filter and columns. */
   fields: FieldsView;
+  /** The Roadmap lens: it keeps its lanes and card types. */
+  roadmap: RoadmapView;
   /** The Mermaid source beside the map, while it is open. */
   source: SourcePanel | null;
   /** Makes the source panel when the split opens. */
@@ -141,6 +145,14 @@ const renderWorkspace = (regions: Regions, views: Views, state: AppState): void 
     views.map.destroy();
     views.map = null;
   }
+  if (state.graph && state.lens === "roadmap") {
+    if (regions.workspace.firstElementChild !== views.roadmap.element) {
+      closeMenuWithin(regions.workspace);
+      regions.workspace.replaceChildren(views.roadmap.element);
+    }
+    views.roadmap.update(state);
+    return;
+  }
   if (state.graph && state.lens === "fields") {
     if (regions.workspace.firstElementChild !== views.fields.element) {
       closeMenuWithin(regions.workspace);
@@ -188,12 +200,15 @@ const render = (regions: Regions, views: Views, state: AppState, previous: AppSt
     if (isGuideOpen()) regions.framework.querySelector(".framework-button")?.setAttribute("aria-expanded", "true");
   }
   if (!state.graph && isGuideOpen()) closeGuide(false);
-  if (changed(state, previous, ["graph", "lens", "sourceOpen"])) {
+  if (changed(state, previous, ["graph", "lens", "sourceOpen", "selected"])) {
     const onMap = state.lens === "map" && state.graph !== null;
     const split = showsSource(state);
+    // The roadmap uses the whole width until a card is chosen (screen 03).
+    const wide = state.lens === "roadmap" && !state.selected;
     regions.body.dataset.lens = state.graph ? state.lens : "none";
     regions.body.dataset.split = split ? "source" : "none";
-    regions.inspector.hidden = !state.graph || split;
+    regions.body.dataset.inspector = wide ? "none" : "shown";
+    regions.inspector.hidden = !state.graph || split || wide;
     regions.outline.hidden = !onMap || split;
     regions.source.hidden = !split;
     if (!onMap) closeMenuWithin(regions.outline);
@@ -471,6 +486,23 @@ export const mountShell = (
       scoreIt: (id) => {
         inspector.beginScoring(id);
         store.set({ selected: id });
+      },
+    }),
+    roadmap: createRoadmapView({
+      select,
+      edit,
+      copyViewLink: async () => {
+        try {
+          await navigator.clipboard.writeText(location.href);
+        } catch {
+          return false;
+        }
+        try {
+          localStorage.setItem(SHARED_KEY, new Date().toISOString());
+        } catch {
+          // Private windows may refuse; the link was still copied.
+        }
+        return true;
       },
     }),
     source: null,
