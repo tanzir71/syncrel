@@ -6,7 +6,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 
 ```
 Current milestone: M5
-Last completed task: M5.3
+Last completed task: M5.4
 Live site: https://tanzir71.github.io/syncrel/app/
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
 Blocked tasks: none
@@ -152,12 +152,12 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
   - Write one sentence per framework in `framework-copy.ts`.
   - Visual explainers for RICE, Impact mapping and MoSCoW. Other methods get the sentence and "where you will see it" only.
   - "Keep" and "Try" write the `framework:` line in plan.md.
-- [x] **M5.3** Score matrix layout (`06-score-matrix.png`):
+- [x] **M5.3** Score matrix layout (`06-score-matrix.png`): `4c20d2d`
   - a white plot with dark axes and centre lines;
   - plain quadrant names ("Quick wins" gets the only tint);
   - axes "More value" and "More work";
   - an unscored tray.
-- [ ] **M5.4** Source split (`08-mermaid-source.png`): the Map block's text beside the canvas. Editing either side updates the other. Parse errors show inline with their line number.
+- [x] **M5.4** Source split (`08-mermaid-source.png`): the Map block's text beside the canvas. Editing either side updates the other. Parse errors show inline with their line number.
 - [ ] **M5.5** Trace a path (`15-trace-a-path.png`): press T or choose Trace.
   - Dim everything else.
   - Show numbered step badges and an ink path.

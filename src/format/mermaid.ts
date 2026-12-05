@@ -5,7 +5,7 @@
 // Writing changes as little as it can: a new label or type rewrites the node's own line,
 // a pin rewrites its own comment, and a new card or link adds one line.
 
-import { insertLines, issue, lineAt, removeLines, replaceLine } from "./source";
+import { insertLines, issue, lineAt, linesBetween, removeLines, replaceLine } from "./source";
 import type {
   EntityType,
   FormatIssue,
@@ -104,7 +104,7 @@ const ID = /[A-Za-z0-9_]+/y;
 const ARROW = /(-\.+->|-{2,}>|-{2,}x|={2,}>)/y;
 const KEY = /[A-Za-z_][\w-]*/y;
 
-const relationOf = (arrow: string): RelationKind => {
+export const relationOf = (arrow: string): RelationKind => {
   if (arrow.startsWith("-.")) return "signal";
   if (arrow.startsWith("==")) return "handoff";
   if (arrow.endsWith("x")) return "blocks";
@@ -747,4 +747,53 @@ export const removeNode = (source: SourceText, map: MapBlock, id: string): Sourc
   }
   for (const pin of map.pins) if (pin.id === id) edits.set(pin.line, []);
   return applyLineEdits(source, edits);
+};
+
+// ---------- The block as text (the source split) ----------
+
+/** The lines between the block's fences, and the plan.md line of the first of them. */
+export const mapBlockLines = (source: SourceText, map: MapBlock): { lines: string[]; first: number } => {
+  const first = map.startLine + 1;
+  const last = map.closed ? map.endLine - 1 : map.endLine;
+  return { lines: last >= first ? linesBetween(source, first, last) : [], first };
+};
+
+const ANY_FENCE = /^\s*(`{3,}|~{3,})\s*$/;
+const ANY_FENCE_OPEN = /^\s*(`{3,}|~{3,})\s*(mermaid)?\s*$/i;
+
+/** The first line (from 1) that is a bare ``` fence, which would end the map block early. */
+export const fenceLineIn = (text: string): number | null => {
+  const index = text.split(/\r\n?|\n/).findIndex((line) => ANY_FENCE.test(line));
+  return index < 0 ? null : index + 1;
+};
+
+/** Pasted Mermaid, ready for the block: no fences around it, no blank lines at the ends, \n line breaks. */
+export const stripMermaidFences = (text: string): string => {
+  const lines = text.replace(/^﻿/, "").replace(/\r\n?/g, "\n").split("\n");
+  const trim = () => {
+    while (lines.length > 0 && lines[0].trim() === "") lines.shift();
+    while (lines.length > 0 && lines[lines.length - 1].trim() === "") lines.pop();
+  };
+  trim();
+  if (lines.length > 0 && ANY_FENCE_OPEN.test(lines[0])) {
+    lines.shift();
+    if (lines.length > 0 && ANY_FENCE.test(lines[lines.length - 1])) lines.pop();
+    trim();
+  }
+  return lines.join("\n");
+};
+
+/**
+ * Replaces everything between the block's fences with `text`, one line per line. The fences
+ * and the rest of the file stay as they are.
+ */
+export const setMapBlockText = (source: SourceText, map: MapBlock, text: string): SourceText => {
+  if (!map.closed) throw new Error("The map block has no closing ``` line.");
+  const fence = fenceLineIn(text);
+  if (fence !== null) throw new Error(`Line ${fence} is a \`\`\` line, which would end the map block early.`);
+  const lines = text === "" ? [] : text.replace(/\r\n?/g, "\n").split("\n");
+  const { lines: before, first } = mapBlockLines(source, map);
+  if (before.length === lines.length && before.every((line, index) => line === lines[index])) return source;
+  const cleared = before.length > 0 ? removeLines(source, first, first + before.length - 1) : source;
+  return insertLines(cleared, map.startLine, lines);
 };

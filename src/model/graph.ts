@@ -3,6 +3,7 @@
 
 import { frameworkCatalog } from "../domain/framework-manager";
 import { parseLog } from "../format/log";
+import { mapBlockLines } from "../format/mermaid";
 import { parsePlan } from "../format/plan";
 import { parseReview } from "../format/review";
 import { effectiveRules, parseRules } from "../format/rules";
@@ -11,7 +12,7 @@ import { parseSpec } from "../format/spec";
 import type { CardRow, FormatIssue, LogFile, MapNode, PlanFile, ReviewFile, RulesFile, SpecFile } from "../format/types";
 import { isCardStatus, isHorizon } from "../format/vocab";
 import { scoreCards } from "./scores";
-import type { Card, EntityType, FrameworkId, Link, PlanGraph, PlanMeta } from "./types";
+import type { Card, EntityType, FrameworkId, Link, MapText, PlanGraph, PlanMeta } from "./types";
 
 /** The parsed files of one `.syncrel` folder. Only plan.md is required. */
 export interface PlanFiles {
@@ -183,7 +184,15 @@ export const buildGraph = (files: PlanFiles): PlanGraph => {
     rules: effectiveRules(files.rules ?? null),
     scores: scoreCards(cards, links, framework),
     issues,
+    ...(plan.map ? { mapText: mapTextOf(plan) } : {}),
   };
+};
+
+/** The Map block's lines, for the source split. */
+const mapTextOf = (plan: PlanFile): MapText => {
+  const map = plan.map as NonNullable<PlanFile["map"]>;
+  const { lines, first } = mapBlockLines(plan.source, map);
+  return { text: lines.join("\n"), first, closed: map.closed };
 };
 
 /** Reads a folder (path → text) straight into a graph. */

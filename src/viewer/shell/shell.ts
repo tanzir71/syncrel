@@ -14,6 +14,7 @@ import { showsFirstRun } from "../map/first-run";
 import { type MapMemory, type MapView, createMapView } from "../map/map-view";
 import { type OutlineView, createOutlineView } from "../outline/outline-view";
 import { type InspectorView, createInspectorView } from "../inspector/inspector-view";
+import { type SourcePanel, createSourcePanel } from "../map/source-view";
 import { type NewLink } from "../../model/edits";
 import { newCardLabel, quickAddOptions, relationBetween } from "../edit/quick-add";
 import { isMenuOpen } from "./menu";
@@ -30,6 +31,7 @@ interface Regions {
   banner: HTMLElement;
   body: HTMLElement;
   outline: HTMLElement;
+  source: HTMLElement;
   workspace: HTMLElement;
   inspector: HTMLElement;
   notice: HTMLElement;
@@ -42,6 +44,7 @@ const SHELL_HTML = `
     <div class="read-only-banner" data-region="banner" role="note" aria-label="Read-only" hidden></div>
     <div class="shell-body" data-region="body">
       <aside class="outline-panel" data-region="outline" aria-label="Outline"></aside>
+      <aside class="source-panel" data-region="source" aria-label="Map source" hidden></aside>
       <main class="workspace" id="workspace" role="tabpanel" data-region="workspace" tabindex="-1"></main>
       <aside class="inspector-panel" data-region="inspector" aria-label="Inspector"></aside>
     </div>
@@ -85,6 +88,10 @@ interface Views {
   mapMemory: MapMemory | null;
   outline: OutlineView;
   inspector: InspectorView;
+  /** The Mermaid source beside the map, while it is open. */
+  source: SourcePanel | null;
+  /** Makes the source panel when the split opens. */
+  makeSource(): SourcePanel;
   /** Selects a card from the map. */
   select(id: string | null): void;
   /** Adds a card linked to another, as the + handle and "Add linked card" offer. */
@@ -128,6 +135,27 @@ const renderWorkspace = (regions: Regions, views: Views, state: AppState): void 
   patch(regions.workspace, lensView(state));
 };
 
+/** The map split with its Mermaid source: the outline and inspector make room for it. */
+const showsSource = (state: AppState): boolean => state.sourceOpen && state.lens === "map" && state.graph !== null;
+
+const renderSource = (regions: Regions, views: Views, state: AppState): void => {
+  if (showsSource(state)) {
+    if (!views.source) {
+      views.source = views.makeSource();
+      regions.source.replaceChildren(views.source.element);
+    }
+    views.source.update(state);
+    return;
+  }
+  if (views.source) {
+    const hadFocus = regions.source.contains(document.activeElement);
+    views.source.destroy();
+    views.source = null;
+    regions.source.replaceChildren();
+    if (hadFocus) regions.framework.querySelector<HTMLElement>('[data-action="source"]')?.focus();
+  }
+};
+
 const render = (regions: Regions, views: Views, state: AppState, previous: AppState | null, options: ShellActions): void => {
   if (changed(state, previous, ["graph", "source"])) {
     const banner = readOnlyBanner(state, options.canEditFolders);
@@ -138,26 +166,30 @@ const render = (regions: Regions, views: Views, state: AppState, previous: AppSt
   }
   if (changed(state, previous, ["graph", "source", "lens", "sync"])) patch(regions.topbar, topBar(state));
   regions.framework.hidden = !state.graph;
-  if (changed(state, previous, ["graph", "hidden", "layout"])) {
+  if (changed(state, previous, ["graph", "hidden", "layout", "lens", "sourceOpen"])) {
     patch(regions.framework, frameworkBar(state));
     if (isGuideOpen()) regions.framework.querySelector(".framework-button")?.setAttribute("aria-expanded", "true");
   }
   if (!state.graph && isGuideOpen()) closeGuide(false);
-  if (changed(state, previous, ["graph", "lens"])) {
+  if (changed(state, previous, ["graph", "lens", "sourceOpen"])) {
     const onMap = state.lens === "map" && state.graph !== null;
+    const split = showsSource(state);
     regions.body.dataset.lens = state.graph ? state.lens : "none";
-    regions.inspector.hidden = !state.graph;
-    regions.outline.hidden = !onMap;
+    regions.body.dataset.split = split ? "source" : "none";
+    regions.inspector.hidden = !state.graph || split;
+    regions.outline.hidden = !onMap || split;
+    regions.source.hidden = !split;
     if (!onMap) closeMenuWithin(regions.outline);
     regions.workspace.setAttribute("aria-labelledby", `lens-tab-${state.lens}`);
   }
   if (state.graph && state.lens === "map" && changed(state, previous, ["graph", "lens", "hidden", "selected"])) {
     views.outline.update(state);
   }
-  if (changed(state, previous, ["graph", "lens", "layout", "hidden", "selected", "sync", "error", "tool", "history", "lastType", "startBlank"])) {
+  if (changed(state, previous, ["graph", "lens", "layout", "hidden", "selected", "sync", "error", "tool", "history", "lastType", "startBlank", "sourceOpen"])) {
     renderWorkspace(regions, views, state);
   }
   if (changed(state, previous, ["graph", "selected", "sync", "source"])) views.inspector.update(state);
+  if (changed(state, previous, ["graph", "lens", "selected", "source", "sourceOpen"])) renderSource(regions, views, state);
   if (changed(state, previous, ["notice"])) {
     patch(regions.notice, noticeHtml(state));
     regions.notice.hidden = state.notice === null;
@@ -251,6 +283,7 @@ const bindEvents = (root: HTMLElement, regions: Regions, store: Store, actions: 
     else if (action === "framework") actions.guide?.({ toggle: true });
     else if (action === "how-it-works") actions.guide?.({});
     else if (action === "browse-frameworks") actions.guide?.({ all: true });
+    else if (action === "source") store.set({ sourceOpen: !store.get().sourceOpen });
     else if (action === "retry-edit") actions.retryEdit?.();
     else if (action === "dismiss-notice") store.set({ notice: null });
   });
@@ -309,6 +342,7 @@ export const mountShell = (
     banner: region("banner"),
     body: region("body"),
     outline: region("outline"),
+    source: region("source"),
     workspace: region("workspace"),
     inspector: region("inspector"),
     notice: region("notice"),
@@ -390,6 +424,8 @@ export const mountShell = (
     mapMemory: null,
     outline,
     inspector,
+    source: null,
+    makeSource: () => createSourcePanel({ edit }),
     select,
     addLinked,
     addOfType,
@@ -417,5 +453,6 @@ export const mountShell = (
     unsubscribe();
     window.clearInterval(timer);
     views.map?.destroy();
+    views.source?.destroy();
   };
 };

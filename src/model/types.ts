@@ -140,6 +140,16 @@ export interface PlanMeta {
   direction?: MapDirection;
 }
 
+/** The Map block's text, for the source split: the lines between its fences. */
+export interface MapText {
+  /** The lines between the fences, joined with "\n". */
+  text: string;
+  /** The plan.md line of the first of them, so line 1 here is line `first` there. */
+  first: number;
+  /** The block has its closing ``` line, so it can be rewritten. */
+  closed: boolean;
+}
+
 /** Everything in a `.syncrel` folder, as one graph. */
 export interface PlanGraph {
   meta: PlanMeta;
@@ -156,4 +166,6 @@ export interface PlanGraph {
   scores: Record<string, CardScore>;
   /** Problems found while reading, with file and line. */
   issues: FormatIssue[];
+  /** The Map block's text, when plan.md has one. */
+  mapText?: MapText;
 }

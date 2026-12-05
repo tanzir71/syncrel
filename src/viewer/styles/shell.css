@@ -334,7 +334,7 @@ body {
 .framework-start {
   display: flex;
   align-items: center;
-  gap: var(--space-12);
+  gap: 10px;
   min-width: 0;
 }
 
@@ -371,8 +371,8 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--text-secondary);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: 12px;
+  line-height: 16px;
   white-space: nowrap;
 }
 /* With no framework yet, the bar says what one would add (screen 05). */
@@ -413,9 +413,9 @@ body {
   border: 0;
   background: transparent;
   color: var(--text-primary);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
-  line-height: 20px;
+  line-height: 16px;
 }
 
 .layout-button:hover,
@@ -946,3 +946,319 @@ body {
   white-space: pre;
 }
 .guide-spacer { flex: 1 1 auto; }
+
+/* ---------- Source split (screen 08) ---------- */
+.source-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  height: 22px;
+  padding: 0 var(--space-8);
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.source-toggle:hover {
+  background: var(--bg-hover);
+}
+
+.source-toggle[aria-pressed="true"] {
+  background: var(--bg-inverse);
+  color: var(--text-inverse);
+}
+
+.shell-body[data-split="source"] {
+  grid-template-columns: 500px minmax(0, 1fr);
+}
+
+.source-panel {
+  display: flex;
+  min-height: 0;
+  border-right: 1px solid var(--line-default);
+  background: var(--bg-panel);
+}
+
+.source-panel[hidden] {
+  display: none;
+}
+
+.source {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.source-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-8);
+  height: 46px;
+  padding: 0 var(--space-12) 0 var(--space-16);
+}
+
+.source-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -0.005em;
+}
+
+.source-format {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.source-spacer {
+  flex: 1;
+}
+
+.source-header .btn {
+  height: 28px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.source-hint {
+  flex: none;
+  max-width: 456px;
+  margin: 0;
+  padding: 0 var(--space-16) 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.source-code {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 0;
+  border-top: 1px solid var(--line-default);
+  border-bottom: 1px solid var(--line-default);
+  background: var(--bg-sunken);
+}
+
+.source-code:has(.source-input:focus-visible) {
+  outline: 2px solid var(--text-primary);
+  outline-offset: -2px;
+}
+
+.source-text {
+  position: relative;
+  min-height: 100%;
+}
+
+/* The two layers share every metric, so the text wraps the same in both. */
+.source-lines,
+.source-input {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 20px;
+  letter-spacing: 0;
+  font-variant-ligatures: none;
+  tab-size: 2;
+}
+
+.source-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  min-height: 20px;
+  padding-right: var(--space-12);
+}
+
+.source-num {
+  width: 32px;
+  color: var(--text-placeholder);
+  text-align: right;
+  user-select: none;
+}
+
+.source-line {
+  min-width: 0;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.source-input {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 44px;
+  width: calc(100% - 56px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  overflow: hidden;
+  resize: none;
+  background: transparent;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: var(--text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.source-input::selection {
+  background: color-mix(in srgb, var(--entity-feature-soft) 70%, transparent);
+}
+
+.source-row.is-current {
+  background: var(--bg-hover);
+  box-shadow: inset 2px 0 0 var(--text-primary);
+}
+
+.source-row.has-error .source-line,
+.source-row.has-warning .source-line {
+  text-decoration: underline wavy var(--state-danger);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 4px;
+}
+
+.source-row.has-warning .source-line {
+  text-decoration-color: var(--state-warn);
+}
+
+.source-row.has-error .source-num {
+  color: var(--state-danger);
+  font-weight: 600;
+}
+
+.source-row.has-warning .source-num {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.src-comment { color: var(--text-placeholder); }
+.src-keyword { color: var(--text-muted); }
+.src-label { color: var(--text-secondary); }
+.src-shape.tone-goal { color: var(--entity-goal-text); }
+.src-shape.tone-actor { color: var(--entity-actor-text); }
+.src-shape.tone-impact { color: var(--entity-impact-text); }
+.src-shape.tone-feature { color: var(--entity-feature-text); }
+.src-shape.tone-deliverable { color: var(--entity-deliverable-text); }
+.src-shape.tone-feedback { color: var(--entity-feedback-text); }
+.src-shape.tone-note { color: var(--entity-note-text); }
+.src-arrow.is-drives { color: var(--text-placeholder); }
+.src-arrow.is-blocks { color: var(--state-danger); }
+.src-arrow.is-handoff { color: var(--text-muted); }
+.src-arrow.is-signal { color: var(--entity-feedback-text); }
+
+.source-problems {
+  flex: none;
+  max-height: 136px;
+  overflow: auto;
+  border-bottom: 1px solid var(--line-default);
+}
+
+.source-problems[hidden] {
+  display: none;
+}
+
+.source-problem-list {
+  margin: 0;
+  padding: var(--space-4) 0;
+  list-style: none;
+}
+
+.source-problem {
+  display: grid;
+  grid-template-columns: 14px auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-8);
+  width: 100%;
+  padding: var(--space-6) var(--space-16);
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+}
+
+.source-problem:hover {
+  background: var(--bg-hover);
+}
+
+.source-problem .icon {
+  margin-top: 1px;
+}
+
+.source-problem.is-error .icon {
+  color: var(--state-danger);
+}
+
+.source-problem.is-warning .icon {
+  color: var(--state-warn);
+}
+
+.source-problem-line {
+  color: var(--text-primary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.source-status {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  height: 36px;
+  padding: 0 var(--space-16);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.source-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.source-sync-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+}
+
+.source-sync-mark.is-ok {
+  border-radius: var(--radius-full);
+  background: var(--state-success);
+  color: var(--text-inverse);
+}
+
+.source-sync-mark.is-ok .icon {
+  stroke-width: 2.4;
+}
+
+.source-sync-mark.is-error {
+  width: 14px;
+  height: 14px;
+  color: var(--state-danger);
+}
+
+.source-sync-mark.is-saving {
+  display: none;
+}
+
+.source-counts {
+  color: var(--text-muted);
+}

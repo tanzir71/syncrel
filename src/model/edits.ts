@@ -5,7 +5,7 @@
 
 import type { EntityType, FrameworkId } from "../domain/types";
 import { setFrontmatterValue } from "../format/frontmatter";
-import { addEdge, addNode, removeEdge, removeNode, setNodeLabel, setNodeType } from "../format/mermaid";
+import { addEdge, addNode, removeEdge, removeNode, setMapBlockText, setNodeLabel, setNodeType } from "../format/mermaid";
 import { addCardRow, parsePlanSource, removeCardRow, setCardCell } from "../format/plan";
 import { fromSource, toSource } from "../format/source";
 import type { MapBlock, PlanFile, RelationKind, SourceText } from "../format/types";
@@ -69,6 +69,20 @@ export const setCardValue = (id: string, column: string, value: string): PlanEdi
 /** Sets how the plan decides: the `framework:` line of the frontmatter, and nothing else. */
 export const setFramework = (framework: FrameworkId | "none"): PlanEdit =>
   edit((source, plan) => setFrontmatterValue(source, plan.frontmatter, "framework", framework));
+
+/**
+ * Replaces the Map block's text, as the source split writes it: the lines between the fences
+ * change and nothing else does.
+ */
+export const setMapText = (text: string): PlanEdit =>
+  edit((source, plan) => {
+    const map = mapOf(plan);
+    try {
+      return setMapBlockText(source, map, text);
+    } catch (error) {
+      throw new EditConflict(error instanceof Error ? error.message : String(error));
+    }
+  });
 
 /** Changes a card's type: the shape on its map line. */
 export const setCardType = (id: string, type: EntityType): PlanEdit =>

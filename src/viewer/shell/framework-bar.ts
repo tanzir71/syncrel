@@ -68,6 +68,17 @@ export const frameworkBar = (state: AppState): string => {
       ${none ? "" : `<button type="button" class="btn btn-ghost framework-how" data-action="how-it-works">${icon("help", { size: 14 })}<span>How it works</span></button>`}
       <span class="bar-divider" aria-hidden="true"></span>
       ${layoutMenu(state.layout)}
+      ${
+        state.lens === "map"
+          ? `<span class="bar-divider" aria-hidden="true"></span><button${attrs({
+              type: "button",
+              class: "source-toggle",
+              "data-action": "source",
+              "aria-pressed": String(state.sourceOpen),
+              title: "Show the map's Mermaid text beside it",
+            })}>${icon("code", { size: 14 })}<span>Source</span></button>`
+          : ""
+      }
     </div>
     <div class="legend" role="group" aria-label="Show card types">
       <span class="bar-label" aria-hidden="true">Show</span>

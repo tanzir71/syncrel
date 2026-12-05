@@ -42,9 +42,9 @@ describe("html helpers", () => {
 });
 
 describe("icons", () => {
-  it("has the 40 Figma icons plus help", () => {
-    expect(ICON_NAMES).toHaveLength(41);
-    expect(ICON_NAMES).toContain("help");
+  it("has the 40 Figma icons plus help, code and alert", () => {
+    expect(ICON_NAMES).toHaveLength(43);
+    expect(ICON_NAMES).toEqual(expect.arrayContaining(["help", "code", "alert"]));
     expect(new Set(ICON_NAMES).size).toBe(ICON_NAMES.length);
   });
 

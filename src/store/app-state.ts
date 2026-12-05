@@ -73,6 +73,8 @@ export interface AppState {
   history: { undo: number; redo: number };
   /** The person chose Start blank on an empty plan, so the first-run picker stays away. */
   startBlank: boolean;
+  /** The map is split with its Mermaid source. */
+  sourceOpen: boolean;
 }
 
 export const initialState = (patch: Partial<AppState> = {}): AppState => ({
@@ -89,6 +91,7 @@ export const initialState = (patch: Partial<AppState> = {}): AppState => ({
   lastType: "feature",
   history: { undo: 0, redo: 0 },
   startBlank: false,
+  sourceOpen: false,
   ...patch,
 });
 

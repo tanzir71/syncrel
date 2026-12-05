@@ -103,6 +103,8 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
   let source: AppState["source"] | undefined = memory ? memory.source : undefined;
   /** A start or fit waiting for the canvas to have a size. */
   let pending: "start" | "fit" | null = null;
+  /** Whether the source split was open at the last update: opening or closing it fits the map. */
+  let split: boolean | null = null;
   let focus: Rect | null = null;
   /** What is drawn: the plan's cards and links (free), or the score matrix. */
   let drawn: { graph: PlanGraph; layout: Layout; mode: MapLayout; hidden: AppState["hidden"]; selected: string | null } | null = null;
@@ -532,6 +534,14 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
     update(state) {
       const graph = state.graph;
       if (!graph) return;
+      // The canvas is about to change size: once it has, show the map as it opens, around the
+      // selected card (the score matrix fits whole).
+      if (split !== null && split !== state.sourceOpen) {
+        const top = [...rects.values()].sort((a, b) => a.y - b.y || a.x - b.x)[0] ?? null;
+        focus = (state.selected ? rects.get(state.selected) : undefined) ?? top;
+        pending = state.layout === "matrix" ? "fit" : "start";
+      }
+      split = state.sourceOpen;
       updateDock(dock, state);
       showFirstRun(state);
       // Only what the map shows matters: the sync pill changing doesn't redraw it.
