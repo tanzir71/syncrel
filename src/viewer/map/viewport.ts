@@ -12,6 +12,12 @@ export interface Size {
   height: number;
 }
 
+/** A box on the map: where the cards are. x and y default to 0. */
+export interface Bounds extends Size {
+  x?: number;
+  y?: number;
+}
+
 export interface Insets {
   top: number;
   right: number;
@@ -57,15 +63,52 @@ export const wheelPixels = (delta: number, deltaMode: number): number => (deltaM
 /** The zoom factor for a Ctrl+wheel or pinch: smooth for trackpads, a fair step for mouse wheels. */
 export const wheelZoomFactor = (deltaY: number, deltaMode: number): number => Math.exp(-Math.max(-100, Math.min(100, wheelPixels(deltaY, deltaMode))) * 0.0025);
 
+const roomIn = (frame: Size, insets: Insets): Size => ({
+  width: Math.max(1, frame.width - insets.left - insets.right),
+  height: Math.max(1, frame.height - insets.top - insets.bottom),
+});
+
+const fitZoom = (content: Bounds, room: Size): number =>
+  content.width > 0 && content.height > 0 ? clampZoom(Math.min(1, room.width / content.width, room.height / content.height)) : 1;
+
 /** Shows the whole plan, centred in the room left by `insets`, never larger than 100%. */
-export const fitView = (content: Size, frame: Size, insets: Insets = FIT_INSETS): Viewport => {
-  const room = { width: Math.max(1, frame.width - insets.left - insets.right), height: Math.max(1, frame.height - insets.top - insets.bottom) };
-  const zoom = content.width > 0 && content.height > 0 ? clampZoom(Math.min(1, room.width / content.width, room.height / content.height)) : 1;
+export const fitView = (content: Bounds, frame: Size, insets: Insets = FIT_INSETS): Viewport => {
+  const room = roomIn(frame, insets);
+  const zoom = fitZoom(content, room);
   return {
     zoom,
-    x: insets.left + (room.width - content.width * zoom) / 2,
-    y: insets.top + Math.max(0, (room.height - content.height * zoom) / 2),
+    x: insets.left + (room.width - content.width * zoom) / 2 - (content.x ?? 0) * zoom,
+    y: insets.top + Math.max(0, (room.height - content.height * zoom) / 2) - (content.y ?? 0) * zoom,
   };
+};
+
+/** A plan opens no smaller than this, so its cards stay readable; Fit shows the whole of it. */
+export const START_ZOOM_MIN = 0.9;
+
+/**
+ * Where a plan opens: the whole plan when it fits at a readable size; otherwise its top, centred
+ * on `focus` (the selected card, or the plan's first card) and kept in view.
+ */
+export const startView = (content: Bounds, frame: Size, focus: Bounds | null, insets: Insets = FIT_INSETS): Viewport => {
+  const room = roomIn(frame, insets);
+  const fitted = fitZoom(content, room);
+  if (fitted >= START_ZOOM_MIN) return fitView(content, frame, insets);
+  const zoom = START_ZOOM_MIN;
+  const left = content.x ?? 0;
+  const top = content.y ?? 0;
+  const keep = (value: number, low: number, high: number) => (low > high ? (low + high) / 2 : Math.min(high, Math.max(low, value)));
+  const focusX = focus ? (focus.x ?? 0) + focus.width / 2 : left + content.width / 2;
+  // Keep the plan's edges from pulling in past the insets.
+  const x = keep(frame.width / 2 - focusX * zoom, frame.width - insets.right - (left + content.width) * zoom, insets.left - left * zoom);
+  let y = insets.top - top * zoom;
+  if (focus) {
+    const focusBottom = ((focus.y ?? 0) + focus.height) * zoom + y;
+    if (focusBottom > frame.height - insets.bottom) {
+      const centred = frame.height / 2 - ((focus.y ?? 0) + focus.height / 2) * zoom;
+      y = keep(centred, frame.height - insets.bottom - (top + content.height) * zoom, insets.top - top * zoom);
+    }
+  }
+  return { zoom, x, y };
 };
 
 /** The zoom as people read it: "90%". */

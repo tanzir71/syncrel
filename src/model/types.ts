@@ -11,6 +11,7 @@ import type {
   Horizon,
   LogEntry,
   LogItem,
+  MapDirection,
   Phase,
   Question,
   RelationKind,
@@ -31,6 +32,7 @@ export type {
   Horizon,
   LogEntry,
   LogItem,
+  MapDirection,
   Phase,
   Question,
   RelationKind,
@@ -134,6 +136,8 @@ export interface PlanMeta {
   repo?: string;
   updated?: string;
   title?: string;
+  /** Which way the map flows, from its `flowchart` line. */
+  direction?: MapDirection;
 }
 
 /** Everything in a `.syncrel` folder, as one graph. */

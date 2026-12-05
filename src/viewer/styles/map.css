@@ -100,3 +100,114 @@
   background: var(--bg-hover);
   color: var(--text-primary);
 }
+
+/* ---------- Cards and edges (Figma 10:2, Edges 12:436) ---------- */
+
+.map-cards,
+.map-labels {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.map-card-slot {
+  position: absolute;
+  width: var(--card-w);
+}
+
+.map-edges {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.edge-line,
+.edge-end {
+  fill: none;
+  stroke-linejoin: round;
+}
+
+.edge-line {
+  stroke-width: 1.5;
+}
+
+.edge-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12;
+  pointer-events: stroke;
+  cursor: default;
+}
+
+.edge-drives .edge-line,
+.edge-drives .edge-end {
+  stroke: var(--text-placeholder);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.edge-blocks .edge-line,
+.edge-blocks .edge-end {
+  stroke: var(--state-danger);
+  stroke-width: 2;
+}
+
+.edge-blocks .edge-line {
+  stroke-dasharray: 6 4;
+}
+
+.edge-blocks .edge-end {
+  stroke-linecap: round;
+}
+
+.edge-signal .edge-line {
+  stroke: var(--entity-feedback-strong);
+  stroke-width: 2;
+  stroke-dasharray: 2 4;
+}
+
+.edge-signal .edge-end {
+  fill: var(--entity-feedback-strong);
+}
+
+.edge-handoff .edge-line {
+  stroke: var(--text-muted);
+  stroke-width: 2;
+}
+
+.edge-handoff .edge-end {
+  fill: var(--text-muted);
+}
+
+/* A hovered edge thickens a little, and its sentence shows beside the pointer. */
+.edge.is-hovered .edge-line {
+  stroke-width: 2.5;
+}
+
+.edge-drives.is-hovered .edge-line {
+  stroke: var(--text-muted);
+}
+
+.map-edge-label {
+  position: absolute;
+  pointer-events: none;
+}
+
+.edge-tip {
+  position: absolute;
+  z-index: 2;
+  max-width: 320px;
+  padding: 4px 8px;
+  background: var(--bg-inverse);
+  color: var(--text-inverse);
+  font-size: 12px;
+  line-height: 16px;
+  pointer-events: none;
+}
+
+.edge-tip[hidden] {
+  display: none;
+}

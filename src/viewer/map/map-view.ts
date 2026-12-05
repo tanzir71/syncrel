@@ -2,9 +2,13 @@
 // hold Space and drag anywhere, or scroll to move; Ctrl+scroll (or pinch) and the zoom control
 // at the bottom right zoom. The view keeps its place while the plan updates underneath it.
 
-import { layoutGraph } from "../../model/layout";
+import { CARD_WIDTH, type Layout, layoutGraph } from "../../model/layout";
+import type { PlanGraph } from "../../model/types";
 import type { AppState } from "../../store/app-state";
+import { zoomTier } from "../ui/entity-card";
 import { icon } from "../ui/icons";
+import type { Rect } from "./edges";
+import { boundsOf, drawCards, drawEdges, measureCards } from "./scene";
 import {
   IDENTITY,
   PAN_STEP,
@@ -12,6 +16,7 @@ import {
   fitView,
   gridFor,
   panBy,
+  startView,
   stepZoom,
   wheelPixels,
   wheelZoomFactor,
@@ -31,11 +36,8 @@ const MAP_HTML = `
   <div class="map-canvas" data-map-canvas tabindex="0" role="group" aria-label="Map" aria-describedby="map-help">
     <div class="map-world" data-map-world></div>
   </div>
+  <div class="edge-tip" role="tooltip" hidden></div>
   <p class="sr-only" id="map-help">Drag or use the arrow keys to move around. Plus and minus zoom, 0 goes back to 100%, and Shift+1 fits the plan.</p>
-  <div class="lens-placeholder map-placeholder" data-lens-view="map">
-    <h2 class="lens-placeholder-title">Map</h2>
-    <p>The map of your plan will show here.</p>
-  </div>
   <div class="zoom-control" role="group" aria-label="Zoom">
     <button type="button" class="zoom-button" data-zoom="out" aria-label="Zoom out" title="Zoom out">${icon("zoomOut", { size: 14 })}</button>
     <button type="button" class="zoom-level" data-zoom="reset" title="Back to 100%"></button>
@@ -60,11 +62,15 @@ export const createMapView = (memory: MapMemory | null = null): MapView => {
   const canvas = element.querySelector<HTMLElement>("[data-map-canvas]") as HTMLElement;
   const world = element.querySelector<HTMLElement>("[data-map-world]") as HTMLElement;
   const level = element.querySelector<HTMLElement>(".zoom-level") as HTMLElement;
+  const tip = element.querySelector<HTMLElement>(".edge-tip") as HTMLElement;
 
   let view: Viewport = memory?.view ?? IDENTITY;
-  let content = { width: 0, height: 0 };
+  let content: Rect = { x: 0, y: 0, width: 0, height: 0 };
   let source: AppState["source"] | undefined = memory ? memory.source : undefined;
-  let fitPending = memory === null;
+  /** A start or fit waiting for the canvas to have a size. */
+  let pending: "start" | "fit" | null = null;
+  let focus: Rect | null = null;
+  let drawn: { graph: PlanGraph; layout: Layout; hidden: AppState["hidden"]; selected: string | null } | null = null;
   let spaceHeld = false;
   let drag: { pointer: number; x: number; y: number } | null = null;
   let settleTimer: number | undefined;
@@ -77,6 +83,15 @@ export const createMapView = (memory: MapMemory | null = null): MapView => {
     window.clearTimeout(settleTimer);
     if (animate) settleTimer = window.setTimeout(() => canvas.classList.remove("is-animating"), 300);
     world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`;
+    // Semantic zoom: far away a card is a type bar, closer it gains its title, then everything.
+    const tier = zoomTier(CARD_WIDTH * view.zoom);
+    if (canvas.dataset.zoom !== tier) {
+      canvas.dataset.zoom = tier;
+      if (drawn) {
+        const rects = measureCards(world, drawn.layout);
+        drawEdges(world, drawn.graph, rects);
+      }
+    }
     const grid = gridFor(view);
     canvas.style.backgroundSize = `${grid.size}px ${grid.size}px`;
     canvas.style.backgroundPosition = `${grid.x}px ${grid.y}px`;
@@ -88,11 +103,22 @@ export const createMapView = (memory: MapMemory | null = null): MapView => {
   const fit = (animate = false): void => {
     const frame = size();
     if (frame.width === 0 || frame.height === 0) {
-      fitPending = true;
+      pending = "fit";
       return;
     }
-    fitPending = false;
+    pending = null;
     apply(fitView(content, frame), animate);
+  };
+
+  /** Where a plan opens: readable, at its top, centred on the selected card or the first card. */
+  const start = (): void => {
+    const frame = size();
+    if (frame.width === 0 || frame.height === 0) {
+      pending = "start";
+      return;
+    }
+    pending = null;
+    apply(startView(content, frame, focus));
   };
 
   const centre = () => {
@@ -129,6 +155,36 @@ export const createMapView = (memory: MapMemory | null = null): MapView => {
     },
     { passive: false },
   );
+
+  // Hovering an edge shows its sentence: "Usage-based billing blocks Linear-ready engineering export".
+  let hovered: SVGGElement | null = null;
+  const placeTip = (event: PointerEvent) => {
+    const box = element.getBoundingClientRect();
+    tip.style.left = `${event.clientX - box.left + 12}px`;
+    tip.style.top = `${event.clientY - box.top + 16}px`;
+  };
+  canvas.addEventListener("pointerover", (event) => {
+    const edge = (event.target as Element).closest?.<SVGGElement>("g.edge") ?? null;
+    if (edge === hovered) return;
+    hovered?.classList.remove("is-hovered");
+    hovered = edge;
+    if (!edge || drag) {
+      tip.hidden = true;
+      return;
+    }
+    edge.classList.add("is-hovered");
+    tip.textContent = edge.dataset.sentence ?? "";
+    tip.hidden = false;
+    placeTip(event);
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (hovered && !drag) placeTip(event);
+  });
+  canvas.addEventListener("pointerleave", () => {
+    hovered?.classList.remove("is-hovered");
+    hovered = null;
+    tip.hidden = true;
+  });
 
   canvas.addEventListener("pointerdown", (event) => {
     if (event.button !== 0 && event.button !== 1) return;
@@ -186,7 +242,8 @@ export const createMapView = (memory: MapMemory | null = null): MapView => {
   window.addEventListener("blur", onBlur);
 
   const resize = new ResizeObserver(() => {
-    if (fitPending) fit();
+    if (pending === "fit") fit();
+    else if (pending === "start") start();
   });
   resize.observe(canvas);
 
@@ -195,13 +252,22 @@ export const createMapView = (memory: MapMemory | null = null): MapView => {
   return {
     element,
     update(state) {
-      if (!state.graph) return;
-      const layout = layoutGraph(state.graph);
-      content = { width: layout.width, height: layout.height };
-      // A different plan starts fitted; the same plan keeps its place as it changes.
+      const graph = state.graph;
+      if (!graph) return;
+      // Only what the map shows matters: the sync pill changing doesn't redraw it.
+      if (drawn && drawn.graph === graph && drawn.hidden === state.hidden && drawn.selected === state.selected && state.source === source) return;
+      const layout = drawn?.graph === graph ? drawn.layout : layoutGraph(graph, graph.meta.direction);
+      drawn = { graph, layout, hidden: state.hidden, selected: state.selected };
+      drawCards(world, graph, layout, state.hidden, state.selected);
+      const rects = measureCards(world, layout);
+      drawEdges(world, graph, rects);
+      content = boundsOf(rects);
+      // A different plan opens at its start view; the same plan keeps its place as it changes.
       if (state.source !== source) {
         source = state.source;
-        fit();
+        const top = [...rects.values()].sort((a, b) => a.y - b.y || a.x - b.x)[0] ?? null;
+        focus = (state.selected ? rects.get(state.selected) : undefined) ?? top;
+        start();
       }
     },
     memory: () => ({ source: source ?? null, view }),

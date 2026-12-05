@@ -170,6 +170,7 @@ export const buildGraph = (files: PlanFiles): PlanGraph => {
       ...(plan.repo !== undefined ? { repo: plan.repo } : {}),
       ...(plan.updated !== undefined ? { updated: plan.updated } : {}),
       ...(plan.title !== undefined ? { title: plan.title } : {}),
+      ...(plan.map ? { direction: plan.map.direction } : {}),
     },
     cards,
     links,
