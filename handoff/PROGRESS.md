@@ -21,6 +21,18 @@ Until then every push still runs the tests, the build and the bundle check in th
 
 ## Entries
 
+### M1. Design system and gallery · 2026-12-05
+- Live: `/gallery/` once Pages is on (question 1). Locally: `npm run build && npm run preview`, then `/gallery/`.
+- What works now:
+  - Inter and Geist Mono are self-hosted (Latin only). `tokens.css` is copied as is; `base.css` adds square corners, no italics anywhere, a 2px ink focus ring, quiet scrollbars and reduced motion.
+  - The icons come straight from the Figma components (40 icons plus help). Note: Figma draws them with a 1.8 stroke, not the 1.25 in DESIGN.md; the code follows Figma and the exported screens, and the width is one constant (`ICON_STROKE`) if you want it lighter.
+  - Glyph, status, score meter and chip, the entity card (seven types, Default and Selected, three zoom tiers), button, edge label, lens tab, type filter, avatar, agent avatar and kbd, each built from the exact Figma values.
+  - `/gallery/` shows the foundations (swatches read from `tokens.css`, type, space, elevation, motion) and every component and state. It contains no italic text.
+  - 33 new unit tests render each component and check its structure, labels and ARIA (165 tests in total).
+- Screenshots: progress/M1/gallery.png
+- Commits: bb16f31..1b7fd5b
+- Blocked or deferred: none in M1. M0.3 and M0.4 still wait for question 1.
+
 ### M0. Live pipeline · 2026-12-05
 - Live: not yet. GitHub Pages cannot be turned on while the repo is private on the free plan (question 1 above). Locally: `npm run build && npm run preview`, then `/app/` and `/gallery/`.
 - What works now:
