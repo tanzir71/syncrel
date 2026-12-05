@@ -336,26 +336,218 @@
   tab-size: 2;
 }
 
+/* Diagrams (screen 17, Figma 65:5010): a box with its kind, title and a Diagram / Mermaid
+   switch, then the drawing or the text, and a line about where it lives. */
 .spec-diagram {
   display: flex;
   flex-direction: column;
-  gap: 8px;
   margin: 0;
+  border: 1px solid var(--line-default);
+  background: var(--bg-panel);
 }
 
 .spec-diagram-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 43px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--bg-canvas);
+}
+
+.spec-diagram-kind {
+  flex: none;
+  padding: 1px 5px;
+  border: 1px solid var(--line-default);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.spec-diagram-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  scroll-margin-top: 24px;
+}
+
+.spec-diagram-title:focus {
+  outline: none;
+}
+
+.spec-diagram-title:focus-visible {
+  outline: 2px solid var(--selection-outline);
+  outline-offset: 2px;
+}
+
+.spec-toggle {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border: 1px solid var(--line-default);
+  background: var(--bg-panel);
+}
+
+.spec-toggle-option {
+  padding: 2px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.spec-toggle-option:hover {
+  color: var(--text-primary);
+}
+
+.spec-toggle-option[aria-pressed="true"] {
+  background: var(--bg-inverse);
+  color: var(--text-inverse);
+}
+
+.spec-diagram-canvas {
+  display: flex;
+  justify-content: center;
+  min-height: 120px;
+  padding: 16px;
+  overflow-x: auto;
+}
+
+.spec-diagram-canvas[hidden],
+.spec-diagram-source[hidden],
+.spec-diagram-foot[hidden] {
+  display: none;
+}
+
+.spec-diagram-canvas svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Corners are square in the drawings too, and nothing in them casts a shadow. */
+.spec-diagram-canvas svg rect {
+  rx: 0;
+  ry: 0;
+}
+
+/* Mermaid's own styles are scoped to the drawing's id, so only !important wins here. */
+.spec-diagram-canvas svg * {
+  filter: none !important;
+}
+
+.spec-diagram-wait {
+  align-self: center;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.spec-diagram-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  align-self: center;
+  margin: 0;
+  color: var(--state-danger);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.spec-diagram-error .icon {
+  flex: none;
+  margin-top: 1px;
+}
+
+.spec-diagram-source {
+  margin: 0;
+  padding: 14px 16px;
+  overflow-x: auto;
+  background: var(--bg-canvas);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 20px;
+  tab-size: 2;
+}
+
+.spec-diagram-foot {
+  margin: 0;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.spec-diagram-source + .spec-diagram-foot,
+.spec-diagram-source + .spec-diagram-foot + .spec-diagram-foot {
+  border-top: 0;
+}
+
+/* Add a diagram: a quiet button under the document; its menu opens upward. */
+.spec-add-diagram {
+  margin-top: 18px;
+}
+
+.spec-add {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
   color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.spec-add:hover {
+  color: var(--text-primary);
+}
+
+.spec-add-plus {
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.spec-diagram-menu {
+  top: auto;
+  bottom: calc(100% + 4px);
+  width: 300px;
+  padding: 6px 0;
+}
+
+.spec-diagram-choice {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  height: auto;
+  padding: 6px 12px;
+}
+
+.spec-choice-name {
   font-size: 12px;
   font-weight: 500;
   line-height: 16px;
 }
 
-.spec-diagram-kind {
+.spec-choice-what {
   color: var(--text-muted);
-  font-weight: 400;
+  font-size: 12px;
+  line-height: 16px;
 }
 
 /* Reader poll: the results the agent wrote. */

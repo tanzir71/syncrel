@@ -17,6 +17,8 @@ import { type InspectorView, createInspectorView } from "../inspector/inspector-
 import { type FieldsView, createFieldsView } from "../fields/fields-view";
 import { type RoadmapView, createRoadmapView } from "../roadmap/roadmap-view";
 import { type SpecView, createSpecView } from "../spec/spec-view";
+import { drawDiagram } from "../spec/diagrams";
+import { appendSpecDiagram } from "../../format/spec";
 import { SHARED_KEY } from "../outline/tree";
 import { type SourcePanel, createSourcePanel } from "../map/source-view";
 import { type NewLink } from "../../model/edits";
@@ -364,6 +366,8 @@ export interface ShellActions {
   canEditFolders: boolean;
   /** Writes an edit to plan.md; resolves true once the plan has it. Without it, nothing is written. */
   edit?(edit: PlanEdit): Promise<boolean>;
+  /** Writes an edit to another plan file, such as a spec. Not part of Undo, which follows plan.md. */
+  editFile?(path: string, edit: PlanEdit): Promise<boolean>;
   /** Tries the edit that did not save again. */
   retryEdit?(): void;
   undo?(): void;
@@ -519,6 +523,8 @@ export const mountShell = (
     }),
     spec: createSpecView({
       select,
+      draw: drawDiagram,
+      addDiagram: (path, kind) => (actions.editFile ? actions.editFile(path, (text: string) => appendSpecDiagram(text, kind)) : Promise.resolve(false)),
       copyText: async (text) => {
         try {
           await navigator.clipboard.writeText(text);

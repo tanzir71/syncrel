@@ -4,10 +4,13 @@
 
 import { writeFrontmatter } from "../../format/frontmatter";
 import { parseMarkdown } from "../../format/markdown";
+import { DIAGRAM_KINDS, type DiagramKind } from "../../format/spec";
 import { traceCard } from "../../model/trace";
 import type { Card, PlanGraph, Spec } from "../../model/types";
 import type { AppState } from "../../store/app-state";
 import { linksOf, sourceLineOf, sourceWhen } from "../inspector/inspector";
+import { isEditable } from "../shell/banner";
+import { closeMenu, closeMenuWithin, toggleMenu } from "../shell/menu";
 import { ENTITY_META } from "../ui/entity";
 import { quote } from "../ui/entity-card";
 import { glyph } from "../ui/glyph";
@@ -15,6 +18,7 @@ import { attrs, cx, esc } from "../ui/html";
 import { icon } from "../ui/icons";
 import { scoreChip } from "../ui/score";
 import { statusBadge } from "../ui/status";
+import type { DrawResult } from "./diagrams";
 import { type OutlineEntry, specDocument } from "./markdown-html";
 
 export interface SpecActions {
@@ -24,7 +28,38 @@ export interface SpecActions {
   copyText(text: string): Promise<boolean>;
   /** Saves a file to the person's downloads. */
   download(name: string, text: string): void;
+  /** Draws Mermaid text. Without it, diagrams show their text. */
+  draw?(text: string): Promise<DrawResult>;
+  /** Appends a diagram of a kind to a spec file; resolves whether it was saved. */
+  addDiagram?(path: string, kind: DiagramKind): Promise<boolean>;
 }
+
+/** "Add a diagram" names each kind by what it shows (screen 17). */
+export const DIAGRAM_CHOICES: Record<DiagramKind, { name: string; what: string }> = {
+  flow: { name: "Flow", what: "Steps and decisions" },
+  sequence: { name: "Sequence", what: "Who talks to whom, in order" },
+  entity: { name: "Entity relationship", what: "What is stored and how it links" },
+  state: { name: "State", what: "The states a thing moves through" },
+  timeline: { name: "Timeline", what: "Work laid out over weeks" },
+};
+
+const addDiagramHtml = (): string =>
+  `<div class="menu-anchor spec-add-diagram" data-edit>
+    <button${attrs({
+      type: "button",
+      class: "spec-add",
+      "data-spec-menu": "diagram",
+      "aria-haspopup": "menu",
+      "aria-expanded": "false",
+      "aria-controls": "spec-diagram-menu",
+    })}><span class="spec-add-plus" aria-hidden="true">+</span><span>Add a diagram</span></button>
+    <div class="menu spec-diagram-menu" id="spec-diagram-menu" role="menu" aria-label="Add a diagram" hidden>${DIAGRAM_KINDS.map(
+      (kind) =>
+        `<button type="button" class="menu-item spec-diagram-choice" role="menuitem" data-add-diagram="${kind}"><span class="spec-choice-name">${esc(
+          DIAGRAM_CHOICES[kind].name,
+        )}</span> <span class="spec-choice-what">${esc(DIAGRAM_CHOICES[kind].what)}</span></button>`,
+    ).join("")}</div>
+  </div>`;
 
 export interface SpecView {
   element: HTMLElement;
@@ -203,6 +238,10 @@ export const createSpecView = (actions: SpecActions): SpecView => {
   let copied = false;
   /** After a jump from the outline, that section stays current until the person scrolls. */
   let pinned = false;
+  /** Diagram or Mermaid, per diagram (by spec path and line); Diagram when not set. */
+  const views = new Map<string, "diagram" | "mermaid">();
+  /** Drawings by their Mermaid text, so a re-render doesn't draw again. */
+  const drawings = new Map<string, Promise<DrawResult>>();
   let copiedTimer = 0;
 
   const shownCard = (): { card: Card; spec: Spec | null; graph: PlanGraph } | null => {
@@ -254,14 +293,54 @@ export const createSpecView = (actions: SpecActions): SpecView => {
     const doc = spec ? specDocument(parseMarkdown(spec.body, spec.bodyLine)) : { html: noSpecHtml(card), outline: [] };
     entries = doc.outline;
     if (!entries.some((entry) => entry.id === current)) current = entries[0]?.id ?? null;
+    closeMenuWithin(sheet);
+    const adding = spec && actions.addDiagram && isEditable(state) ? addDiagramHtml() : "";
     sheet.innerHTML = `<header class="spec-head">
         ${kicker(card, spec)}
         <h1 class="spec-title" id="spec-title">${esc(spec?.title ?? card.label)}</h1>
         ${metaHtml(card, spec, state, graph)}
       </header>
-      <div class="spec-body">${doc.html}</div>`;
+      <div class="spec-body">${doc.html}</div>${adding}`;
     renderOutline();
     renderContext();
+    showDiagrams();
+  };
+
+  const diagramKey = (figure: HTMLElement): string => `${shownCard()?.spec?.path ?? ""}:${figure.dataset.diagram ?? ""}`;
+
+  /** Shows each diagram as its drawing or its text, and draws the ones not drawn yet. */
+  const showDiagrams = () => {
+    for (const figure of sheet.querySelectorAll<HTMLElement>("[data-diagram]")) {
+      const view = actions.draw ? (views.get(diagramKey(figure)) ?? "diagram") : "mermaid";
+      figure.dataset.view = view;
+      for (const option of figure.querySelectorAll<HTMLElement>("[data-diagram-view]")) option.setAttribute("aria-pressed", String(option.dataset.diagramView === view));
+      (figure.querySelector("[data-diagram-canvas]") as HTMLElement).hidden = view !== "diagram";
+      (figure.querySelector("[data-diagram-source]") as HTMLElement).hidden = view !== "mermaid";
+      for (const foot of figure.querySelectorAll<HTMLElement>("[data-foot]")) foot.hidden = foot.dataset.foot !== view;
+      if (view === "diagram") void drawInto(figure);
+    }
+  };
+
+  const drawInto = async (figure: HTMLElement) => {
+    const canvas = figure.querySelector<HTMLElement>("[data-diagram-canvas]");
+    const text = figure.querySelector("[data-diagram-source]")?.textContent ?? "";
+    if (!canvas || !actions.draw || canvas.dataset.drawn === text) return;
+    let drawing = drawings.get(text);
+    if (!drawing) {
+      drawing = actions.draw(text);
+      drawings.set(text, drawing);
+    }
+    const result = await drawing;
+    if (!canvas.isConnected || figure.querySelector("[data-diagram-source]")?.textContent !== text) return;
+    canvas.dataset.drawn = text;
+    if ("svg" in result) {
+      canvas.innerHTML = result.svg;
+      canvas.classList.remove("has-error");
+    } else {
+      drawings.delete(text);
+      canvas.classList.add("has-error");
+      canvas.innerHTML = `<p class="spec-diagram-error">${icon("alert", { size: 14 })}<span>Mermaid couldn't draw this: ${esc(result.error)} Switch to Mermaid to see the text.</span></p>`;
+    }
   };
 
   /** The section at the top of the scrolled document is the current one. */
@@ -295,7 +374,9 @@ export const createSpecView = (actions: SpecActions): SpecView => {
     const target = sheet.querySelector<HTMLElement>(`#${CSS.escape(id)}`);
     if (!target) return;
     const smooth = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    target.scrollIntoView?.({ behavior: smooth ? "smooth" : "auto", block: "start" });
+    // Scroll the document column only: scrollIntoView would also shift the workspace around it.
+    const top = target.getBoundingClientRect().top - scroll.getBoundingClientRect().top + scroll.scrollTop - 24;
+    scroll.scrollTo?.({ top: Math.max(0, top), behavior: smooth ? "smooth" : "auto" });
     target.focus({ preventScroll: true });
     current = id;
     pinned = true;
@@ -304,6 +385,34 @@ export const createSpecView = (actions: SpecActions): SpecView => {
 
   element.addEventListener("click", (event) => {
     const target = event.target as HTMLElement;
+    const toggle = target.closest<HTMLElement>("[data-diagram-view]");
+    const figure = toggle?.closest<HTMLElement>("[data-diagram]");
+    if (toggle && figure) {
+      views.set(diagramKey(figure), toggle.dataset.diagramView === "mermaid" ? "mermaid" : "diagram");
+      showDiagrams();
+      return;
+    }
+    const menu = target.closest<HTMLElement>("[data-spec-menu]");
+    if (menu) {
+      toggleMenu(menu, event.detail === 0);
+      return;
+    }
+    const kind = target.closest<HTMLElement>("[data-add-diagram]")?.dataset.addDiagram as DiagramKind | undefined;
+    if (kind) {
+      closeMenu();
+      const path = shownCard()?.spec?.path;
+      if (!path || !actions.addDiagram) return;
+      const before = sheet.querySelectorAll("[data-diagram]").length;
+      void actions.addDiagram(path, kind).then((saved) => {
+        if (!saved) return;
+        // Show the new diagram: the last one, under its own heading.
+        const figures = sheet.querySelectorAll<HTMLElement>("[data-diagram]");
+        const added = figures.length > before ? figures[figures.length - 1] : null;
+        const title = added?.querySelector<HTMLElement>("h2.spec-diagram-title");
+        if (title) jump(title.id);
+      });
+      return;
+    }
     const jumpTo = target.closest<HTMLElement>("[data-spec-jump]");
     if (jumpTo?.dataset.specJump) {
       jump(jumpTo.dataset.specJump);

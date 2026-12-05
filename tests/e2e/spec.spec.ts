@@ -52,3 +52,38 @@ test("other specs open from the outline and the links, and S opens the selected 
   await outline(page).getByRole("button", { name: /Inline spec polls/ }).click();
   await expect(sheet.locator(".spec-title")).toHaveText("Inline spec polls");
 });
+
+test("diagrams load Mermaid only when a spec shows one, switch to their text, and can be added", async ({ page }) => {
+  const mermaidRequests: string[] = [];
+  page.on("request", (request) => {
+    if (/mermaid/i.test(request.url())) mermaidRequests.push(request.url());
+  });
+  await page.goto("/app/?example=q3-product-strategy&card=F1");
+  await expect(page.locator(".map-canvas")).toBeVisible();
+  expect(mermaidRequests).toEqual([]);
+
+  await page.getByRole("tablist", { name: "Views of the plan" }).getByRole("tab", { name: /^Spec/ }).click();
+  const diagrams = page.locator(".spec-diagram");
+  await expect(diagrams).toHaveCount(2);
+  await expect(diagrams.locator("[data-diagram-canvas] svg")).toHaveCount(2, { timeout: 20_000 });
+  expect(mermaidRequests.length).toBeGreaterThan(0);
+  await expect(diagrams.first().getByRole("img", { name: "Sequence diagram: How a usage event becomes an invoice line" })).toContainText("Sends each billable event");
+
+  const stored = diagrams.nth(1);
+  await stored.getByRole("button", { name: "Mermaid" }).click();
+  await expect(stored.getByRole("button", { name: "Mermaid" })).toHaveAttribute("aria-pressed", "true");
+  await expect(stored.locator("pre")).toContainText("WORKSPACE ||--o{ USAGE_EVENT : records");
+  await expect(stored).toContainText("Your agent edits this text.");
+
+  // The example plan can be changed in this tab: add a flow diagram from the keyboard.
+  await page.getByRole("button", { name: "Add a diagram" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu", { name: "Add a diagram" })).toBeVisible();
+  await page.getByRole("menuitem", { name: /^Flow/ }).click();
+  await expect(diagrams).toHaveCount(3);
+  const added = diagrams.nth(2);
+  await expect(added.locator(".spec-diagram-kind")).toHaveText("Flow");
+  await expect(added.getByRole("heading", { name: "Steps and decisions" })).toBeFocused();
+  await expect(added.locator("[data-diagram-canvas] svg")).toHaveCount(1, { timeout: 20_000 });
+  await expect(page.getByRole("navigation", { name: "Spec outline" }).getByRole("button", { name: "Steps and decisions" })).toHaveAttribute("aria-current", "location");
+});

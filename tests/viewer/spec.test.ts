@@ -13,12 +13,24 @@ const SPEC = readFileSync(`${DIR}/specs/SR-14-usage-billing.md`, "utf8");
 const LOG = readFileSync(`${DIR}/log.md`, "utf8");
 const text = (element: Element | null) => (element?.textContent ?? "").replace(/\s+/g, " ").trim();
 
-const setup = (selected: string | null = "F1", files: Record<string, string> = { "plan.md": PLAN, "specs/SR-14-usage-billing.md": SPEC, "log.md": LOG }) => {
-  const actions = { select: vi.fn(), copyText: vi.fn(async () => true), download: vi.fn() };
+const FILES = { "plan.md": PLAN, "specs/SR-14-usage-billing.md": SPEC, "log.md": LOG };
+
+/** A stand-in for Mermaid: it "draws" every diagram but the entity one, which it can't read. */
+const fakeDraw = async (source: string) =>
+  source.startsWith("erDiagram") ? { error: "Parse error on line 2." } : { svg: `<svg data-drawn="${source.split("\n")[0]}"></svg>` };
+
+const setup = (selected: string | null = "F1", files: Record<string, string> = FILES, readOnly = false) => {
+  const actions = {
+    select: vi.fn(),
+    copyText: vi.fn(async () => true),
+    download: vi.fn(),
+    draw: vi.fn(fakeDraw),
+    addDiagram: vi.fn(async () => true),
+  };
   const view = createSpecView(actions);
   document.body.replaceChildren(view.element);
   const graph = graphFromFolder(files);
-  view.update(initialState({ graph, source: { kind: "example", readOnly: false }, lens: "spec", selected }));
+  view.update(initialState({ graph, source: { kind: "example", readOnly }, lens: "spec", selected }));
   const $ = (selector: string) => view.element.querySelector<HTMLElement>(selector) as HTMLElement;
   const $$ = (selector: string) => [...view.element.querySelectorAll<HTMLElement>(selector)];
   return { view, actions, graph, $, $$ };
@@ -83,6 +95,44 @@ describe("the spec lens", () => {
     expect($$(".spec-files-list li").map(text)).toEqual(["specs/SR-14-usage-billing.md", "plan.md, line 19", "log.md"]);
     expect($$(".spec-check").length).toBe(3);
     expect($$(".spec-diagram").length).toBe(2);
+  });
+
+  it("draws each diagram under its heading, and switches it to its Mermaid text", async () => {
+    const { $, $$, actions } = setup();
+    const [sequence, stored] = $$(".spec-diagram");
+    expect(text(sequence.querySelector(".spec-diagram-head"))).toBe("Sequence How a usage event becomes an invoice line DiagramMermaid");
+    expect(sequence.querySelector("h2.spec-diagram-title")?.id).toBe("spec-how-a-usage-event-becomes-an-invoice-line");
+    expect(text(stored.querySelector(".spec-diagram-kind"))).toBe("Data");
+    await vi.waitFor(() => expect(sequence.querySelector("svg[data-drawn]")?.getAttribute("data-drawn")).toBe("sequenceDiagram"));
+    expect(sequence.querySelector("[data-diagram-canvas]")?.getAttribute("aria-label")).toBe("Sequence diagram: How a usage event becomes an invoice line");
+    await vi.waitFor(() =>
+      expect(text(stored.querySelector(".spec-diagram-error"))).toBe("Mermaid couldn't draw this: Parse error on line 2. Switch to Mermaid to see the text."),
+    );
+    expect(actions.draw).toHaveBeenCalledTimes(2);
+
+    stored.querySelector<HTMLElement>('[data-diagram-view="mermaid"]')?.click();
+    const shown = $$(".spec-diagram")[1];
+    expect(shown.querySelector<HTMLElement>("[data-diagram-source]")?.hidden).toBe(false);
+    expect(shown.querySelector<HTMLElement>("[data-diagram-canvas]")?.hidden).toBe(true);
+    expect(shown.querySelector('[data-diagram-view="mermaid"]')?.getAttribute("aria-pressed")).toBe("true");
+    expect(text(shown.querySelector(".spec-diagram-source"))).toMatch(/^erDiagram WORKSPACE \|\|--o\{ USAGE_EVENT : records/);
+    expect(text(shown.querySelector(".spec-diagram-foot:not([hidden])"))).toBe("Your agent edits this text. Switch to Diagram to read it as boxes and lines.");
+    expect($(".spec-diagram .spec-diagram-foot:not([hidden])").textContent).toBe("Written as Mermaid in this spec, so it also renders on GitHub.");
+  });
+
+  it("adds a diagram of the chosen kind to the spec file, only when the plan can be edited", () => {
+    const { $, $$, actions } = setup();
+    expect($$(".spec-diagram-choice").map(text)).toEqual([
+      "Flow Steps and decisions",
+      "Sequence Who talks to whom, in order",
+      "Entity relationship What is stored and how it links",
+      "State The states a thing moves through",
+      "Timeline Work laid out over weeks",
+    ]);
+    $('[data-add-diagram="state"]').click();
+    expect(actions.addDiagram).toHaveBeenCalledWith("specs/SR-14-usage-billing.md", "state");
+    expect(setup("F1", FILES, true).$(".spec-add")).toBeNull();
+    expect(setup("F4").$(".spec-add")).toBeNull();
   });
 
   it("copies the path and exports the file as it is", async () => {

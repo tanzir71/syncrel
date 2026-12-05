@@ -6,7 +6,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 
 ```
 Current milestone: M7
-Last completed task: M7.1
+Last completed task: M7.2
 Live site: https://tanzir71.github.io/syncrel/app/
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
 Blocked tasks: none
@@ -190,12 +190,12 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
 
 ## M7. Spec and Progress lenses
 
-- [x] **M7.1** Spec (`04-spec.png`):
+- [x] **M7.1** Spec (`04-spec.png`): `7522d09`
   - the document as a 736px sheet with 48px margins, rendered from `specs/*.md` by the markdown subset renderer;
   - an outline on the left;
   - on the right, "Why this exists" (the trace chain), linked cards, and "This spec is a file in your repo" with its paths;
   - poll blocks shown read-only.
-- [ ] **M7.2** Diagrams in specs (`17-spec-diagrams.png`):
+- [x] **M7.2** Diagrams in specs (`17-spec-diagrams.png`):
   - lazy-load `mermaid` only when a spec has a mermaid block;
   - a Diagram and Mermaid toggle per block;
   - "Add a diagram" (Flow, Sequence, Entity relationship, State, Timeline) inserts a template block;

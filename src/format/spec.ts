@@ -128,3 +128,73 @@ export const writeNewSpec = (spec: { id: string; card: string; title: string; st
     "## Done when",
     "",
   ].join("\n");
+
+// ---------- Diagrams ----------
+
+/** The kinds of diagram "Add a diagram" offers (screen 17). */
+export type DiagramKind = "flow" | "sequence" | "entity" | "state" | "timeline";
+
+export const DIAGRAM_KINDS: readonly DiagramKind[] = ["flow", "sequence", "entity", "state", "timeline"];
+
+/** What a Mermaid block draws, from its first line; null for a kind outside the five. */
+export const diagramKindOf = (mermaid: string): DiagramKind | null => {
+  const lines = mermaid.split(/\r?\n/).map((line) => line.trim());
+  let index = 0;
+  // Skip a `---` config block and `%%` comments before the diagram's keyword.
+  if (lines[0] === "---") {
+    const end = lines.indexOf("---", 1);
+    index = end === -1 ? lines.length : end + 1;
+  }
+  const first = lines.slice(index).find((line) => line !== "" && !line.startsWith("%%")) ?? "";
+  const keyword = first.split(/\s+/)[0];
+  if (keyword === "flowchart" || keyword === "graph") return "flow";
+  if (keyword === "sequenceDiagram") return "sequence";
+  if (keyword === "erDiagram") return "entity";
+  if (keyword === "stateDiagram" || keyword === "stateDiagram-v2") return "state";
+  if (keyword === "gantt" || keyword === "timeline") return "timeline";
+  return null;
+};
+
+const isoDate = (date: Date): string =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+/** A heading and a small Mermaid example of each kind, for the person or the agent to fill in. */
+export const diagramTemplate = (kind: DiagramKind, today: Date = new Date()): { heading: string; mermaid: string[] } => {
+  switch (kind) {
+    case "flow":
+      return {
+        heading: "Steps and decisions",
+        mermaid: ["flowchart TD", "  Start([Request comes in]) --> Check{Is it valid?}", "  Check -->|Yes| Do[Handle it]", "  Check -->|No| Stop([Say why])"],
+      };
+    case "sequence":
+      return {
+        heading: "Who talks to whom",
+        mermaid: ["sequenceDiagram", "  participant Person", "  participant App", "  participant Service", "  Person->>App: Asks for something", "  App->>Service: Passes it on", "  Service-->>App: Answers", "  App-->>Person: Shows the answer"],
+      };
+    case "entity":
+      return {
+        heading: "What is stored",
+        mermaid: ["erDiagram", "  ACCOUNT ||--o{ PROJECT : owns", "  PROJECT ||--|{ TASK : contains", "  PERSON ||--o{ TASK : does"],
+      };
+    case "state":
+      return {
+        heading: "The states it moves through",
+        mermaid: ["stateDiagram-v2", "  [*] --> Draft", "  Draft --> InReview: Sent for review", "  InReview --> Draft: Changes asked", "  InReview --> Done: Approved", "  Done --> [*]"],
+      };
+    case "timeline":
+      return {
+        heading: "Work over the weeks",
+        mermaid: ["gantt", "  dateFormat YYYY-MM-DD", "  section Build", `  First part :first, ${isoDate(today)}, 7d`, "  Second part :second, after first, 14d", "  section Ship", "  Release :after second, 3d"],
+      };
+  }
+};
+
+/** Appends a diagram of a kind, under its own heading, to the end of a spec. Nothing else changes. */
+export const appendSpecDiagram = (text: string, kind: DiagramKind, today: Date = new Date()): string => {
+  const { heading, mermaid } = diagramTemplate(kind, today);
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const block = [`## ${heading}`, "", "```mermaid", ...mermaid, "```", ""].join(eol);
+  if (text === "") return block;
+  const trimmed = text.replace(/(\r?\n)*$/, "");
+  return `${trimmed}${eol}${eol}${block}`;
+};

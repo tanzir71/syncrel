@@ -3,6 +3,7 @@
 // ```poll blocks show the results the agent wrote, read-only (README: no voting without a server).
 
 import { type Inline, type MarkdownBlock, type Poll, inlineText, parseInline, parsePoll, pollAgreement } from "../../format/markdown";
+import { type DiagramKind, diagramKindOf } from "../../format/spec";
 import { attrs, cx, esc } from "../ui/html";
 import { icon } from "../ui/icons";
 
@@ -128,16 +129,45 @@ export const pollHtml = (poll: Poll, id: string): string => {
     </section>`;
 };
 
-/** A fenced block in the spec. Diagrams show their Mermaid source until M7.2 draws them. */
-const codeHtml = (block: Extract<MarkdownBlock, { kind: "code" }>): string => {
-  if (block.lang === "mermaid") {
-    return `<figure class="spec-diagram" data-diagram-line="${block.line}">
-        <figcaption class="spec-diagram-head">${icon("code", { size: 14 })}<span>Diagram</span><span class="spec-diagram-kind">· Mermaid</span></figcaption>
-        <pre class="spec-code"><code>${esc(block.text)}</code></pre>
-      </figure>`;
-  }
-  return `<pre class="spec-code"${block.lang ? ` data-lang="${esc(block.lang)}"` : ""}><code>${esc(block.text)}</code></pre>`;
+/** The tag on a diagram's box (screen 17). */
+export const DIAGRAM_LABELS: Record<DiagramKind, string> = {
+  flow: "Flow",
+  sequence: "Sequence",
+  entity: "Data",
+  state: "State",
+  timeline: "Timeline",
 };
+
+/**
+ * A Mermaid block as a box: its kind, its title (the heading above it, when there is one), a
+ * Diagram and Mermaid switch, then the drawing or the text. The spec view draws it.
+ */
+export const diagramHtml = (block: Extract<MarkdownBlock, { kind: "code" }>, heading: { id: string; text: string } | null): string => {
+  const kind = diagramKindOf(block.text);
+  const label = kind ? DIAGRAM_LABELS[kind] : "Diagram";
+  const title = heading ? inlineText(heading.text) : `${label} diagram`;
+  const titleHtml = heading
+    ? `<h2 class="spec-diagram-title" id="${esc(heading.id)}" tabindex="-1">${inline(heading.text)}</h2>`
+    : `<span class="spec-diagram-title">${esc(title)}</span>`;
+  const option = (view: "diagram" | "mermaid", words: string) =>
+    `<button${attrs({ type: "button", class: "spec-toggle-option", "data-diagram-view": view, "aria-pressed": String(view === "diagram") })}>${words}</button>`;
+  return `<figure class="spec-diagram" data-diagram="${block.line}" data-view="diagram">
+      <div class="spec-diagram-head">
+        <span class="spec-diagram-kind">${esc(label)}</span>
+        ${titleHtml}
+        <div class="spec-toggle" role="group" aria-label="${esc(`Show ${title} as`)}">${option("diagram", "Diagram")}${option("mermaid", "Mermaid")}</div>
+      </div>
+      <div class="spec-diagram-canvas" data-diagram-canvas role="img" aria-label="${esc(`${label} diagram: ${title}`)}"><p class="spec-diagram-wait">Drawing the diagram…</p></div>
+      <pre class="spec-diagram-source" data-diagram-source hidden><code>${esc(block.text)}</code></pre>
+      <p class="spec-diagram-foot" data-foot="diagram">Written as Mermaid in this spec, so it also renders on GitHub.</p>
+      <p class="spec-diagram-foot" data-foot="mermaid" hidden>Your agent edits this text. Switch to Diagram to read it as boxes and lines.</p>
+    </figure>`;
+};
+
+const codeHtml = (block: Extract<MarkdownBlock, { kind: "code" }>): string =>
+  block.lang === "mermaid"
+    ? diagramHtml(block, null)
+    : `<pre class="spec-code"${block.lang ? ` data-lang="${esc(block.lang)}"` : ""}><code>${esc(block.text)}</code></pre>`;
 
 const pollTitle = (poll: Poll): string => `Poll · ${poll.question || "untitled"}`;
 
@@ -149,13 +179,21 @@ export const specDocument = (blocks: MarkdownBlock[]): SpecDocument => {
   const taken = new Set<string>();
   const outline: OutlineEntry[] = [];
   const titleIndex = blocks.findIndex((block) => block.kind === "heading" && block.level === 1);
+  const folded = new Set<number>();
   const parts = blocks.map((block, index) => {
+    if (folded.has(index)) return "";
     switch (block.kind) {
       case "heading": {
         if (index === titleIndex) return "";
         if (block.level <= 2) {
           const id = sectionId(block.text, taken);
           outline.push({ id, label: inlineText(block.text), kind: "section" });
+          // A heading straight above a diagram becomes the diagram's title (screen 17).
+          const next = blocks[index + 1];
+          if (next?.kind === "code" && next.lang === "mermaid") {
+            folded.add(index + 1);
+            return diagramHtml(next, { id, text: block.text });
+          }
           return `<h2 class="spec-h2" id="${id}" tabindex="-1">${inline(block.text)}</h2>`;
         }
         return `<h3 class="${cx("spec-h3", block.level > 3 && "is-small")}">${inline(block.text)}</h3>`;

@@ -249,6 +249,26 @@ export const startViewer = (element: HTMLElement): Viewer => {
   };
 
   const edit = (planEdit: PlanEdit): Promise<boolean> => write(() => planEdit, "edit");
+
+  /** Writes an edit to another file of the plan, such as a spec, then shows the plan as written. */
+  const editFile = (path: string, fileEdit: PlanEdit): Promise<boolean> => {
+    const source = current;
+    return queue(async () => {
+      if (!source || current !== source || !parsed || source.info.readOnly) return false;
+      const outcome = await applyEdit(source, fileEdit, path);
+      if (current !== source || !parsed) return false;
+      if (outcome.status === "conflict" || outcome.status === "failed") {
+        store.set({ notice: { message: outcome.message, retry: false } });
+        return false;
+      }
+      if (outcome.status === "saved") {
+        texts = { ...texts, [path]: outcome.after };
+        parsed = reparsePlanFolder(parsed, texts, [path]);
+        store.set({ graph: buildGraph(parsed), sync: { ...store.get().sync, updatedAt: Date.now(), author: "You" }, notice: null });
+      }
+      return true;
+    });
+  };
   const undo = (): void => void write(() => steps.undo(), "undo");
   const redo = (): void => void write(() => steps.redo(), "redo");
 
@@ -256,6 +276,7 @@ export const startViewer = (element: HTMLElement): Viewer => {
     openPlan: () => void openPlan(),
     canEditFolders: canPickFolders(),
     edit,
+    editFile,
     undo,
     redo,
     retryEdit: () => {
