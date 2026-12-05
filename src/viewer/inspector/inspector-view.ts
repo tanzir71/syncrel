@@ -9,6 +9,7 @@ import type { Card } from "../../model/types";
 import type { AppState, LensId } from "../../store/app-state";
 import { isEditable } from "../shell/banner";
 import { closeMenu, closeMenuWithin } from "../shell/menu";
+import { searchKeys } from "../shell/shortcuts";
 import { quickAddForKey, quickAddMenuHtml, quickAddOptions } from "../edit/quick-add";
 import { attrs } from "../ui/html";
 import { icon } from "../ui/icons";
@@ -16,6 +17,7 @@ import {
   type Disclosures,
   type Editing,
   type InspectorTab,
+  emptyHtml,
   headerHtml,
   linkChoice,
   linksOf,
@@ -45,8 +47,6 @@ export interface InspectorView {
   beginRename(id: string): void;
 }
 
-const EMPTY = `<div class="inspector-empty"><p>Select a card to see its details here.</p></div>`;
-
 /** A selector that finds the same control after a re-render. */
 const focusKey = (element: Element | null): string | null => {
   if (!(element instanceof HTMLElement)) return null;
@@ -62,7 +62,6 @@ type Field = HTMLInputElement | HTMLSelectElement;
 export const createInspectorView = (actions: InspectorActions): InspectorView => {
   const element = document.createElement("div");
   element.className = "inspector";
-  element.innerHTML = EMPTY;
 
   let state: AppState | null = null;
   let shownCard: string | null = null;
@@ -101,7 +100,7 @@ export const createInspectorView = (actions: InspectorActions): InspectorView =>
     if (!graph || !card || !state) {
       shownCard = null;
       source = null;
-      element.innerHTML = graph ? EMPTY : "";
+      element.innerHTML = graph && state ? emptyHtml(isEditable(state), searchKeys()) : "";
       return;
     }
     const sameCard = card.id === shownCard;

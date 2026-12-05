@@ -6,6 +6,7 @@ import { renderBuildStamp } from "../ui/build-stamp";
 import { LENSES, avatar, button, kbd, lensTab } from "../ui/controls";
 import { attrs, esc } from "../ui/html";
 import { icon } from "../ui/icons";
+import { isMac, searchKeys } from "./shortcuts";
 import { lensCounts, planPeople, timeAgo } from "./summary";
 
 /** The Syncrel mark: an ink square with a white corner triangle, as in the favicon. */
@@ -90,16 +91,13 @@ export const syncPill = (sync: SyncState): string => {
   </div>`;
 };
 
-const isMac = (): boolean =>
-  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-
 const searchButton = (): string =>
   `<button${attrs({
     type: "button",
     class: "search-button",
     "data-action": "search",
     "aria-keyshortcuts": isMac() ? "Meta+K" : "Control+K",
-  })}>${icon("search", { size: 14 })}<span>Search</span>${kbd(isMac() ? "⌘K" : "Ctrl K")}</button>`;
+  })}>${icon("search", { size: 14 })}<span>Search</span>${kbd(searchKeys())}</button>`;
 
 export const topBar = (state: AppState): string => {
   const counts = state.graph ? lensCounts(state.graph) : null;

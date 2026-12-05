@@ -3,7 +3,8 @@
 // again on a newer file when the agent wrote in the meantime (ARCHITECTURE.md §6). Each touches
 // as few lines as it can: a status is one cell of one row, a new card one node line and one row.
 
-import type { EntityType } from "../domain/types";
+import type { EntityType, FrameworkId } from "../domain/types";
+import { setFrontmatterValue } from "../format/frontmatter";
 import { addEdge, addNode, removeEdge, removeNode, setNodeLabel, setNodeType } from "../format/mermaid";
 import { addCardRow, parsePlanSource, removeCardRow, setCardCell } from "../format/plan";
 import { fromSource, toSource } from "../format/source";
@@ -64,6 +65,10 @@ export const setCardValue = (id: string, column: string, value: string): PlanEdi
     if (!value.trim()) return source;
     return addCardRow(source, plan, { id, [column]: value });
   });
+
+/** Sets how the plan decides: the `framework:` line of the frontmatter, and nothing else. */
+export const setFramework = (framework: FrameworkId | "none"): PlanEdit =>
+  edit((source, plan) => setFrontmatterValue(source, plan.frontmatter, "framework", framework));
 
 /** Changes a card's type: the shape on its map line. */
 export const setCardType = (id: string, type: EntityType): PlanEdit =>

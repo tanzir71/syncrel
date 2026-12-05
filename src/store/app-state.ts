@@ -71,6 +71,8 @@ export interface AppState {
   lastType: EntityType;
   /** How many of the person's edits can be undone and redone. */
   history: { undo: number; redo: number };
+  /** The person chose Start blank on an empty plan, so the first-run picker stays away. */
+  startBlank: boolean;
 }
 
 export const initialState = (patch: Partial<AppState> = {}): AppState => ({
@@ -86,6 +88,7 @@ export const initialState = (patch: Partial<AppState> = {}): AppState => ({
   tool: SELECT_TOOL,
   lastType: "feature",
   history: { undo: 0, redo: 0 },
+  startBlank: false,
   ...patch,
 });
 

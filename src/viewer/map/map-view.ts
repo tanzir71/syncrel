@@ -4,6 +4,7 @@
 
 import type { EntityType } from "../../domain/types";
 import { CARD_WIDTH, type Layout, layoutGraph } from "../../model/layout";
+import type { Start } from "../../model/starts";
 import type { PlanGraph } from "../../model/types";
 import { type AppState, type MapTool, SELECT_TOOL } from "../../store/app-state";
 import { quickAddForKey, quickAddMenuHtml, quickAddOptions } from "../edit/quick-add";
@@ -13,6 +14,7 @@ import { zoomTier } from "../ui/entity-card";
 import { icon } from "../ui/icons";
 import type { Rect } from "./edges";
 import { DOCK_HTML, moveInDock, updateDock } from "./dock";
+import { type FirstRun, createFirstRun, showsFirstRun } from "./first-run";
 import { boundsOf, drawCards, drawEdges, measureCards } from "./scene";
 import {
   IDENTITY,
@@ -76,6 +78,9 @@ export interface MapActions {
   connect?(from: string, to: string): Promise<void>;
   undo?(): void;
   redo?(): void;
+  /** First run: write a start and open its card at `fill` for naming, or keep a blank canvas. */
+  start?(start: Start, fill: number): Promise<void>;
+  startBlank?(): void;
 }
 
 export const createMapView = (memory: MapMemory | null = null, actions: MapActions = { select: () => {} }): MapView => {
@@ -116,6 +121,10 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
   let tool: MapTool = SELECT_TOOL;
   /** Card names, for the connect tool's hint. */
   let labels = new Map<string, string>();
+  /** The first-run picker, while the plan is empty. */
+  let firstRun: FirstRun | null = null;
+  /** How many cards were drawn last (-1 before the first draw), so the first cards of an empty plan come into view. */
+  let drawnCount = -1;
 
   const size = () => ({ width: canvas.clientWidth, height: canvas.clientHeight });
 
@@ -488,6 +497,24 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
   window.addEventListener("keyup", onKey);
   window.addEventListener("blur", onBlur);
 
+  /** Shows the first-run picker over the canvas of an empty plan, and takes it away after. */
+  const showFirstRun = (state: AppState): void => {
+    const wanted = showsFirstRun(state) && actions.start !== undefined;
+    if (wanted && !firstRun) {
+      firstRun = createFirstRun({
+        choose: (start, fill) => void actions.start?.(start, fill),
+        blank: () => actions.startBlank?.(),
+      });
+      canvas.after(firstRun.element);
+    } else if (!wanted && firstRun) {
+      const hadFocus = firstRun.element.contains(document.activeElement);
+      firstRun.destroy();
+      firstRun = null;
+      if (hadFocus) canvas.focus({ preventScroll: true });
+    }
+    element.classList.toggle("is-first-run", firstRun !== null);
+  };
+
   const resize = new ResizeObserver(() => {
     if (pending === "fit") fit();
     else if (pending === "start") start();
@@ -502,6 +529,7 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
       const graph = state.graph;
       if (!graph) return;
       updateDock(dock, state);
+      showFirstRun(state);
       // Only what the map shows matters: the sync pill changing doesn't redraw it.
       if (drawn && drawn.graph === graph && drawn.hidden === state.hidden && state.source === source) {
         if (drawn.selected !== state.selected) {
@@ -523,8 +551,11 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
       rects = measureCards(world, layout);
       redrawEdges(rects);
       content = boundsOf(rects);
-      // A different plan opens at its start view; the same plan keeps its place as it changes.
-      if (state.source !== source) {
+      // A different plan opens at its start view; the same plan keeps its place as it changes,
+      // except when an empty plan gets its first cards.
+      const firstCards = drawnCount === 0 && rects.size > 0;
+      drawnCount = rects.size;
+      if (state.source !== source || firstCards) {
         source = state.source;
         const top = [...rects.values()].sort((a, b) => a.y - b.y || a.x - b.x)[0] ?? null;
         focus = (state.selected ? rects.get(state.selected) : undefined) ?? top;
@@ -539,6 +570,7 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
     memory: () => ({ source: source ?? null, view }),
     destroy() {
       resize.disconnect();
+      firstRun?.destroy();
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKey);
       window.removeEventListener("blur", onBlur);

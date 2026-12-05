@@ -142,6 +142,7 @@ export const startViewer = (element: HTMLElement): Viewer => {
         error: null,
         notice: null,
         history: steps.counts(),
+        startBlank: false,
       });
       // A card the plan doesn't have, or a lens that doesn't exist, drops out of the link.
       writeView("replace");

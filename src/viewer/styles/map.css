@@ -258,3 +258,218 @@
 .edge-tip[hidden] {
   display: none;
 }
+
+/* ---------- First run (screen 05, Figma 19:1162) ---------- */
+/* Over the canvas of an empty plan: the start card on the left, its ghost preview beside it.
+   The layer scrolls when the window is too small; the dock and zoom control stay above it. */
+.first-run {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+}
+.first-run-inner {
+  display: flex;
+  align-items: flex-start;
+  gap: 52px;
+  width: max-content;
+  margin: 0 auto;
+  padding: 92px 32px 120px;
+}
+
+.start-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 456px;
+  padding: 20px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-popover);
+}
+.start-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -0.01em;
+}
+.start-lead {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+.start-options {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.start-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line-default);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+/* The start the canvas previews: a 1.5px ink line, a light fill and "Previewing on the canvas". */
+.start-option[aria-current="true"] {
+  background: var(--bg-hover);
+  border-color: var(--text-primary);
+  box-shadow: 0 0 0 0.5px var(--text-primary);
+}
+.start-thumb {
+  flex: none;
+  background: var(--bg-sunken);
+  outline: 1px solid var(--line-default);
+  outline-offset: -1px;
+}
+.thumb-line { fill: var(--line-strong); }
+.thumb-feature { fill: var(--entity-feature-strong); }
+.thumb-goal { fill: var(--entity-goal-strong); }
+.thumb-actor { fill: var(--entity-actor-strong); }
+.thumb-impact { fill: var(--entity-impact-strong); }
+.thumb-lane { fill: var(--entity-feature-soft); }
+.start-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding-top: 2px;
+}
+.start-option-title {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.start-option-method {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+.start-option-previewing {
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+}
+.start-option-previewing[hidden] { display: none; }
+.start-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding-top: 2px;
+}
+.start-spacer { flex: 1 1 auto; }
+.start-browse {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.start-browse:hover { color: var(--text-primary); }
+
+.start-preview {
+  display: flex;
+  flex-direction: column;
+  width: 300px;
+  padding-top: 4px;
+}
+.start-preview-label {
+  margin: 0 0 12px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+}
+.ghost-chain {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* A dashed card in its type's colour, holding the question it answers. */
+.ghost-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 300px;
+  height: 60px;
+  padding: 11px 12px;
+  background: var(--bg-panel);
+  border: 1px dashed var(--card-strong);
+  text-align: left;
+  cursor: pointer;
+}
+.ghost-card:hover { background: var(--bg-sunken); }
+.ghost-card-type {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--card-text);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+}
+.ghost-card-type .glyph { width: 12px; height: 12px; }
+.ghost-card-question {
+  color: var(--text-placeholder);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The arrow down to the next card, with how it leads on: "who can make it happen". */
+.ghost-arrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin: 6px 0;
+  padding-left: 144px;
+}
+.ghost-arrow-line {
+  flex: none;
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.25;
+}
+.ghost-arrow-words {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.start-preview-hint {
+  margin: 16px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* On the map, a card still named with its first-run question stays a ghost until it is named. */
+.entity-card.is-ghost {
+  border: 1px dashed var(--card-strong);
+}
+.entity-card.is-ghost .card-header { box-shadow: none; }
+.entity-card.is-ghost .card-title {
+  color: var(--text-placeholder);
+  font-weight: 400;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .first-run-inner { animation: first-run-in var(--dur-base) var(--ease-out) both; }
+  @keyframes first-run-in {
+    from { opacity: 0; transform: translateY(4px); }
+  }
+}

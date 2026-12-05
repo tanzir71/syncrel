@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { graphFromFolder } from "../../src/model/graph";
+import { DEFAULT_START, startPlan } from "../../src/model/starts";
 import type { Card, PlanGraph } from "../../src/model/types";
 import {
   type OutlineNode,
@@ -92,5 +93,10 @@ describe("getting started", () => {
   it("starts empty for a new plan", () => {
     const empty = { meta: { ...graph.meta, framework: "none" }, cards: [], scores: {} } as unknown as PlanGraph;
     expect(gettingStarted(empty).filter((step) => step.done)).toEqual([]);
+  });
+
+  it("does not count a card still named with its first-run question", () => {
+    const started = graphFromFolder({ "plan.md": startPlan(DEFAULT_START).edit(readFileSync("public/examples/empty/.syncrel/plan.md", "utf8")) });
+    expect(gettingStarted(started).map((step) => step.done)).toEqual([true, false, false, false, false]);
   });
 });

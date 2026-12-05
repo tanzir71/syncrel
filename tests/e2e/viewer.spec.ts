@@ -98,6 +98,6 @@ test("the lens and the selected card live in the URL, and back goes back", async
   await expect(page.locator(".plan-name")).toHaveText("Q3 product strategy");
   await expect(page).toHaveURL(/\?example=q3-product-strategy$/);
   await expect(tab(/Map/)).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator(".inspector-empty")).toHaveText("Select a card to see its details here.");
+  await expect(page.locator(".inspector-empty h2")).toHaveText("Nothing selected");
   assertNoErrors();
 });

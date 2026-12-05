@@ -4,6 +4,7 @@
 import type { EntityType } from "../../domain/types";
 import { TYPE_ROWS, layoutParents } from "../../model/layout";
 import type { Card, PlanGraph } from "../../model/types";
+import { isGhostLabel } from "../../model/starts";
 
 export interface OutlineNode {
   card: Card;
@@ -141,7 +142,8 @@ export interface ChecklistStep {
 
 /** Getting started: the five steps from an empty folder to a plan worth sharing (screen 05). */
 export const gettingStarted = (graph: Pick<PlanGraph, "meta" | "cards" | "scores">, shared = false): ChecklistStep[] => {
-  const has = (type: EntityType) => graph.cards.some((card) => card.type === type);
+  // A card still named with its first-run question isn't named yet.
+  const has = (type: EntityType) => graph.cards.some((card) => card.type === type && !isGhostLabel(type, card.label));
   const features = graph.cards.filter((card) => card.type === "feature");
   const scored = features.length > 0 && features.every((card) => (graph.scores[card.id]?.value ?? null) !== null);
   const framework = graph.meta.framework;

@@ -57,8 +57,8 @@ describe("shell summary", () => {
 
   it("names the framework in plain words", () => {
     expect(frameworkWords("rice")).toEqual({ name: "RICE", does: "ranks features by value for the effort" });
-    expect(frameworkWords(null)).toEqual({ name: "No method", does: "cards are not ranked" });
-    expect(frameworkWords("none").name).toBe("No method");
+    expect(frameworkWords(null)).toEqual({ name: "None yet", does: "A framework adds scoring fields and a layout. Your cards stay when you switch." });
+    expect(frameworkWords("none").name).toBe("None yet");
   });
 });
 

@@ -14,7 +14,7 @@ import { typeCounts } from "./summary";
 
 /** The short name on the framework button and the sentence after it. */
 export const frameworkWords = (framework: PlanMeta["framework"]): { name: string; does: string } => {
-  if (!framework || framework === "none") return { name: "No method", does: "cards are not ranked" };
+  if (!framework || framework === "none") return { name: "None yet", does: "A framework adds scoring fields and a layout. Your cards stay when you switch." };
   return { name: frameworkTemplate(framework).shortLabel, does: FRAMEWORK_DOES[framework] };
 };
 
@@ -51,7 +51,9 @@ const layoutMenu = (current: MapLayout): string => {
 
 export const frameworkBar = (state: AppState): string => {
   if (!state.graph) return "";
-  const { name, does } = frameworkWords(state.graph?.meta.framework ?? null);
+  const framework = state.graph?.meta.framework ?? null;
+  const none = !framework || framework === "none";
+  const { name, does } = frameworkWords(framework);
   const counts = state.graph ? typeCounts(state.graph) : null;
   return `<div class="framework-start">
       <span class="bar-label" id="framework-label">Planning with</span>
@@ -62,8 +64,8 @@ export const frameworkBar = (state: AppState): string => {
         "aria-describedby": "framework-label framework-does",
         "aria-haspopup": "dialog",
       })}>${icon("framework", { size: 14 })}<span class="framework-name">${esc(name)}</span>${icon("chevronDown", { size: 14 })}</button>
-      <span class="framework-does" id="framework-does">${esc(does)}</span>
-      <button type="button" class="btn btn-ghost framework-how" data-action="how-it-works">${icon("help", { size: 14 })}<span>How it works</span></button>
+      <span class="framework-does${none ? " is-none" : ""}" id="framework-does">${esc(does)}</span>
+      ${none ? "" : `<button type="button" class="btn btn-ghost framework-how" data-action="how-it-works">${icon("help", { size: 14 })}<span>How it works</span></button>`}
       <span class="bar-divider" aria-hidden="true"></span>
       ${layoutMenu(state.layout)}
     </div>

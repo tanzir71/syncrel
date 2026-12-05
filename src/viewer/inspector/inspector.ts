@@ -8,7 +8,7 @@ import { frameworkTemplate } from "../../domain/framework-manager";
 import type { Card, CardScore, Link, PlanGraph } from "../../model/types";
 import type { SyncState } from "../../store/app-state";
 import { timeAgo } from "../shell/summary";
-import { agentAvatar, avatar } from "../ui/controls";
+import { agentAvatar, avatar, kbd } from "../ui/controls";
 import { quote } from "../ui/entity-card";
 import { ENTITY_META, ENTITY_STATUSES, ENTITY_TYPES, STATUS_LABELS } from "../ui/entity";
 import { glyph } from "../ui/glyph";
@@ -553,4 +553,33 @@ export const tabHtml = (tab: InspectorTab, card: Card, graph: PlanGraph, open: D
   if (tab === "spec") return specHtml(card, graph);
   if (tab === "links") return linksHtml(card, graph, editing);
   return overviewHtml(card, graph, open);
+};
+
+/**
+ * With nothing selected, the inspector says what it is for and doubles as a sheet of the keys
+ * worth knowing (screen 05). N and L only show when the plan can be edited.
+ */
+export const emptyHtml = (editable: boolean, searchKeys = "Ctrl K"): string => {
+  const keys: Array<readonly [string, string]> = [
+    ...(editable
+      ? ([
+          ["N", "New card of the type you last used"],
+          ["L", "Link the selected card to another"],
+        ] as const)
+      : []),
+    ["S", "Open the selected card's spec"],
+    ["1 to 5", "Switch between the five lenses"],
+    [searchKeys, "Search cards or run any command"],
+  ];
+  const lead = editable
+    ? "Select a card to edit its fields, score and spec. Everything you change shows up in every lens."
+    : "Select a card to see its fields, score and spec.";
+  return `<div class="inspector-empty">
+      <h2 class="inspector-empty-title">Nothing selected</h2>
+      <p class="inspector-empty-text">${esc(lead)}</p>
+      <section class="key-sheet" aria-labelledby="key-sheet-title">
+        <h3 class="key-sheet-title" id="key-sheet-title">Keys worth knowing</h3>
+        <dl class="key-sheet-list">${keys.map(([key, words]) => `<div class="key-sheet-row"><dt>${kbd(key)}</dt><dd>${esc(words)}</dd></div>`).join("")}</dl>
+      </section>
+    </div>`;
 };

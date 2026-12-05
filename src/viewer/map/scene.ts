@@ -4,6 +4,7 @@
 
 import type { EntityType } from "../../domain/types";
 import { CARD_HEIGHT, CARD_WIDTH, type Layout } from "../../model/layout";
+import { isGhostLabel } from "../../model/starts";
 import type { Card, Link, PlanGraph } from "../../model/types";
 import { RELATION_LABELS, edgeLabel } from "../ui/controls";
 import { entityCard } from "../ui/entity-card";
@@ -31,7 +32,9 @@ export const drawCards = (world: HTMLElement, graph: PlanGraph, layout: Layout, 
   const cards = shownCards(graph, hidden)
     .map((card) => {
       const at = layout.positions[card.id] ?? { x: 0, y: 0 };
-      const html = entityCard(cardData(card, graph), { selected: card.id === selected, interactive: true, className: "map-card" });
+      // A card still named with its first-run question is drawn as a ghost until it gets a name.
+      const className = isGhostLabel(card.type, card.label) ? "map-card is-ghost" : "map-card";
+      const html = entityCard(cardData(card, graph), { selected: card.id === selected, interactive: true, className });
       return `<div class="map-card-slot" data-card-slot="${esc(card.id)}" style="left:${at.x}px;top:${at.y}px">${html}</div>`;
     })
     .join("");

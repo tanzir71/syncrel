@@ -3,12 +3,14 @@
 
 import type { EntityType } from "../../domain/types";
 import { type PlanEdit, addCard, linkCards } from "../../model/edits";
+import { type Start, startPlan } from "../../model/starts";
 import { type AppState, type LensId, type MapLayout, type MapTool, type Store, LENS_IDS, SELECT_TOOL, isLensId } from "../../store/app-state";
 import { isEditable, readOnlyBanner } from "./banner";
 import { frameworkBar } from "./framework-bar";
 import { closeMenu, closeMenuWithin, installMenus, toggleMenu } from "./menu";
 import { lensView } from "./panels";
 import { syncDetail, syncSentence, topBar } from "./topbar";
+import { showsFirstRun } from "../map/first-run";
 import { type MapMemory, type MapView, createMapView } from "../map/map-view";
 import { type OutlineView, createOutlineView } from "../outline/outline-view";
 import { type InspectorView, createInspectorView } from "../inspector/inspector-view";
@@ -92,6 +94,9 @@ interface Views {
   setTool(tool: MapTool): void;
   undo(): void;
   redo(): void;
+  /** First run: writes a start and opens one of its cards for naming. */
+  start(start: Start, fill: number): Promise<void>;
+  startBlank(): void;
 }
 
 const renderWorkspace = (regions: Regions, views: Views, state: AppState): void => {
@@ -106,6 +111,8 @@ const renderWorkspace = (regions: Regions, views: Views, state: AppState): void 
         setTool: views.setTool,
         undo: views.undo,
         redo: views.redo,
+        start: views.start,
+        startBlank: views.startBlank,
       });
       regions.workspace.replaceChildren(views.map.element);
     }
@@ -142,7 +149,7 @@ const render = (regions: Regions, views: Views, state: AppState, previous: AppSt
   if (state.graph && state.lens === "map" && changed(state, previous, ["graph", "lens", "hidden", "selected"])) {
     views.outline.update(state);
   }
-  if (changed(state, previous, ["graph", "lens", "layout", "hidden", "selected", "sync", "error", "tool", "history", "lastType"])) {
+  if (changed(state, previous, ["graph", "lens", "layout", "hidden", "selected", "sync", "error", "tool", "history", "lastType", "startBlank"])) {
     renderWorkspace(regions, views, state);
   }
   if (changed(state, previous, ["graph", "selected", "sync", "source"])) views.inspector.update(state);
@@ -200,7 +207,8 @@ const runCommand = (command: NonNullable<ReturnType<typeof commandFor>>, store: 
       views.redo();
       return true;
     case "escape":
-      if (state.tool.kind !== "select") views.setTool(SELECT_TOOL);
+      if (showsFirstRun(state)) views.startBlank();
+      else if (state.tool.kind !== "select") views.setTool(SELECT_TOOL);
       else if (state.selected) store.set({ selected: null });
       else return false;
       return true;
@@ -340,6 +348,15 @@ export const mountShell = (
     if (await edit(linkCards(from, to, relationBetween(source, target)))) store.set({ selected: from });
   };
   const setTool = (tool: MapTool) => store.set({ tool });
+  /** First run: the start's framework and ghost cards, then the chosen card ready to be named. */
+  const start = async (chosen: Start, fill: number): Promise<void> => {
+    const started = startPlan(chosen);
+    if (!(await edit(started.edit))) return;
+    const id = started.ids()[fill] ?? started.ids()[0];
+    if (!id) return;
+    inspector.beginRename(id);
+    store.set({ selected: id, tool: SELECT_TOOL });
+  };
   const inspector = createInspectorView({ select, openLens: (lens) => store.set({ lens }), edit, addLinked });
   regions.inspector.replaceChildren(inspector.element);
   const views: Views = {
@@ -354,6 +371,8 @@ export const mountShell = (
     setTool,
     undo: () => actions.undo?.(),
     redo: () => actions.redo?.(),
+    start,
+    startBlank: () => store.set({ startBlank: true }),
   };
   // Shortcuts (DESIGN.md §7). Keys typed into a field stay there, except Ctrl+K.
   const onShortcut = (event: KeyboardEvent) => {

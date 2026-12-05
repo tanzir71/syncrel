@@ -13,6 +13,12 @@ export type Command =
   | { kind: "undo" }
   | { kind: "redo" };
 
+export const isMac = (): boolean =>
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+
+/** How search's shortcut reads on this computer: "⌘K" on a Mac, "Ctrl K" elsewhere. */
+export const searchKeys = (): string => (isMac() ? "⌘K" : "Ctrl K");
+
 type Keys = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">;
 
 /** The command a key press asks for, or null. */
