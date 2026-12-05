@@ -6,10 +6,11 @@ import { type AppState, type LensId, type MapLayout, type Store, LENS_IDS, isLen
 import { isEditable, readOnlyBanner } from "./banner";
 import { frameworkBar } from "./framework-bar";
 import { closeMenu, closeMenuWithin, installMenus, toggleMenu } from "./menu";
-import { inspectorPanel, lensView } from "./panels";
+import { lensView } from "./panels";
 import { syncDetail, syncSentence, topBar } from "./topbar";
 import { type MapMemory, type MapView, createMapView } from "../map/map-view";
 import { type OutlineView, createOutlineView } from "../outline/outline-view";
+import { type InspectorView, createInspectorView } from "../inspector/inspector-view";
 
 interface Regions {
   shell: HTMLElement;
@@ -62,6 +63,7 @@ interface Views {
   map: MapView | null;
   mapMemory: MapMemory | null;
   outline: OutlineView;
+  inspector: InspectorView;
   /** Selects a card from the map. */
   select(id: string | null): void;
 }
@@ -109,12 +111,13 @@ const render = (regions: Regions, views: Views, state: AppState, previous: AppSt
   if (changed(state, previous, ["graph", "lens", "layout", "hidden", "selected", "sync", "error"])) {
     renderWorkspace(regions, views, state);
   }
-  if (changed(state, previous, ["graph", "selected"])) patch(regions.inspector, inspectorPanel(state));
+  if (changed(state, previous, ["graph", "selected", "sync"])) views.inspector.update(state);
   if (state.graph && changed(state, previous, ["graph"])) document.title = `${state.graph.meta.name || "Plan"} · Syncrel`;
 };
 
-/** Updates "updated 4s ago" without re-rendering the top bar. */
-const tickSync = (regions: Regions, state: AppState): void => {
+/** Updates "updated 4s ago" without re-rendering the top bar or the inspector. */
+const tickSync = (regions: Regions, views: Views, state: AppState): void => {
+  views.inspector.tick();
   const pill = regions.topbar.querySelector<HTMLElement>(".sync-pill");
   const time = pill?.querySelector(".sync-time");
   if (!pill || !time) return;
@@ -206,10 +209,12 @@ export const mountShell = (
   const select = (id: string | null) => store.set({ selected: id });
   const outline = createOutlineView({ select, setHidden: (hidden) => store.set({ hidden }) });
   regions.outline.replaceChildren(outline.element);
-  const views: Views = { map: null, mapMemory: null, outline, select };
+  const inspector = createInspectorView({ select, openLens: (lens) => store.set({ lens }) });
+  regions.inspector.replaceChildren(inspector.element);
+  const views: Views = { map: null, mapMemory: null, outline, inspector, select };
   render(regions, views, store.get(), null, actions);
   const unsubscribe = store.subscribe((state, previous) => render(regions, views, state, previous, actions));
-  const timer = window.setInterval(() => tickSync(regions, store.get()), 1000);
+  const timer = window.setInterval(() => tickSync(regions, views, store.get()), 1000);
   return () => {
     unsubscribe();
     window.clearInterval(timer);

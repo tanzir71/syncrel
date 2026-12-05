@@ -3,6 +3,7 @@ import "./styles/shell.css";
 import "./styles/open.css";
 import "./styles/map.css";
 import "./styles/outline.css";
+import "./styles/inspector.css";
 import { startViewer } from "./app";
 
 const root = document.querySelector<HTMLElement>("#viewer");

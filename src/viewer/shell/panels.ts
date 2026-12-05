@@ -34,14 +34,3 @@ export const lensView = (state: AppState): string => {
       <p>${esc(LENS_PLACEHOLDERS[lens.id])}</p>
     </div>`;
 };
-
-export const inspectorPanel = (state: AppState): string => {
-  const card = state.selected ? state.graph?.cards.find((candidate) => candidate.id === state.selected) : undefined;
-  if (!state.graph) return "";
-  if (!card) {
-    return `<div class="inspector-empty">
-        <p>Select a card to see its details here.</p>
-      </div>`;
-  }
-  return `<div class="panel-header"><h2 class="panel-title">${esc(card.label)}</h2></div>`;
-};

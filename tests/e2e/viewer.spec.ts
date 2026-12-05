@@ -72,7 +72,7 @@ test("/app/ with no plan asks how to open one, and an example opens from there",
 
 test("the lens and the selected card live in the URL, and back goes back", async ({ page }) => {
   const assertNoErrors = collectErrors(page);
-  const tab = (name: RegExp) => page.getByRole("tab", { name });
+  const tab = (name: RegExp) => page.getByRole("tablist", { name: "Views of the plan" }).getByRole("tab", { name });
 
   // A link opens on its lens and card.
   await page.goto("/app/?example=q3-product-strategy&lens=roadmap&card=F1");
