@@ -101,6 +101,8 @@ export interface ScoreInput {
 export interface Phrase {
   text: string;
   strong?: boolean;
+  /** The card a phrase names, so the viewer can colour it by type. */
+  cardId?: string;
 }
 
 /** A card's score under the plan's framework. */
