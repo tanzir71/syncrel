@@ -238,6 +238,8 @@ button.score-chip-unscored:hover { background: var(--bg-hover); color: var(--tex
 .btn-secondary:hover:not(:disabled) { background: var(--bg-hover); }
 .btn-ghost { background: transparent; color: var(--text-primary); }
 .btn-ghost:hover:not(:disabled) { background: var(--bg-hover); }
+.btn-danger { background: var(--state-danger); color: var(--text-inverse); }
+.btn-danger:hover:not(:disabled) { background: var(--text-primary); }
 .btn:disabled { color: var(--text-placeholder); }
 .btn-primary:disabled { background: var(--line-strong); color: var(--text-inverse); }
 

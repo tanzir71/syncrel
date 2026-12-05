@@ -36,6 +36,14 @@ export interface SyncState {
   status: SyncStatus;
   /** When the files last changed (ms since epoch), for "updated 4s ago". */
   updatedAt: number | null;
+  /** Who made the last change, when Syncrel knows: "You" after its own write. */
+  author?: string;
+}
+
+/** An edit that did not save, in plain words, with a way to try it again. */
+export interface Notice {
+  message: string;
+  retry: boolean;
 }
 
 export interface AppState {
@@ -50,6 +58,8 @@ export interface AppState {
   sync: SyncState;
   /** Why the plan could not be opened, in plain words. */
   error: string | null;
+  /** An edit that did not save. */
+  notice: Notice | null;
 }
 
 export const initialState = (patch: Partial<AppState> = {}): AppState => ({
@@ -61,6 +71,7 @@ export const initialState = (patch: Partial<AppState> = {}): AppState => ({
   layout: "free",
   sync: { status: "loading", updatedAt: null },
   error: null,
+  notice: null,
   ...patch,
 });
 

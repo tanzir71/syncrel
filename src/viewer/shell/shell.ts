@@ -2,6 +2,7 @@
 // when the state it shows changes, keeping keyboard focus where it was.
 
 import type { EntityType } from "../../domain/types";
+import { type PlanEdit, addCard } from "../../model/edits";
 import { type AppState, type LensId, type MapLayout, type Store, LENS_IDS, isLensId } from "../../store/app-state";
 import { isEditable, readOnlyBanner } from "./banner";
 import { frameworkBar } from "./framework-bar";
@@ -11,6 +12,9 @@ import { syncDetail, syncSentence, topBar } from "./topbar";
 import { type MapMemory, type MapView, createMapView } from "../map/map-view";
 import { type OutlineView, createOutlineView } from "../outline/outline-view";
 import { type InspectorView, createInspectorView } from "../inspector/inspector-view";
+import { newCardLabel, quickAddOptions } from "../edit/quick-add";
+import { esc } from "../ui/html";
+import { icon } from "../ui/icons";
 
 interface Regions {
   shell: HTMLElement;
@@ -21,6 +25,7 @@ interface Regions {
   outline: HTMLElement;
   workspace: HTMLElement;
   inspector: HTMLElement;
+  notice: HTMLElement;
 }
 
 const SHELL_HTML = `
@@ -33,7 +38,16 @@ const SHELL_HTML = `
       <main class="workspace" id="workspace" role="tabpanel" data-region="workspace" tabindex="-1"></main>
       <aside class="inspector-panel" data-region="inspector" aria-label="Inspector"></aside>
     </div>
+    <div class="edit-notice" data-region="notice" role="alert" hidden></div>
   </div>`;
+
+/** "plan.md changed while you were editing. Your change was not saved." with Retry. */
+const noticeHtml = (state: AppState): string =>
+  state.notice
+    ? `<span class="edit-notice-text">${esc(state.notice.message)}</span>${
+        state.notice.retry ? `<button type="button" class="btn btn-secondary btn-text" data-action="retry-edit">Retry</button>` : ""
+      }<button type="button" class="inspector-tool" data-action="dismiss-notice" aria-label="Dismiss" title="Dismiss">${icon("close")}</button>`
+    : "";
 
 /** A selector that finds the same control after a re-render. */
 const focusSelector = (element: Element | null): string | null => {
@@ -66,13 +80,15 @@ interface Views {
   inspector: InspectorView;
   /** Selects a card from the map. */
   select(id: string | null): void;
+  /** Adds a card linked to another, as the + handle and "Add linked card" offer. */
+  addLinked(from: string, type: EntityType): Promise<void>;
 }
 
 const renderWorkspace = (regions: Regions, views: Views, state: AppState): void => {
   if (state.graph && state.lens === "map") {
     if (!views.map) {
       closeMenuWithin(regions.workspace);
-      views.map = createMapView(views.mapMemory, { select: views.select });
+      views.map = createMapView(views.mapMemory, { select: views.select, addLinked: views.addLinked });
       regions.workspace.replaceChildren(views.map.element);
     }
     views.map.update(state);
@@ -111,7 +127,11 @@ const render = (regions: Regions, views: Views, state: AppState, previous: AppSt
   if (changed(state, previous, ["graph", "lens", "layout", "hidden", "selected", "sync", "error"])) {
     renderWorkspace(regions, views, state);
   }
-  if (changed(state, previous, ["graph", "selected", "sync"])) views.inspector.update(state);
+  if (changed(state, previous, ["graph", "selected", "sync", "source"])) views.inspector.update(state);
+  if (changed(state, previous, ["notice"])) {
+    patch(regions.notice, noticeHtml(state));
+    regions.notice.hidden = state.notice === null;
+  }
   if (state.graph && changed(state, previous, ["graph"])) document.title = `${state.graph.meta.name || "Plan"} · Syncrel`;
 };
 
@@ -156,7 +176,8 @@ const bindEvents = (root: HTMLElement, regions: Regions, store: Store, actions: 
     else if (action === "open-plan") {
       closeMenu(false);
       actions.openPlan();
-    }
+    } else if (action === "retry-edit") actions.retryEdit?.();
+    else if (action === "dismiss-notice") store.set({ notice: null });
   });
 
   root.addEventListener("keydown", (event) => {
@@ -184,7 +205,13 @@ export interface ShellActions {
   openPlan(): void;
   /** The browser can open folders for editing (File System Access). */
   canEditFolders: boolean;
+  /** Writes an edit to plan.md; resolves true once the plan has it. Without it, nothing is written. */
+  edit?(edit: PlanEdit): Promise<boolean>;
+  /** Tries the edit that did not save again. */
+  retryEdit?(): void;
 }
+
+const NO_EDITS = async (): Promise<boolean> => false;
 
 /** Mounts the shell into `root` and keeps it in step with the store. */
 export const mountShell = (
@@ -203,15 +230,26 @@ export const mountShell = (
     outline: region("outline"),
     workspace: region("workspace"),
     inspector: region("inspector"),
+    notice: region("notice"),
   };
   installMenus();
   bindEvents(root, regions, store, actions);
   const select = (id: string | null) => store.set({ selected: id });
   const outline = createOutlineView({ select, setHidden: (hidden) => store.set({ hidden }) });
   regions.outline.replaceChildren(outline.element);
-  const inspector = createInspectorView({ select, openLens: (lens) => store.set({ lens }) });
+  const addLinked = async (from: string, type: EntityType): Promise<void> => {
+    const card = store.get().graph?.cards.find((entry) => entry.id === from);
+    const choice = card ? quickAddOptions(card).find((entry) => entry.type === type) : undefined;
+    if (!choice) return;
+    const added = addCard(type, newCardLabel(type), choice.link ?? undefined);
+    if (!(await (actions.edit ?? NO_EDITS)(added.edit))) return;
+    // The new card shows even if its type was switched off, and opens ready to be named.
+    inspector.beginRename(added.id());
+    store.set({ selected: added.id(), hidden: store.get().hidden.filter((entry) => entry !== type) });
+  };
+  const inspector = createInspectorView({ select, openLens: (lens) => store.set({ lens }), edit: actions.edit ?? NO_EDITS, addLinked });
   regions.inspector.replaceChildren(inspector.element);
-  const views: Views = { map: null, mapMemory: null, outline, inspector, select };
+  const views: Views = { map: null, mapMemory: null, outline, inspector, select, addLinked };
   render(regions, views, store.get(), null, actions);
   const unsubscribe = store.subscribe((state, previous) => render(regions, views, state, previous, actions));
   const timer = window.setInterval(() => tickSync(regions, views, store.get()), 1000);

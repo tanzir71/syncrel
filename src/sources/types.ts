@@ -21,6 +21,10 @@ export interface PlanSource {
   read(): Promise<PlanTexts>;
   /** Starts watching for changes after a read. Returns a function that stops. */
   watch?(handlers: WatchHandlers): () => void;
+  /** Reads one plan file as it is now, or null when it is missing. Only sources that can write have it. */
+  readFile?(path: string): Promise<string | null>;
+  /** Writes one plan file. The next watch check does not report it as a change. */
+  writeFile?(path: string, text: string): Promise<void>;
 }
 
 /** A reason a plan could not be opened, worded for the person. */

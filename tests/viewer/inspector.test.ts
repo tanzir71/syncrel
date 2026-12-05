@@ -4,6 +4,7 @@ import { graphFromFolder } from "../../src/model/graph";
 import type { Card } from "../../src/model/types";
 import {
   headerHtml,
+  linkChoice,
   linksHtml,
   linksOf,
   overviewHtml,
@@ -105,6 +106,39 @@ describe("inspector content", () => {
     expect(text).not.toContain("people per quarter");
     expect(words(overviewHtml(card("R1"), graph, closed))).toContain("Acme Corp · Intercom · weight +3");
     expect(words(overviewHtml(card("N1"), graph, closed))).toBe("Nothing else is written about this card yet.");
+  });
+
+  it("offers editing controls only when the plan can be edited", () => {
+    const source = sourceLineOf(card("F1"), graph, { status: "watching", updatedAt: 1000, author: "You" });
+    expect(source.author).toBe("You");
+    const readOnly = headerHtml(card("F1"), graph, source, 2000);
+    expect(readOnly).not.toContain("data-edit");
+    const editable = headerHtml(card("F1"), graph, source, 2000, { on: true });
+    expect(editable).toContain('aria-label="Type: Feature. Change the type"');
+    expect(editable).toContain('aria-label="Status: Active. Change the status"');
+    expect(editable).toContain('aria-label="When: Now. Change when"');
+    expect(editable).toContain('data-inspector-action="rename"');
+    expect(editable).toContain('data-set-status="done"');
+    // A feature with no timing yet offers to set it; feedback isn't offered a status.
+    expect(words(headerHtml(card("D1"), graph, source, 2000, { on: true }))).toContain("Planned");
+    expect(headerHtml(card("R1"), graph, source, 2000, { on: true })).not.toContain("card-status-menu");
+    expect(headerHtml(card("F1"), graph, source, 2000, { on: true, renaming: true })).toContain('value="Usage-based billing"');
+    expect(words(headerHtml(card("F1"), graph, source, 2000, { on: true, confirmRemove: true }))).toContain("Remove F1 from plan.md? Its 4 links go with it.");
+  });
+
+  it("lets answers, links and new links be changed", () => {
+    const editing = { on: true };
+    const score = scoreHtml(card("F1"), graph, closed, editing);
+    expect(score).toContain('aria-label="How many people will it reach? 12,000. Change the answer"');
+    expect(scoreHtml(card("F1"), graph, closed, { on: true, answering: "reach" })).toContain('data-answer-input="reach"');
+    expect(scoreHtml(card("F1"), graph, closed, { on: true, answering: "reach" })).toContain('value="12000"');
+    const links = linksHtml(card("F1"), graph, editing);
+    expect(links).toContain('aria-label="Remove the link: Hands off to Metered events API"');
+    expect(links).toContain("Link to a card");
+    expect(linksHtml(card("N1"), graph, editing)).toContain("Not linked to anything yet.");
+    expect(linksHtml(card("N1"), graph, editing)).toContain('value="out:blocks"');
+    expect(linkChoice("in:signal")).toEqual({ relation: "signal", outgoing: false });
+    expect(linkChoice("sideways:drives")).toBeNull();
   });
 
   it("previews the spec, or says there is none", () => {

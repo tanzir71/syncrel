@@ -57,6 +57,14 @@ const readFile = async (dir: FileSystemDirectoryHandle, name: string): Promise<F
   }
 };
 
+/** The handle for a plan file such as "plan.md" or "specs/SR-14.md", inside the plan folder. */
+const fileHandleAt = async (dir: FileSystemDirectoryHandle, path: string): Promise<FileSystemFileHandle> => {
+  const parts = path.split("/");
+  let folder = dir;
+  for (const part of parts.slice(0, -1)) folder = await folder.getDirectoryHandle(part);
+  return folder.getFileHandle(parts[parts.length - 1]);
+};
+
 /** The branch named in `.git/HEAD` ("ref: refs/heads/main"), if any. */
 export const branchFromHead = (head: string): string | undefined => /^ref:\s*refs\/heads\/(.+?)\s*$/m.exec(head)?.[1];
 
@@ -174,6 +182,22 @@ export const folderSource = async (chosen: FileSystemDirectoryHandle): Promise<F
       return { ...texts };
     },
     refresh,
+    async readFile(path) {
+      try {
+        return await (await (await fileHandleAt(plan, path)).getFile()).text();
+      } catch {
+        return null;
+      }
+    },
+    async writeFile(path, text) {
+      const handle = await fileHandleAt(plan, path);
+      const writable = await handle.createWritable();
+      await writable.write(text);
+      await writable.close();
+      // Our own write is not news: remember it, so the next check skips it.
+      texts[path] = text;
+      modified[path] = (await handle.getFile()).lastModified;
+    },
     watch(handlers: WatchHandlers) {
       const check = async () => {
         try {

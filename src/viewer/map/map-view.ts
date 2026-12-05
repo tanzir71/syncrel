@@ -2,9 +2,13 @@
 // hold Space and drag anywhere, or scroll to move; Ctrl+scroll (or pinch) and the zoom control
 // at the bottom right zoom. The view keeps its place while the plan updates underneath it.
 
+import type { EntityType } from "../../domain/types";
 import { CARD_WIDTH, type Layout, layoutGraph } from "../../model/layout";
 import type { PlanGraph } from "../../model/types";
 import type { AppState } from "../../store/app-state";
+import { quickAddForKey, quickAddMenuHtml, quickAddOptions } from "../edit/quick-add";
+import { isEditable } from "../shell/banner";
+import { closeMenu, closeMenuWithin } from "../shell/menu";
 import { zoomTier } from "../ui/entity-card";
 import { icon } from "../ui/icons";
 import type { Rect } from "./edges";
@@ -37,6 +41,8 @@ const MAP_HTML = `
     <div class="map-world" data-map-world></div>
   </div>
   <div class="edge-tip" role="tooltip" hidden></div>
+  <button type="button" class="quick-add-handle" data-action="map-add-menu" aria-haspopup="menu" aria-expanded="false" aria-controls="map-add-menu" data-edit hidden>${icon("plus", { size: 12 })}</button>
+  <div class="quick-add-layer" data-quick-add-layer></div>
   <p class="sr-only" id="map-help">Drag or use the arrow keys to move around. Plus and minus zoom, 0 goes back to 100%, and Shift+1 fits the plan.</p>
   <div class="zoom-control" role="group" aria-label="Zoom">
     <button type="button" class="zoom-button" data-zoom="out" aria-label="Zoom out" title="Zoom out">${icon("zoomOut", { size: 14 })}</button>
@@ -59,6 +65,8 @@ export interface MapMemory {
 export interface MapActions {
   /** Selects a card, or clears the selection with null. */
   select(id: string | null): void;
+  /** Adds a card linked to `from` (the + handle). */
+  addLinked?(from: string, type: EntityType): Promise<void>;
 }
 
 export const createMapView = (memory: MapMemory | null = null, actions: MapActions = { select: () => {} }): MapView => {
@@ -69,6 +77,8 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
   const world = element.querySelector<HTMLElement>("[data-map-world]") as HTMLElement;
   const level = element.querySelector<HTMLElement>(".zoom-level") as HTMLElement;
   const tip = element.querySelector<HTMLElement>(".edge-tip") as HTMLElement;
+  const handle = element.querySelector<HTMLButtonElement>(".quick-add-handle") as HTMLButtonElement;
+  const addLayer = element.querySelector<HTMLElement>("[data-quick-add-layer]") as HTMLElement;
 
   let view: Viewport = memory?.view ?? IDENTITY;
   let content: Rect = { x: 0, y: 0, width: 0, height: 0 };
@@ -88,6 +98,10 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
   let edgeAnchor: { x: number; y: number } | null = null;
   /** The card the last click on the map selected, so the map doesn't jump to it. */
   let clicked: string | null = null;
+  /** Where each drawn card sits on the map, from the last measure. */
+  let rects = new Map<string, Rect>();
+  /** The card the + handle belongs to, when the plan can be edited. */
+  let handleFor: string | null = null;
 
   const size = () => ({ width: canvas.clientWidth, height: canvas.clientHeight });
 
@@ -101,15 +115,47 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
     const tier = zoomTier(CARD_WIDTH * view.zoom);
     if (canvas.dataset.zoom !== tier) {
       canvas.dataset.zoom = tier;
-      if (drawn) redrawEdges(measureCards(world, drawn.layout));
+      if (drawn) {
+        rects = measureCards(world, drawn.layout);
+        redrawEdges(rects);
+      }
     }
     placePinned();
+    placeHandle();
     const grid = gridFor(view);
     canvas.style.backgroundSize = `${grid.size}px ${grid.size}px`;
     canvas.style.backgroundPosition = `${grid.x}px ${grid.y}px`;
     const label = zoomLabel(view.zoom);
     level.textContent = label;
     level.setAttribute("aria-label", `Zoom ${label}. Back to 100%`);
+  };
+
+  /** The + handle sits on the middle of the selected card's right edge, and its menu beside it. */
+  const placeHandle = (): void => {
+    const rect = handleFor ? rects.get(handleFor) : undefined;
+    handle.hidden = !rect;
+    if (!rect) return;
+    const x = (rect.x + rect.width) * view.zoom + view.x;
+    handle.style.left = `${x}px`;
+    handle.style.top = `${(rect.y + rect.height / 2) * view.zoom + view.y}px`;
+    const menu = addLayer.querySelector<HTMLElement>(".quick-add-menu");
+    if (menu) {
+      menu.style.left = `${x + 36}px`;
+      menu.style.top = `${rect.y * view.zoom + view.y}px`;
+    }
+  };
+
+  /** Points the + handle at the selected card, with the types that may come next. */
+  const showHandle = (state: AppState): void => {
+    const card = state.selected ? state.graph?.cards.find((entry) => entry.id === state.selected) : undefined;
+    const next = card && actions.addLinked && isEditable(state) && quickAddOptions(card).length > 0 && rects.has(card.id) ? card.id : null;
+    if (next !== handleFor || !next) {
+      closeMenuWithin(element);
+      handleFor = next;
+      addLayer.innerHTML = card && next ? quickAddMenuHtml(card, "map-add-menu") : "";
+      if (card && next) handle.setAttribute("aria-label", `Add a card linked to ${card.label}`);
+    }
+    placeHandle();
   };
 
   /** The selected edge's popover sits above the middle of the edge and follows the map. */
@@ -221,8 +267,24 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
   };
 
   element.addEventListener("click", (event) => {
-    const button = (event.target as HTMLElement).closest<HTMLElement>("[data-zoom]");
+    const target = event.target as HTMLElement;
+    const button = target.closest<HTMLElement>("[data-zoom]");
     if (button) zoomButton(button.dataset.zoom);
+    const add = target.closest<HTMLElement>("[data-quick-add]")?.dataset.quickAdd as EntityType | undefined;
+    if (add && handleFor) {
+      closeMenu(false);
+      void actions.addLinked?.(handleFor, add);
+    }
+  });
+
+  // In the Add linked card menu, the letter beside a type picks it.
+  addLayer.addEventListener("keydown", (event) => {
+    const menu = (event.target as HTMLElement).closest<HTMLElement>(".quick-add-menu");
+    if (!menu || event.ctrlKey || event.metaKey || event.altKey) return;
+    const item = quickAddForKey(menu, event.key);
+    if (!item) return;
+    event.preventDefault();
+    item.click();
   });
 
   canvas.addEventListener(
@@ -387,6 +449,7 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
           if (state.selected && state.selected !== clicked) reveal(state.selected);
           clicked = null;
         }
+        showHandle(state);
         return;
       }
       const active = document.activeElement;
@@ -395,7 +458,7 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
       drawn = { graph, layout, hidden: state.hidden, selected: state.selected };
       drawCards(world, graph, layout, state.hidden, state.selected);
       if (focusedCard) world.querySelector<HTMLElement>(`[data-card-id="${CSS.escape(focusedCard)}"]`)?.focus({ preventScroll: true });
-      const rects = measureCards(world, layout);
+      rects = measureCards(world, layout);
       redrawEdges(rects);
       content = boundsOf(rects);
       // A different plan opens at its start view; the same plan keeps its place as it changes.
@@ -405,6 +468,9 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
         focus = (state.selected ? rects.get(state.selected) : undefined) ?? top;
         start();
       }
+      // A new card, a renamed one or a changed type: the handle's menu is written afresh.
+      handleFor = null;
+      showHandle(state);
     },
     memory: () => ({ source: source ?? null, view }),
     destroy() {

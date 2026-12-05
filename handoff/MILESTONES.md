@@ -6,7 +6,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 
 ```
 Current milestone: M4
-Last completed task: M4.5
+Last completed task: M4.6
 Live site: https://tanzir71.github.io/syncrel/app/
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
 Blocked tasks: none
@@ -131,11 +131,11 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
   - Hovering an edge shows its sentence.
 - [x] **M4.3** Add selection with the light outline and halo. Selection persists across lenses, and shows in the outline and the inspector. `3958658`
 - [x] **M4.4** Build the outline panel: the tree by type, "Not linked yet", and the Getting started checklist. `ac6e1c7`
-- [x] **M4.5** Build the inspector.
+- [x] **M4.5** Build the inspector. `2bccab2`
   - **Header:** type chip, ID, title, status, horizon, owner, and the source line `plan.md:8 · by Claude Code, 4s ago`.
   - **Tabs:** Overview, Score, Spec, Links.
   - **Score tab:** exactly as DESIGN.md §6.
-- [ ] **M4.6** Add editing through the writer (ARCHITECTURE.md §6): rename, status, horizon, answers to framework questions, add a card (the dock, or the typed + handle), link cards, and remove. Show a conflict notice when the file changed underneath.
+- [x] **M4.6** Add editing through the writer (ARCHITECTURE.md §6): rename, status, horizon, answers to framework questions, add a card (the dock, or the typed + handle), link cards, and remove. Show a conflict notice when the file changed underneath.
 - [ ] **M4.7** Add the creation dock (select, hand, connect, add by type, undo, redo) and these keyboard shortcuts: N, L, S, 1 to 5, Esc, Ctrl+K search.
 
 **Screenshots:** `/app/?example=q3-product-strategy&card=F1`.
