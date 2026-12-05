@@ -14,6 +14,62 @@ Answered:
 
 ## Entries
 
+### M5. Map extras: first run, guide, matrix, source and trace · 2026-12-06
+- Live links to try:
+  - First run: https://tanzir71.github.io/syncrel/app/?example=empty
+  - The example plan, with F1 selected: https://tanzir71.github.io/syncrel/app/?example=q3-product-strategy&card=F1. From there:
+    - choose RICE in the bar to open the framework guide;
+    - set Layout to Score matrix;
+    - choose Source to open the split;
+    - press T to trace F1's path.
+- What works now:
+  - **First run.** An empty plan asks "What are you deciding?" and offers three starts. Hovering one previews its ghost chain on the canvas, with labelled arrows. Choosing it writes the `framework:` line and the ghost cards to `plan.md`. Click a ghost to fill it in.
+  - **Framework guide.** It opens from the "Planning with" button. Methods are grouped by the job they do. Each one has a sentence on what it asks and a worked RICE-style example. Keep or Try switches the framework, and your cards stay.
+  - **Score matrix.** Scored features are plotted by value against work, in four plainly named quadrants. Only "Quick wins" is tinted. Features that still need scores wait in a tray with "Score it".
+  - **Source split.** The Map block's Mermaid sits beside the canvas, coloured by type and relation. Typing updates the map a moment after you stop, and map edits show up in the text. The selected card's line is marked. Lines the map can't read are listed with their line number, and choosing one puts the caret there. A ``` line is refused, because it would end the block. Copy and Paste Mermaid are there too.
+  - **Trace a path.** Press T, or choose "Trace its path" in the inspector's ⋯ menu. The map walks from the goal down to what ships:
+    - everything off the path dims;
+    - the path's links turn ink;
+    - round badges number the steps;
+    - "Why this card exists" says it in one sentence, with each card in its type colour;
+    - a playback bar (Back, Play or Pause, Next, Exit) takes the dock's place.
+
+    The outline and inspector follow each step. Esc, Exit or choosing a card off the path ends the trace.
+  - Tests: 451 unit tests and 38 Playwright tests. The viewer chunk is 232.6 kB of the 350 kB budget.
+- Choices made where the design was not explicit:
+  - **First run (M5.1):**
+    - The key sheet says "1 to 5 / five lenses". The design says four, but its own top bar has five tabs.
+    - "Open an example room" reads "Open an example", because there are no rooms any more.
+    - With no framework chosen, the bar's sentence wraps to two lines instead of pushing the legend off screen. "How it works" stays hidden until a framework is chosen.
+    - Cards still named with their first-run question are drawn as dashed ghosts until you name them, and they don't count in Getting started.
+  - **Framework guide (M5.2):**
+    - Method names are in sentence case ("Story map", "Value vs effort"), and the bar uses the same names.
+    - While the method in use is shown, "Try" offers a lighter method for the same job. That is my reading of "Try Value vs effort" beside "Keep RICE".
+    - With no framework yet, the footer reads "Not now" and "Try <method>". A read-only plan shows Close.
+    - The RICE tiles are 94 px wide (100 in Figma) so the result box fits. In Figma it overflows.
+    - The copy says "behavior", as the first run does. The guide picture says "behaviour".
+  - **Score matrix (M5.3):**
+    - The centre lines sit at the middle of each axis, and the axis ends are rounded up to four even steps (32 pw, 24k). So in the example, Linear-ready lands in Fill-ins, not in Quick wins as the picture shows. The design puts the value line at 8k without saying why.
+    - A name near the right edge sits to the left of its dot. The design puts it below.
+    - Frameworks with no work question (ICE, MoSCoW and others) show a sentence saying why the matrix is empty.
+  - **Source split (M5.4):**
+    - "Mermaid" is a plain label with no menu, since the Map block has one format.
+    - The hint says scores and status live in the Cards table, because they no longer ride in `%%` comments.
+    - The code is in Geist Mono. The mock used IBM Plex Mono.
+    - Wrapped lines sit 20 px apart, not 16 px, so the typing layer lines up with the coloured text.
+    - Problems are listed under the code as "Line N …", and their rows get a wavy underline.
+    - The map opens at 90% around the selected card.
+  - **Trace (M5.5):**
+    - Tracing plays from step 1, the goal, and moves on every 2.4 s.
+    - Back and Next pause playback. Play on the last step starts again from the goal.
+    - The zoom control hides while tracing, like the dock, so the bar has the bottom edge to itself.
+  - **Bar text size:** the framework bar text is now 12 px, as in Figma screens 01 and 08. It was 13 px.
+  - **Card positions:** cards sit where our layout puts them, so their positions differ from the Figma frames in the source split and the trace. The panels, badges, path and bar match.
+- Not checked by hand: Source editing and first run against a real repo folder in Chrome. The tests use a stand-in folder.
+- Screenshots: progress/M5/first-run.png, progress/M5/framework-guide.png, progress/M5/score-matrix.png, progress/M5/source-split.png, progress/M5/trace.png
+- Commits: fc6fb6a..cadedb2
+- Blocked or deferred: none.
+
 ### M4. Map lens and inspector · 2026-12-06
 - Live: https://tanzir71.github.io/syncrel/app/?example=q3-product-strategy&card=F1 (examples can be edited; the changes stay in the tab). To edit a real plan, open your repo folder in Chrome or Edge from https://tanzir71.github.io/syncrel/app/.
 - What works now:

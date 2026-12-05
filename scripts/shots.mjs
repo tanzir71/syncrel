@@ -29,6 +29,44 @@ const MILESTONE_ROUTES = {
     { name: "app-example", path: "app/?example=q3-product-strategy" },
   ],
   M4: [{ name: "map-F1", path: "app/?example=q3-product-strategy&card=F1" }],
+  M5: [
+    { name: "first-run", path: "app/?example=empty" },
+    {
+      name: "framework-guide",
+      path: "app/?example=q3-product-strategy",
+      setup: async (page) => {
+        await page.locator(".framework-button").click();
+        await page.getByRole("dialog", { name: /Framework guide/ }).waitFor();
+      },
+    },
+    {
+      name: "score-matrix",
+      path: "app/?example=q3-product-strategy",
+      setup: async (page) => {
+        await page.locator('[data-action="layout-menu"]').click();
+        await page.getByRole("menuitemradio", { name: "Score matrix" }).click();
+      },
+    },
+    {
+      name: "source-split",
+      path: "app/?example=q3-product-strategy&card=F1",
+      setup: async (page) => {
+        await page.getByRole("button", { name: "Source" }).click();
+        await page.getByRole("complementary", { name: "Map source" }).waitFor();
+      },
+    },
+    {
+      name: "trace",
+      path: "app/?example=q3-product-strategy&card=D1",
+      setup: async (page) => {
+        await page.locator(".map-canvas").focus();
+        await page.keyboard.press("t");
+        const playback = page.getByRole("group", { name: "Trace playback" });
+        await playback.getByRole("button", { name: "Pause" }).click();
+        for (let step = 0; step < 3; step += 1) await playback.getByRole("button", { name: "Next" }).click();
+      },
+    },
+  ],
   M6: [
     { name: "fields", path: "app/?example=q3-product-strategy&lens=fields" },
     { name: "roadmap", path: "app/?example=q3-product-strategy&lens=roadmap" },

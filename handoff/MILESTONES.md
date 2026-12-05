@@ -5,7 +5,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 ## STATUS
 
 ```
-Current milestone: M5
+Current milestone: M6
 Last completed task: M5.5
 Live site: https://tanzir71.github.io/syncrel/app/
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
@@ -158,7 +158,7 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
   - axes "More value" and "More work";
   - an unscored tray.
 - [x] **M5.4** Source split (`08-mermaid-source.png`): the Map block's text beside the canvas. Editing either side updates the other. Parse errors show inline with their line number. `1ad1dec`
-- [x] **M5.5** Trace a path (`15-trace-a-path.png`): press T or choose Trace.
+- [x] **M5.5** Trace a path (`15-trace-a-path.png`): press T or choose Trace. `cadedb2`
   - Dim everything else.
   - Show numbered step badges and an ink path.
   - Add a playback bar (Back, Play or Pause, Next, Exit) and the "Why this card exists" sentence in type colours.
