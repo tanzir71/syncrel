@@ -19,6 +19,7 @@ import { type RoadmapView, createRoadmapView } from "../roadmap/roadmap-view";
 import { type SpecView, createSpecView } from "../spec/spec-view";
 import { type ProgressView, createProgressView } from "../progress/progress-view";
 import { type AgentPanel, createAgentPanel } from "../review/agent-panel";
+import type { HistoryPanel } from "../history/history-panel";
 import { appendReviewNote, noteDate, noteSentence, questionSubject } from "../../format/review";
 import { drawDiagram } from "../spec/diagrams";
 import { appendSpecDiagram } from "../../format/spec";
@@ -108,6 +109,11 @@ interface Views {
   progress: ProgressView;
   /** The agent panel: the changes since the person last looked. It takes the inspector's place. */
   agent: AgentPanel;
+  /** The history panel, once it has loaded (it is a lazy chunk); a placeholder until then. */
+  history: HistoryPanel | null;
+  historyPlaceholder: HTMLElement;
+  /** Loads the history panel, then shows the shell again. */
+  loadHistory(): void;
   /** The Mermaid source beside the map, while it is open. */
   source: SourcePanel | null;
   /** Makes the source panel when the split opens. */
@@ -129,6 +135,8 @@ interface Views {
   trace(id: string): void;
   /** The playback bar's commands. */
   traceControl(command: TraceCommand): void;
+  /** The compare banner's Restore and Back to now. */
+  compareControl(command: "restore" | "exit"): void;
 }
 
 const renderWorkspace = (regions: Regions, views: Views, state: AppState): void => {
@@ -146,10 +154,12 @@ const renderWorkspace = (regions: Regions, views: Views, state: AppState): void 
         start: views.start,
         startBlank: views.startBlank,
         trace: views.traceControl,
+        compare: views.compareControl,
       });
       regions.workspace.replaceChildren(views.map.element);
     }
-    views.map.update(state);
+    // Comparing versions: the map draws the newer one with what the older one had and it doesn't.
+    views.map.update(state.compare ? { ...state, graph: state.compare.diff.graph } : state);
     return;
   }
   if (views.map) {
@@ -214,38 +224,46 @@ const renderSource = (regions: Regions, views: Views, state: AppState): void => 
 };
 
 const render = (regions: Regions, views: Views, state: AppState, previous: AppState | null, options: ShellActions): void => {
-  if (changed(state, previous, ["graph", "source"])) {
+  if (changed(state, previous, ["graph", "source", "compare"])) {
     const banner = readOnlyBanner(state, options.canEditFolders);
     patch(regions.banner, banner);
     regions.banner.hidden = banner === "";
-    // Editing controls carry data-edit; CSS hides them while the plan is read-only.
-    regions.shell.dataset.editable = String(isEditable(state));
+    // Editing controls carry data-edit; CSS hides them while the plan is read-only, and while
+    // the map shows an older version.
+    regions.shell.dataset.editable = String(isEditable(state) && !(state.compare && state.compare.viewing !== null));
   }
-  if (changed(state, previous, ["graph", "source", "lens", "sync", "review", "agentOpen"])) patch(regions.topbar, topBar(state));
+  if (changed(state, previous, ["graph", "source", "lens", "sync", "review", "agentOpen", "historyOpen"])) patch(regions.topbar, topBar(state));
   regions.framework.hidden = !state.graph;
   if (changed(state, previous, ["graph", "hidden", "layout", "lens", "sourceOpen"])) {
     patch(regions.framework, frameworkBar(state));
     if (isGuideOpen()) regions.framework.querySelector(".framework-button")?.setAttribute("aria-expanded", "true");
   }
   if (!state.graph && isGuideOpen()) closeGuide(false);
-  if (changed(state, previous, ["graph", "lens", "sourceOpen", "selected", "agentOpen"])) {
+  if (changed(state, previous, ["graph", "lens", "sourceOpen", "selected", "agentOpen", "historyOpen"])) {
     const onMap = state.lens === "map" && state.graph !== null;
     const split = showsSource(state);
     // The roadmap uses the whole width until a card is chosen (screen 03).
     // The spec lens has its own outline and context panel (screen 04), Progress its log (screen 11).
     // The agent panel shows on any lens once it is opened (screen 09).
-    const wide = !state.agentOpen && ((state.lens === "roadmap" && !state.selected) || state.lens === "spec" || state.lens === "progress");
+    const side = state.agentOpen || state.historyOpen;
+    const wide = !side && ((state.lens === "roadmap" && !state.selected) || state.lens === "spec" || state.lens === "progress");
     regions.body.dataset.lens = state.graph ? state.lens : "none";
     regions.body.dataset.split = split ? "source" : "none";
     regions.body.dataset.inspector = wide ? "none" : "shown";
     regions.inspector.hidden = !state.graph || split || wide;
-    const panel = state.agentOpen ? views.agent.element : views.inspector.element;
+    if (state.historyOpen && !views.history) views.loadHistory();
+    const panel = state.agentOpen
+      ? views.agent.element
+      : state.historyOpen
+        ? (views.history?.element ?? views.historyPlaceholder)
+        : views.inspector.element;
     if (regions.inspector.firstElementChild !== panel) {
       const hadFocus = regions.inspector.contains(document.activeElement);
+      const closed = previous?.historyOpen && !state.historyOpen ? "history" : "agent";
       closeMenuWithin(regions.inspector);
       regions.inspector.replaceChildren(panel);
-      regions.inspector.setAttribute("aria-label", state.agentOpen ? "Your agent" : "Inspector");
-      if (hadFocus) regions.topbar.querySelector<HTMLElement>('[data-action="agent"]')?.focus();
+      regions.inspector.setAttribute("aria-label", state.agentOpen ? "Your agent" : state.historyOpen ? "History" : "Inspector");
+      if (hadFocus) regions.topbar.querySelector<HTMLElement>(`[data-action="${closed}"]`)?.focus();
     }
     regions.outline.hidden = !onMap || split;
     regions.source.hidden = !split;
@@ -255,11 +273,12 @@ const render = (regions: Regions, views: Views, state: AppState, previous: AppSt
   if (state.graph && state.lens === "map" && changed(state, previous, ["graph", "lens", "hidden", "selected"])) {
     views.outline.update(state);
   }
-  if (changed(state, previous, ["graph", "lens", "layout", "hidden", "selected", "sync", "error", "tool", "history", "lastType", "startBlank", "sourceOpen", "trace", "review"])) {
+  if (changed(state, previous, ["graph", "lens", "layout", "hidden", "selected", "sync", "error", "tool", "history", "lastType", "startBlank", "sourceOpen", "trace", "review", "compare", "source"])) {
     renderWorkspace(regions, views, state);
   }
   if (changed(state, previous, ["graph", "selected", "sync", "source"])) views.inspector.update(state);
   if (state.agentOpen && changed(state, previous, ["graph", "sync", "source", "review", "agentWrites", "agentOpen"])) views.agent.update(state);
+  if (state.historyOpen && views.history && changed(state, previous, ["graph", "source", "versions", "compare", "historyOpen"])) views.history.update(state);
   if (changed(state, previous, ["graph", "lens", "selected", "source", "sourceOpen"])) renderSource(regions, views, state);
   if (changed(state, previous, ["notice"])) {
     patch(regions.notice, noticeHtml(state));
@@ -277,7 +296,7 @@ const tickSync = (regions: Regions, views: Views, state: AppState): void => {
   if (!pill || !time) return;
   const detail = syncDetail(state.sync);
   if (time.textContent !== detail) time.textContent = detail;
-  pill.title = syncSentence(state.sync);
+  pill.title = `${syncSentence(state.sync)}. Open the history.`;
 };
 
 const toggleType = (hidden: readonly EntityType[], type: EntityType): EntityType[] =>
@@ -324,7 +343,8 @@ const runCommand = (command: NonNullable<ReturnType<typeof commandFor>>, store: 
       else if (state.tool.kind !== "select") views.setTool(SELECT_TOOL);
       else if (activeTrace(state)) views.traceControl("exit");
       else if (state.selected) store.set({ selected: null });
-      else if (state.agentOpen) store.set({ agentOpen: false });
+      else if (state.agentOpen || state.historyOpen) store.set({ agentOpen: false, historyOpen: false });
+      else if (state.compare) store.set({ compare: null });
       else return false;
       return true;
   }
@@ -362,7 +382,8 @@ const bindEvents = (root: HTMLElement, regions: Regions, store: Store, actions: 
     else if (action === "how-it-works") actions.guide?.({});
     else if (action === "browse-frameworks") actions.guide?.({ all: true });
     else if (action === "source") store.set({ sourceOpen: !store.get().sourceOpen });
-    else if (action === "agent") store.set({ agentOpen: !store.get().agentOpen, ...(store.get().sourceOpen ? { sourceOpen: false } : {}) });
+    else if (action === "agent") store.set({ agentOpen: !store.get().agentOpen, historyOpen: false, ...(store.get().sourceOpen ? { sourceOpen: false } : {}) });
+    else if (action === "history") store.set({ historyOpen: !store.get().historyOpen, agentOpen: false, ...(store.get().sourceOpen ? { sourceOpen: false } : {}) });
     else if (action === "retry-edit") actions.retryEdit?.();
     else if (action === "dismiss-notice") store.set({ notice: null });
   });
@@ -404,6 +425,13 @@ export interface ShellActions {
   approve?(keys: ReadonlySet<string> | "all"): void;
   /** Send back: appends the note to review.md, then counts the changes as seen. */
   sendBack?(keys: ReadonlySet<string> | "all", note: string): Promise<boolean>;
+  /** History: compares the version on the map with another, or shows another on the map. */
+  compareWith?(id: number): void;
+  viewVersion?(id: number): void;
+  /** Back to now: ends the comparison. */
+  exitCompare?(): void;
+  /** Writes a version back as a new change; resolves whether it was saved. */
+  restoreVersion?(id: number): Promise<boolean>;
   /** Opens search; the shell fills this in itself. */
   search?(): void;
   /** Opens the framework guide (or closes it, with toggle); the shell fills this in itself. */
@@ -463,8 +491,9 @@ export const mountShell = (
     });
   };
   bindEvents(root, regions, store, { ...actions, search: openSearchDialog, guide });
-  /** Choosing a card shows it in the inspector, in place of the agent panel. */
-  const select = (id: string | null) => store.set({ selected: id, ...(id !== null && store.get().agentOpen ? { agentOpen: false } : {}) });
+  /** Choosing a card shows it in the inspector, in place of the agent or history panel. */
+  const select = (id: string | null) =>
+    store.set({ selected: id, ...(id !== null && (store.get().agentOpen || store.get().historyOpen) ? { agentOpen: false, historyOpen: false } : {}) });
   const outline = createOutlineView({ select, setHidden: (hidden) => store.set({ hidden }) });
   regions.outline.replaceChildren(outline.element);
   const edit = actions.edit ?? NO_EDITS;
@@ -521,6 +550,7 @@ export const mountShell = (
     else if (command === "play") store.set({ trace: { ...state.trace, playing: true }, ...(active.step === last ? { selected: path[0] } : {}) });
     else store.set({ trace: { ...state.trace, playing: false }, selected: path[command === "back" ? Math.max(0, active.step - 1) : Math.min(last, active.step + 1)] });
   };
+  let historyLoading = false;
   const inspector = createInspectorView({ select, openLens: (lens) => store.set({ lens }), edit, addLinked, trace });
   regions.inspector.replaceChildren(inspector.element);
   const views: Views = {
@@ -596,6 +626,23 @@ export const mountShell = (
       show: (id) => store.set({ selected: id }),
       changeFolder: () => actions.openPlan(),
     }),
+    history: null,
+    historyPlaceholder: Object.assign(document.createElement("div"), { className: "history-loading", textContent: "Loading history…" }),
+    loadHistory: () => {
+      if (historyLoading) return;
+      historyLoading = true;
+      void import("../history/history-panel").then(({ createHistoryPanel }) => {
+        views.history = createHistoryPanel({
+          compareWith: (id) => actions.compareWith?.(id),
+          view: (id) => actions.viewVersion?.(id),
+          restore: (id) => (actions.restoreVersion ? actions.restoreVersion(id) : Promise.resolve(false)),
+          close: () => store.set({ historyOpen: false }),
+        });
+        // Show it now: the next render puts it in place.
+        const state = store.get();
+        if (state.historyOpen) render(regions, views, { ...state }, { ...state, historyOpen: false }, actions);
+      });
+    },
     source: null,
     makeSource: () => createSourcePanel({ edit }),
     select,
@@ -609,6 +656,12 @@ export const mountShell = (
     startBlank: () => store.set({ startBlank: true }),
     trace,
     traceControl,
+    compareControl: (command) => {
+      const compare = store.get().compare;
+      if (!compare) return;
+      if (command === "exit") actions.exitCompare?.();
+      else void actions.restoreVersion?.(compare.base);
+    },
   };
   // Shortcuts (DESIGN.md §7). Keys typed into a field stay there, except Ctrl+K.
   const onShortcut = (event: KeyboardEvent) => {

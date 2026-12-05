@@ -17,6 +17,7 @@ import { createEditHistory } from "./edit/history";
 import { PLAN_PATH, applyEdit, createWriteQueue } from "./edit/writer";
 import { installDropZone } from "./open/drop-zone";
 import { closeOpenDialog, showOpenDialog } from "./open/open-dialog";
+import { createVersions, outsideAuthor } from "./history/controller";
 import { mountShell } from "./shell/shell";
 import { DEFAULT_LENS, readViewState, sourceKey, viewSearch } from "./url-state";
 
@@ -144,6 +145,7 @@ export const startViewer = (element: HTMLElement): Viewer => {
           const writes: AgentWrite[] = before ? paths.map((path) => ({ at: now, path, words: describeFileChange(path, before, graph) })) : [];
           store.set({ graph, sync: { status, updatedAt: now }, agentWrites: [...store.get().agentWrites, ...writes].slice(-WRITES_KEPT) });
           showReview(graph, { open: true });
+          versions.changed(files, graph, outsideAuthor(graph));
           window.clearTimeout(settleTimer);
           const settles = activity.settlesAt();
           if (editable && settles !== null) {
@@ -193,11 +195,14 @@ export const startViewer = (element: HTMLElement): Viewer => {
         review: null,
         agentOpen: false,
         agentWrites: [],
+        versions: null,
+        compare: null,
       });
       // A card the plan doesn't have, or a lens that doesn't exist, drops out of the link.
       writeView("replace");
       watch(source);
       void loadSeen(source, graph);
+      versions.opened(source, graph, files, seenKeyOf(source.info, graph));
       return true;
     } catch (error) {
       const message = describeSourceError(error);
@@ -327,6 +332,7 @@ export const startViewer = (element: HTMLElement): Viewer => {
           history: steps.counts(),
         });
         absorbOwn(before, graph);
+        versions.changed(texts, graph, "You");
       } else if (store.get().notice) {
         store.set({ notice: null });
       }
@@ -354,10 +360,12 @@ export const startViewer = (element: HTMLElement): Viewer => {
         const graph = buildGraph(parsed);
         store.set({ graph, sync: { ...store.get().sync, updatedAt: Date.now(), author: "You" }, notice: null });
         absorbOwn(before, graph);
+        versions.changed(texts, graph, "You");
       }
       return true;
     });
   };
+  const versions = createVersions({ store, source: () => current, files: () => texts, editFile: (path, fileEdit, options) => editFile(path, fileEdit, options) });
   const undo = (): void => void write(() => steps.undo(), "undo");
   const redo = (): void => void write(() => steps.redo(), "redo");
 
@@ -373,6 +381,10 @@ export const startViewer = (element: HTMLElement): Viewer => {
     },
     approve,
     sendBack,
+    compareWith: (id) => void versions.compareWith(id),
+    viewVersion: (id) => void versions.view(id),
+    exitCompare: () => versions.exit(),
+    restoreVersion: (id) => versions.restore(id),
   });
   installDropZone((data) => {
     const items = captureDrop(data);

@@ -2,6 +2,7 @@
 // One small store with plain objects; the shell re-renders the parts a change touches.
 
 import type { EntityType } from "../domain/types";
+import type { Commit, Snapshot, VersionDiff } from "../model/history";
 import type { ReviewItem, SeenPlan } from "../model/review";
 import type { PlanGraph } from "../model/types";
 
@@ -65,6 +66,24 @@ export interface ReviewState {
 }
 
 /** One file the agent changed while the plan was open: "19:58 plan.md · added a link". */
+/** The plan's saved versions and its commits, newest first, for the history panel. */
+export interface VersionsState {
+  snapshots: readonly Snapshot[];
+  commits: readonly Commit[];
+}
+
+/** Two versions compared on the map (screen 12). */
+export interface CompareState {
+  /** The version on the map: null for the plan as it is now. */
+  viewing: number | null;
+  /** The version it is compared with. */
+  base: number;
+  diff: VersionDiff;
+  /** The two versions as the banner names them, such as "19:59" and "19:41". */
+  viewingLabel: string;
+  baseLabel: string;
+}
+
 export interface AgentWrite {
   at: number;
   path: string;
@@ -103,6 +122,12 @@ export interface AppState {
   agentOpen: boolean;
   /** What the agent wrote while the plan was open, oldest first. */
   agentWrites: readonly AgentWrite[];
+  /** The history panel shows in place of the inspector. */
+  historyOpen: boolean;
+  /** Saved versions and commits; null until the history panel first opens. */
+  versions: VersionsState | null;
+  /** Two versions compared on the map, or null. */
+  compare: CompareState | null;
 }
 
 export const initialState = (patch: Partial<AppState> = {}): AppState => ({
@@ -124,6 +149,9 @@ export const initialState = (patch: Partial<AppState> = {}): AppState => ({
   review: null,
   agentOpen: false,
   agentWrites: [],
+  historyOpen: false,
+  versions: null,
+  compare: null,
   ...patch,
 });
 

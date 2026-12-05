@@ -189,6 +189,19 @@ export const folderSource = async (chosen: FileSystemDirectoryHandle): Promise<F
         return null;
       }
     },
+    async gitLog() {
+      if (!root) return null;
+      try {
+        const git = await childDirectory(root, ".git");
+        const logs = git ? await childDirectory(git, "logs") : null;
+        const head = logs ? await readFile(logs, "HEAD") : null;
+        if (!git || !head) return null;
+        const config = await readFile(git, "config");
+        return { log: await head.text(), config: config ? await config.text() : null };
+      } catch {
+        return null;
+      }
+    },
     async writeFile(path, text) {
       const handle = await fileHandleAt(plan, path, true);
       const writable = await handle.createWritable();

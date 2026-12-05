@@ -193,8 +193,20 @@ export const describeFileChange = (path: string, before: PlanGraph, after: PlanG
     return listWords(["session notes", ...(labels.has("next") ? ["next step"] : []), ...(labels.has("asked") ? ["a question"] : [])]);
   }
   if (path === "review.md") {
-    const done = after.review.filter((note) => note.done && !before.review.some((old) => old.line === note.line && old.done)).length;
-    return done ? `dealt with ${counted(done, "review note")}` : "edited the review notes";
+    const same = (a: { date: string; subject: string; text: string }, b: { date: string; subject: string; text: string }) =>
+      a.date === b.date && a.subject === b.subject && a.text === b.text;
+    const fresh = after.review.filter((note) => !before.review.some((old) => same(old, note)));
+    const done = after.review.filter((note) => note.done && before.review.some((old) => same(old, note) && !old.done)).length;
+    const sent = fresh.filter((note) => /^send back:/i.test(note.text)).length;
+    const answered = fresh.filter((note) => /^answer:/i.test(note.text)).length;
+    const other = fresh.length - sent - answered;
+    const parts = [
+      ...(sent ? [`sent back ${sent === 1 ? "a change" : `${sent} changes`}`] : []),
+      ...(answered ? [`answered ${counted(answered, "question")}`] : []),
+      ...(other ? [`added ${counted(other, "review note")}`] : []),
+      ...(done ? [`dealt with ${counted(done, "review note")}`] : []),
+    ];
+    return parts.length ? listWords(parts) : "edited the review notes";
   }
   if (path === "rules.md") return "changed the plan rules";
   const spec = after.specs.find((entry) => entry.path === path);

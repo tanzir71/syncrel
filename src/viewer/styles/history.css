@@ -1,0 +1,443 @@
+/* Version history (screen 12, Figma 43:3265): the history panel in the inspector's place, the
+   compare banner over the map, and the compare marks on the cards. */
+
+/* ---------- The sync pill opens the history ---------- */
+button.sync-pill {
+  padding: 4px var(--space-6);
+  border: 1px solid transparent;
+  background: transparent;
+  font-family: inherit;
+}
+
+button.sync-pill:hover,
+button.sync-pill[aria-expanded="true"] {
+  background: var(--bg-hover);
+}
+
+button.sync-pill[aria-expanded="true"] {
+  border-color: var(--line-strong);
+}
+
+/* ---------- Panel ---------- */
+.inspector-panel:has(.history-panel) {
+  overflow: hidden;
+}
+
+.history-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.history-loading {
+  padding: var(--space-16);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.history-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: 14px var(--space-16) 10px;
+}
+
+.history-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--text-primary);
+}
+
+.history-sub {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
+.history-legend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  padding: 0 var(--space-16) 10px;
+  border-bottom: 1px solid var(--line-default);
+  list-style: none;
+}
+
+.history-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
+.history-key {
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--text-secondary);
+}
+
+.history-key.is-added {
+  border-color: var(--state-success);
+}
+
+.history-key.is-removed {
+  border-color: var(--state-danger);
+}
+
+.history-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.history-day {
+  margin: 0;
+  padding: var(--space-12) 0 var(--space-4) var(--space-16);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  color: var(--text-muted);
+}
+
+.history-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-row {
+  display: flex;
+  gap: 10px;
+  padding: 10px var(--space-16) 10px 14px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.history-row.is-viewing,
+.history-row.is-base {
+  padding-left: 12px;
+  border-left: 2px solid var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.history-avatar {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.history-avatar.agent-avatar {
+  border-width: 1.5px;
+}
+
+.history-avatar.avatar {
+  font-size: 9px;
+}
+
+.history-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.history-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-height: 16px;
+}
+
+.history-time {
+  flex: none;
+  width: 36px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-primary);
+}
+
+.history-author {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-mark,
+.history-view {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  color: var(--text-primary);
+}
+
+/* View takes no room until the row is hovered or focused, so the mark stays at the right edge.
+   It can still take keyboard focus while folded away. */
+.history-view {
+  max-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+  opacity: 0;
+}
+
+.history-mark + .history-view {
+  margin-left: calc(-1 * var(--space-6));
+}
+
+.history-row:hover .history-view,
+.history-row:focus-within .history-view {
+  max-width: 64px;
+  padding: 0 var(--space-4);
+  opacity: 1;
+}
+
+.history-row:hover .history-mark + .history-view,
+.history-row:focus-within .history-mark + .history-view {
+  margin-left: 0;
+}
+
+.history-words {
+  margin: 0;
+  padding: 0;
+  max-width: 240px;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+}
+
+button.history-compare:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.history-meta {
+  display: flex;
+  gap: var(--space-8);
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.history-kind {
+  color: var(--text-placeholder);
+}
+
+a.history-link {
+  color: var(--text-muted);
+  text-underline-offset: 3px;
+}
+
+.history-counts {
+  color: var(--text-muted);
+  white-space: pre;
+}
+
+.history-empty {
+  margin: 0;
+  padding: var(--space-16);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+.history-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-12);
+  border-top: 1px solid var(--line-default);
+}
+
+.history-status:empty {
+  display: none;
+}
+
+.history-status,
+.history-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
+.history-status {
+  color: var(--state-success);
+  font-weight: 500;
+}
+
+/* ---------- Compare banner ---------- */
+.compare-banner-slot {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  z-index: 8;
+  max-width: calc(100% - 32px);
+  transform: translateX(-50%);
+}
+
+.compare-banner-slot:empty {
+  display: none;
+}
+
+.compare-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-6) var(--space-8) var(--space-6) var(--space-12);
+  border: 1px solid var(--text-primary);
+  background: var(--bg-panel);
+  white-space: nowrap;
+}
+
+.compare-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--text-primary);
+}
+
+.compare-count {
+  margin-left: var(--space-8);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+/* ---------- Compare marks ---------- */
+.map.is-comparing .map-card-slot.is-same {
+  opacity: 0.45;
+}
+
+.map-card-slot.is-added::before,
+.map-card-slot.is-removed::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 1.5px solid var(--state-success);
+  pointer-events: none;
+}
+
+.map-card-slot.is-removed::before {
+  border-color: var(--state-danger);
+  border-style: dashed;
+}
+
+.map-card-slot.is-removed {
+  pointer-events: none;
+}
+
+.map-card-slot.is-removed .entity-card {
+  opacity: 0.7;
+}
+
+.compare-mark {
+  display: contents;
+}
+
+.compare-tag,
+.compare-chip {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 18px;
+  padding: 2px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.compare-tag {
+  left: -4px;
+  bottom: calc(100% + 6px);
+}
+
+.compare-tag-added {
+  background: var(--state-success-tint);
+  color: var(--state-success);
+}
+
+.compare-tag-removed {
+  background: var(--state-danger-tint);
+  color: var(--state-danger);
+}
+
+.compare-chip {
+  right: 0;
+  height: 22px;
+  border: 1px solid var(--text-secondary);
+  background: var(--bg-panel);
+}
+
+.compare-chip-top {
+  bottom: calc(100% + 4px);
+}
+
+.compare-chip-bottom {
+  top: calc(100% + 4px);
+}
+
+.compare-chip-label {
+  color: var(--text-muted);
+}
+
+.compare-was,
+.compare-now {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.compare-was {
+  color: var(--text-muted);
+  font-weight: 400;
+  text-decoration: line-through;
+}
+
+.compare-now {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.map.is-comparing .edge.is-added .edge-line,
+.map.is-comparing .edge.is-added .edge-end {
+  stroke: var(--state-success);
+}
+
+.map.is-comparing .edge.is-added .edge-end {
+  fill: var(--state-success);
+}
+
+.map.is-comparing .edge.is-removed .edge-line {
+  stroke: var(--state-danger);
+  stroke-dasharray: 4 3;
+}
+
+.map.is-comparing .map-edge-label.is-removed {
+  opacity: 0.6;
+}

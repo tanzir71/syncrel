@@ -6,7 +6,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 
 ```
 Current milestone: M8
-Last completed task: M8.1
+Last completed task: M8.2
 Live site: https://tanzir71.github.io/syncrel/app/
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
 Blocked tasks: none
@@ -215,13 +215,13 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
 
 ## M8. The agent loop: review and history
 
-- [x] **M8.1** Changed since you looked (`09-agent-review.png`):
+- [x] **M8.1** Changed since you looked (`09-agent-review.png`): `29e3ebe`
   - a last-seen snapshot per plan;
   - "New from your agent" and "Changed" marks on cards;
   - the agent panel listing each change with Looks good and Send back;
   - Send back opens a note box and appends to `review.md`;
   - Approve all.
-- [ ] **M8.2** History (`12-version-history.png`):
+- [x] **M8.2** History (`12-version-history.png`):
   - snapshots in IndexedDB (ARCHITECTURE.md §7) and commits from `.git/logs/HEAD`;
   - a history panel opened from the sync pill;
   - compare any two versions (green outline on added cards, old → new chips on changed values, unchanged cards dimmed);

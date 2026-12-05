@@ -25,6 +25,8 @@ export interface PlanSource {
   readFile?(path: string): Promise<string | null>;
   /** Writes one plan file. The next watch check does not report it as a change. */
   writeFile?(path: string, text: string): Promise<void>;
+  /** `.git/logs/HEAD` and `.git/config`, when the repo root is open; null otherwise. */
+  gitLog?(): Promise<{ log: string; config: string | null } | null>;
 }
 
 /** A reason a plan could not be opened, worded for the person. */

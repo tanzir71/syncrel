@@ -79,7 +79,8 @@ export const syncSentence = (sync: SyncState, now: number = Date.now()): string 
   return detail ? `${words} · ${detail}` : words;
 };
 
-export const syncPill = (sync: SyncState): string => {
+/** The sync state; it opens the history panel (screen 12). */
+export const syncPill = (sync: SyncState, historyOpen = false): string => {
   const mark =
     sync.status === "read-only"
       ? icon("lock", { size: 14 })
@@ -87,9 +88,16 @@ export const syncPill = (sync: SyncState): string => {
         ? icon("blocked", { size: 14 })
         : `<span class="sync-dot" aria-hidden="true"></span>`;
   const detail = syncDetail(sync);
-  return `<div class="sync-pill" data-sync="${sync.status}" title="${esc(syncSentence(sync))}">
-    ${mark}<span class="sync-state" role="status">${esc(SYNC_WORDS[sync.status])}</span><span class="sync-time">${esc(detail)}</span>
-  </div>`;
+  return `<button${attrs({
+    type: "button",
+    class: "sync-pill",
+    "data-sync": sync.status,
+    "data-action": "history",
+    "aria-expanded": String(historyOpen),
+    title: `${syncSentence(sync)}. Open the history.`,
+  })}>
+    ${mark}<span class="sr-only">History: </span><span class="sync-state" role="status">${esc(SYNC_WORDS[sync.status])}</span><span class="sync-time">${esc(detail)}</span>
+  </button>`;
 };
 
 /** The agent beside the people (screen 09): opens the agent panel, with the count of changes to look at. */
@@ -136,7 +144,7 @@ export const topBar = (state: AppState): string => {
     ).join("")}</div>
     <div class="topbar-end">
       ${people.length || state.graph ? `<span class="people">${people.map((name) => avatar({ name })).join("")}${agentButton(state)}</span>` : ""}
-      ${state.sync.status === "idle" ? "" : syncPill(state.sync)}
+      ${state.sync.status === "idle" ? "" : syncPill(state.sync, state.historyOpen)}
       ${state.graph ? button({ label: "Share", kind: "primary", icon: "share", attrs: { "data-action": "share" } }) : ""}
       ${searchButton()}
     </div>`;

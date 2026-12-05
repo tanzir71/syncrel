@@ -9,6 +9,7 @@ import "./styles/roadmap.css";
 import "./styles/spec.css";
 import "./styles/progress.css";
 import "./styles/review.css";
+import "./styles/history.css";
 import "./styles/edit.css";
 import { startViewer } from "./app";
 

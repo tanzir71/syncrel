@@ -9,6 +9,7 @@ import type { PlanGraph } from "../../model/types";
 import { scoreMatrix } from "../../model/matrix";
 import type { ReviewItem } from "../../model/review";
 import { changeWords, seenScores } from "../review/changes";
+import { compareBannerHtml, markCompare } from "../history/compare-view";
 import { esc } from "../ui/html";
 import { type AppState, type MapLayout, type MapTool, SELECT_TOOL } from "../../store/app-state";
 import { quickAddForKey, quickAddMenuHtml, quickAddOptions } from "../edit/quick-add";
@@ -63,6 +64,7 @@ const MAP_HTML = `
   <p class="map-hint" role="status"></p>
   <div class="trace-why-slot" data-trace-why></div>
   <div class="trace-bar-slot" data-trace-bar></div>
+  <div class="compare-banner-slot" data-compare-banner></div>
   ${DOCK_HTML}`;
 
 const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -94,6 +96,8 @@ export interface MapActions {
   startBlank?(): void;
   /** Trace playback: Back, Play, Pause, Next and Exit. */
   trace?(command: TraceCommand): void;
+  /** Comparing versions: Restore the older one, or go back to now. */
+  compare?(command: "restore" | "exit"): void;
 }
 
 export const createMapView = (memory: MapMemory | null = null, actions: MapActions = { select: () => {} }): MapView => {
@@ -110,6 +114,7 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
   const hint = element.querySelector<HTMLElement>(".map-hint") as HTMLElement;
   const whySlot = element.querySelector<HTMLElement>("[data-trace-why]") as HTMLElement;
   const barSlot = element.querySelector<HTMLElement>("[data-trace-bar]") as HTMLElement;
+  const compareSlot = element.querySelector<HTMLElement>("[data-compare-banner]") as HTMLElement;
 
   let view: Viewport = memory?.view ?? IDENTITY;
   let content: Rect = { x: 0, y: 0, width: 0, height: 0 };
@@ -327,6 +332,25 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
     markNewLinks();
   };
 
+  /** Two versions compared (screen 12): the banner, and the marks in place of the review marks. */
+  const showCompare = (state: AppState): void => {
+    const compare = state.compare;
+    element.classList.toggle("is-comparing", compare !== null);
+    const html = compare ? compareBannerHtml(compare, isEditable(state)) : "";
+    if (compareSlot.dataset.html !== html) {
+      const action = (document.activeElement as HTMLElement | null)?.dataset?.compareAction;
+      const hadFocus = compareSlot.contains(document.activeElement);
+      compareSlot.dataset.html = html;
+      compareSlot.innerHTML = html;
+      if (action) compareSlot.querySelector<HTMLElement>(`[data-compare-action="${action}"]`)?.focus();
+      else if (hadFocus) canvas.focus({ preventScroll: true });
+    }
+    if (drawn?.mode === "free") {
+      showMarks(compare ? { ...state, review: null } : state);
+      markCompare(world, compare);
+    }
+  };
+
   /** Marks the traced path in what is drawn: its cards and links stay, the rest dims; badges number the steps. */
   const markTrace = (): void => {
     const cards = new Set(tracing?.trace.path ?? []);
@@ -472,6 +496,8 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
     const history = target.closest<HTMLElement>("[data-dock]")?.dataset.dock;
     if (history === "undo") actions.undo?.();
     else if (history === "redo") actions.redo?.();
+    const compare = target.closest<HTMLElement>("[data-compare-action]")?.dataset.compareAction;
+    if (compare === "restore" || compare === "exit") actions.compare?.(compare);
     const trace = target.closest<HTMLButtonElement>("[data-trace]");
     if (trace && !trace.disabled) actions.trace?.(trace.dataset.trace as TraceCommand);
     const add = target.closest<HTMLElement>("[data-quick-add]")?.dataset.quickAdd as EntityType | undefined;
@@ -701,7 +727,7 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
         showHandle(state);
         if (state.tool !== tool) showTool(state.tool);
         showTrace(state);
-        if (state.layout !== "matrix") showMarks(state);
+        showCompare(state);
         return;
       }
       const active = document.activeElement;
@@ -726,6 +752,7 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
         labels = new Map(graph.cards.map((card) => [card.id, card.label]));
         showTool(state.tool);
         showTrace(state);
+        showCompare(state);
         return;
       }
       canvas.classList.remove("is-matrix");
@@ -750,7 +777,7 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
       labels = new Map(graph.cards.map((card) => [card.id, card.label]));
       showTool(state.tool);
       showTrace(state);
-      showMarks(state);
+      showCompare(state);
     },
     memory: () => ({ source: source ?? null, view }),
     destroy() {
