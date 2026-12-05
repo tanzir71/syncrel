@@ -77,12 +77,19 @@ button.score-chip-unscored:hover { background: var(--bg-hover); color: var(--tex
   color: var(--text-primary);
   text-align: left;
 }
-.entity-card-goal { --card-strong: var(--entity-goal-strong); --card-text: var(--entity-goal-text); --card-tint: var(--entity-goal-tint); --card-soft: var(--entity-goal-soft); }
-.entity-card-actor { --card-strong: var(--entity-actor-strong); --card-text: var(--entity-actor-text); --card-tint: var(--entity-actor-tint); --card-soft: var(--entity-actor-soft); }
-.entity-card-impact { --card-strong: var(--entity-impact-strong); --card-text: var(--entity-impact-text); --card-tint: var(--entity-impact-tint); --card-soft: var(--entity-impact-soft); }
-.entity-card-feature { --card-strong: var(--entity-feature-strong); --card-text: var(--entity-feature-text); --card-tint: var(--entity-feature-tint); --card-soft: var(--entity-feature-soft); }
-.entity-card-deliverable { --card-strong: var(--entity-deliverable-strong); --card-text: var(--entity-deliverable-text); --card-tint: var(--entity-deliverable-tint); --card-soft: var(--entity-deliverable-soft); }
-.entity-card-feedback { --card-strong: var(--entity-feedback-strong); --card-text: var(--entity-feedback-text); --card-tint: var(--entity-feedback-tint); --card-soft: var(--entity-feedback-soft); }
+.tone-note { --card-strong: var(--entity-note-strong); --card-text: var(--entity-note-text); --card-tint: var(--entity-note-tint); --card-soft: var(--entity-note-soft); }
+.entity-card-goal,
+.tone-goal { --card-strong: var(--entity-goal-strong); --card-text: var(--entity-goal-text); --card-tint: var(--entity-goal-tint); --card-soft: var(--entity-goal-soft); }
+.entity-card-actor,
+.tone-actor { --card-strong: var(--entity-actor-strong); --card-text: var(--entity-actor-text); --card-tint: var(--entity-actor-tint); --card-soft: var(--entity-actor-soft); }
+.entity-card-impact,
+.tone-impact { --card-strong: var(--entity-impact-strong); --card-text: var(--entity-impact-text); --card-tint: var(--entity-impact-tint); --card-soft: var(--entity-impact-soft); }
+.entity-card-feature,
+.tone-feature { --card-strong: var(--entity-feature-strong); --card-text: var(--entity-feature-text); --card-tint: var(--entity-feature-tint); --card-soft: var(--entity-feature-soft); }
+.entity-card-deliverable,
+.tone-deliverable { --card-strong: var(--entity-deliverable-strong); --card-text: var(--entity-deliverable-text); --card-tint: var(--entity-deliverable-tint); --card-soft: var(--entity-deliverable-soft); }
+.entity-card-feedback,
+.tone-feedback { --card-strong: var(--entity-feedback-strong); --card-text: var(--entity-feedback-text); --card-tint: var(--entity-feedback-tint); --card-soft: var(--entity-feedback-soft); }
 
 /* Feedback: a 3px signal bar on the left. */
 .entity-card-feedback { box-shadow: inset 3px 0 0 var(--card-strong); }
@@ -343,4 +350,15 @@ button.score-chip-unscored:hover { background: var(--bg-hover); color: var(--tex
   line-height: 16px;
   font-variant-ligatures: none;
   white-space: nowrap;
+}
+
+/* ---------- Build stamp (footer of every page) ---------- */
+.build-stamp {
+  padding: var(--space-8) var(--space-16);
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--text-muted);
+  text-align: right;
 }
