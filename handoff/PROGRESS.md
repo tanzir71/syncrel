@@ -21,6 +21,21 @@ Until then every push still runs the tests, the build and the bundle check in th
 
 ## Entries
 
+### M2. The .syncrel file format · 2026-12-05
+- Live: nothing new to look at; M2 has no screens. The example plans are now served at `/examples/q3-product-strategy/.syncrel/plan.md` (and `trailmark`, `empty`) once Pages is on, ready for `?example=` in M3.
+- What works now:
+  - `src/format/` reads and writes every `.syncrel` file: frontmatter, the Mermaid map subset, the cards table, phases, decisions, questions, specs, `log.md`, `review.md` and `rules.md`. Files are kept as lines, so an unchanged file writes back byte for byte (LF or CRLF), unknown lines and sections pass through, and errors name the line ("plan.md line 14: …").
+  - Edits change one line: a cell, a card's label or type, an arrow, a pin, a task or criterion box, a question box, a rule. New cards, links, rows, log entries and review notes add one line each.
+  - `src/model/` builds the plan graph: map nodes merged with their table rows, links, and scores from the framework catalog. The example scores match the README (800, 731, 367 and "Score it"; 2057, 720, 417), and each score carries its plain sentence, input questions, answer words, rank line and math.
+  - Layout (rows by type, cards centred over their children, feedback beside its card, pins win), trace (goal down to what ships, plus the "why this card exists" sentence) and diff (cards and links, field by field).
+  - 141 format and model tests, 306 in total.
+- Two choices made where the design was not explicit:
+  - The score meter fills by rank, not by value: the Fields screen shows 800, 731 and 367 with five, four and three bars, which only rank explains. The top fifth of ranks gets five bars.
+  - The Pages workflow now sets `include-hidden-files: true`, because `upload-pages-artifact@v5` skips dot-folders and the examples live in `.syncrel/`.
+- Screenshots: none (no UI in M2).
+- Commits: ec6d856..a1c5728
+- Blocked or deferred: none in M2. M0.3 and M0.4 still wait for question 1.
+
 ### M1. Design system and gallery · 2026-12-05
 - Live: `/gallery/` once Pages is on (question 1). Locally: `npm run build && npm run preview`, then `/gallery/`.
 - What works now:

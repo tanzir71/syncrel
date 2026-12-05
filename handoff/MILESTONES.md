@@ -5,7 +5,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 ## STATUS
 
 ```
-Current milestone: M2 (M0.3 and M0.4 wait for the owner)
+Current milestone: M3 (M0.3 and M0.4 wait for the owner)
 Last completed task: M2.8
 Live site: (set in M0.4)
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2

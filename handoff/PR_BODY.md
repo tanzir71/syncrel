@@ -8,7 +8,7 @@ Live preview: https://tanzir71.github.io/syncrel/ (updates on every push to this
 
 - [ ] M0 Live pipeline (all but turning on Pages, which waits for the owner)
 - [x] M1 Design system and gallery
-- [ ] M2 The .syncrel file format
+- [x] M2 The .syncrel file format
 - [ ] M3 Viewer shell and opening plans
 - [ ] M4 Map lens and inspector
 - [ ] M5 Map extras: first run, guide, matrix, source and trace

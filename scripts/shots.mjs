@@ -22,6 +22,8 @@ const MILESTONE_ROUTES = {
     { name: "gallery", path: "gallery/" },
   ],
   M1: [{ name: "gallery", path: "gallery/", fullPage: true }],
+  // M2 is the file format and the model: no screens of its own.
+  M2: [],
   M3: [
     { name: "app", path: "app/" },
     { name: "app-example", path: "app/?example=q3-product-strategy" },
@@ -51,6 +53,11 @@ const routes = MILESTONE_ROUTES[milestone];
 if (!routes) {
   console.error(`No routes listed for ${milestone}. Add them to MILESTONE_ROUTES in scripts/shots.mjs.`);
   process.exit(1);
+}
+
+if (routes.length === 0) {
+  console.log(`${milestone} has no screens to capture.`);
+  process.exit(0);
 }
 
 const outDir = join("handoff", "progress", milestone);
