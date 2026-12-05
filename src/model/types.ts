@@ -97,13 +97,19 @@ export interface ScoreInput {
   helper: string;
 }
 
+/** A piece of a plain-language sentence. Strong parts are the answers, shown in bold. */
+export interface Phrase {
+  text: string;
+  strong?: boolean;
+}
+
 /** A card's score under the plan's framework. */
 export interface CardScore {
   cardId: string;
   framework: FrameworkId;
   /** null when an input is missing: the card shows "Score it". */
   value: number | null;
-  /** The 5-bar meter, relative to the best scored card of the same type. */
+  /** The 5-bar meter, by rank among scored cards of the same type: the top fifth gets five bars. */
   level: ScoreLevel;
   /** "Rank n of m" among scored cards of the same type; null when unscored. */
   rank: number | null;
@@ -111,8 +117,12 @@ export interface CardScore {
   inputs: ScoreInput[];
   /** Labels of the inputs still unanswered. */
   missing: string[];
-  /** The plain sentence built from the inputs. */
-  sentence: string;
+  /** The plain sentence built from the inputs, or why the card is not ranked yet. */
+  sentence: Phrase[];
+  /** The rank line's second half, for example "Best value for the effort so far". */
+  standing: string;
+  /** The arithmetic, for "Show the math": "12,000 × 2 × 80% ÷ 24 = 800". Empty when unscored. */
+  math: string;
 }
 
 /** The plan's frontmatter and title. */

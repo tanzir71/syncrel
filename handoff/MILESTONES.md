@@ -6,7 +6,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 
 ```
 Current milestone: M2 (M0.3 and M0.4 wait for the owner)
-Last completed task: M2.5
+Last completed task: M2.6
 Live site: (set in M0.4)
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
 Blocked tasks: M0.3, M0.4 (Pages needs a public repo or GitHub Pro)
@@ -94,8 +94,8 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
   - Errors carry line numbers.
   - Editing one card changes one line. `508068d`
 - [x] **M2.4** Write the plan sections: the Cards table, Phases (task states and done-when), Decisions and Questions. Unknown sections pass through untouched. `a0be8b8`
-- [x] **M2.5** Parse and write `specs/*.md`, `log.md`, `review.md` and `rules.md`.
-- [ ] **M2.6** Build the graph: merge the map and the table into cards; compute scores and ranks with the existing framework manager; produce the plain-language score sentences and answer words (DESIGN.md §6).
+- [x] **M2.5** Parse and write `specs/*.md`, `log.md`, `review.md` and `rules.md`. `79e8b39`
+- [x] **M2.6** Build the graph: merge the map and the table into cards; compute scores and ranks with the existing framework manager; produce the plain-language score sentences and answer words (DESIGN.md §6).
 - [ ] **M2.7** Add the layout (rows by type, siblings centred, `@pos` pins), trace (path to the goal and to what ships) and diff (two graphs to added, removed and changed, field by field).
 - [ ] **M2.8** Copy `handoff/examples/` to `public/examples/`.
   - Round-trip tests: parsing and writing every example file gives identical bytes.
