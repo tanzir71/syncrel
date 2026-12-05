@@ -5,7 +5,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 ## STATUS
 
 ```
-Current milestone: M0
+Current milestone: M1 (M0.3 and M0.4 wait for the owner)
 Last completed task: M0.6
 Live site: (set in M0.4)
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
@@ -51,7 +51,7 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
   - Open `https://tanzir71.github.io/syncrel/app/` and `/gallery/`, and confirm the stamp shows the latest commit.
   - Record the live URL in STATUS.
 - [x] **M0.5** Open the draft pull request: `gh pr create --draft --base master --head redesign --title "Redesign: an agent-first plan viewer on GitHub Pages" --body-file handoff/PR_BODY.md`. Record the link in STATUS. `824eaf0`
-- [x] **M0.6** Add `npm run shots`. It is a Playwright script that serves the build (`vite preview`) and saves 1440 × 900 screenshots of the routes each milestone lists to `handoff/progress/<milestone>/`. Run it for M0.
+- [x] **M0.6** Add `npm run shots`. It is a Playwright script that serves the build (`vite preview`) and saves 1440 × 900 screenshots of the routes each milestone lists to `handoff/progress/<milestone>/`. Run it for M0. `fc04438`
 
 **Done when:** the live `/app/` page shows a stamp that matches the newest commit; the pull request exists; PROGRESS.md has an M0 entry.
 

@@ -21,6 +21,18 @@ Until then every push still runs the tests, the build and the bundle check in th
 
 ## Entries
 
+### M0. Live pipeline · 2026-12-05
+- Live: not yet. GitHub Pages cannot be turned on while the repo is private on the free plan (question 1 above). Locally: `npm run build && npm run preview`, then `/app/` and `/gallery/`.
+- What works now:
+  - The `redesign` branch carries the handoff and the "Deploy to GitHub Pages" workflow. Every push runs the tests, the build and the bundle check in CI; only the Pages steps fail until Pages is on.
+  - The build has three pages with a relative base: the old app at `/`, a placeholder viewer at `/app/` and a placeholder gallery at `/gallery/`. Both placeholders show the build stamp (`M4 · a1b2c3d` on CI, `local` on your machine).
+  - `npm run check:bundle` budgets each entry from the Vite manifest: the old app and the viewer at 350 kB each, the landing at 150 kB once it exists.
+  - `npm run shots` (or `npm run shots -- M3`) saves 1440 × 900 screenshots of a milestone's routes to `handoff/progress/<milestone>/`.
+  - Draft pull request: https://github.com/tanzir71/syncrel/pull/2
+- Screenshots: progress/M0/app.png, progress/M0/gallery.png
+- Commits: 35cd684..fc04438
+- Blocked or deferred: M0.3 and M0.4 (turn on Pages, watch the first deploy) wait for your answer to question 1. Claude Code carries on with M1 meanwhile and comes back to them once Pages is available.
+
 <!-- Template for each entry:
 
 ### M<n>. <name> · <date>

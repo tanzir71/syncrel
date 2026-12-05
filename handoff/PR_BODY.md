@@ -6,7 +6,7 @@ Live preview: https://tanzir71.github.io/syncrel/ (updates on every push to this
 
 ## Milestones
 
-- [ ] M0 Live pipeline
+- [ ] M0 Live pipeline (all but turning on Pages, which waits for the owner)
 - [ ] M1 Design system and gallery
 - [ ] M2 The .syncrel file format
 - [ ] M3 Viewer shell and opening plans
