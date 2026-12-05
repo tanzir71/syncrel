@@ -12,10 +12,19 @@ Your agent writes the plan as plain files in your repo, under a `.syncrel/` fold
 
 - **Open a plan.** Choose your repo folder (Chrome and Edge), load a public GitHub repo by link (`/app/?src=gh:<owner>/<repo>`), drop a `.syncrel` folder or a `PLAN.md` on the page, or open an example.
 - **Watch it change.** When your agent writes to a local folder, the view updates within a second or two. GitHub plans are checked every 30 seconds.
-- **Read the map.** Cards sit under the card that drives them, joined by labelled lines: drives, blocks, signal and hands off to. Pan and zoom with the mouse, the wheel or the keyboard. Select a card or a line to see what it means. The link remembers what you selected.
+- **Read the map.** Cards sit under the card that drives them, joined by labelled lines: drives, blocks, signal and hands off to. Select a card to see and edit its details, trace its path, or split the map with its Mermaid source.
+- **Five views.** Map, Fields (scores side by side), Roadmap (now, next and later), Spec and Progress (phases, the task under way and the session log), with a guide to the planning frameworks.
+- **Review your agent's work.** Changes since you last looked are marked. Approve them, or send them back with a note that lands in `review.md` for the agent's next session. Saved versions let you compare and restore.
+- **Bring plans in and out.** Import Mermaid, CSV, JSON or Markdown and review it on the map before saving. Export a zip, CSV, JSON, Mermaid or an image of the view. Share a link to the view.
+- **Plan checks.** Rules in `rules.md` check that features trace back to goals, specs exist, nothing blocks itself and more.
+- **A command line and MCP server for your agent.** `npx github:tanzir71/syncrel init` sets a repo up; `next`, `check`, `done`, `log` and `review` keep the plan; `mcp` gives the same steps as tools. See [docs/agents.md](docs/agents.md).
 - **Read-only where needed.** Plans from GitHub, dropped files, and folders in browsers that can't write files open read-only, with a note that says why.
 
-Still to come: the card details panel and editing, the Fields, Roadmap, Spec and Progress views, sending review notes back to your agent, imports and exports, and a command-line tool.
+Still to come: the landing page, and retiring the previous app.
+
+## For your agent
+
+Run `npx github:tanzir71/syncrel init` at the top of your repo, then ask your agent to plan. [docs/agents.md](docs/agents.md) explains the files, the steps an agent follows each session, and the setup for Claude Code, Codex and Cursor.
 
 ## Links
 

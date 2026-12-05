@@ -249,3 +249,12 @@ describe("the AGENTS.md section", () => {
     expect(hasAgentsSection("### Keeping the plan tidy")).toBe(false);
   });
 });
+
+describe("docs/agents.md", () => {
+  it("shows the workflow and the commands init writes", async () => {
+    const docs = (await readFile(join(process.cwd(), "docs/agents.md"), "utf8")).replace(/\r\n/g, "\n");
+    expect(docs).toContain(WORKFLOW.split("\n").slice(1).join("\n").trim());
+    expect(docs).toContain(`${SYNCREL} init`);
+    for (const command of ["next", "check", "done 2.4", "log --by"]) expect(docs).toContain(`${SYNCREL} ${command}`);
+  });
+});
