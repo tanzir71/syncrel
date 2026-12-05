@@ -1,0 +1,117 @@
+{
+  "_commonjs-helpers-Cpj98o6Y.js": {
+    "file": "assets/commonjs-helpers-Cpj98o6Y.js",
+    "name": "commonjs-helpers"
+  },
+  "_entity-card-!~{008}~.js": {
+    "file": "assets/entity-card-Cest6-I7.css",
+    "src": "_entity-card-!~{008}~.js"
+  },
+  "_entity-card-y-JgaF9A.js": {
+    "file": "assets/entity-card-y-JgaF9A.js",
+    "name": "entity-card",
+    "css": [
+      "assets/entity-card-Cest6-I7.css"
+    ],
+    "assets": [
+      "assets/inter-latin-wght-normal-Dx4kXJAl.woff2",
+      "assets/geist-mono-latin-400-normal-DTRLJnHl.woff2",
+      "assets/geist-mono-latin-500-normal-YINYabwD.woff2",
+      "assets/geist-mono-latin-600-normal-V-KvD_pi.woff2"
+    ]
+  },
+  "_framework-manager-CMRvlUMY.js": {
+    "file": "assets/framework-manager-CMRvlUMY.js",
+    "name": "framework-manager"
+  },
+  "_import-wrapper-prod-8CHk4DGR.js": {
+    "file": "assets/import-wrapper-prod-8CHk4DGR.js",
+    "name": "import-wrapper-prod",
+    "imports": [
+      "_commonjs-helpers-Cpj98o6Y.js"
+    ]
+  },
+  "_modulepreload-polyfill-B5Qt9EMX.js": {
+    "file": "assets/modulepreload-polyfill-B5Qt9EMX.js",
+    "name": "modulepreload-polyfill"
+  },
+  "_sync-AznNHUna.js": {
+    "file": "assets/sync-AznNHUna.js",
+    "name": "sync",
+    "imports": [
+      "_commonjs-helpers-Cpj98o6Y.js"
+    ]
+  },
+  "app/index.html": {
+    "file": "assets/viewer-C8ZJ0yzy.js",
+    "name": "viewer",
+    "src": "app/index.html",
+    "isEntry": true,
+    "imports": [
+      "_modulepreload-polyfill-B5Qt9EMX.js",
+      "_entity-card-y-JgaF9A.js",
+      "_framework-manager-CMRvlUMY.js"
+    ],
+    "dynamicImports": [
+      "src/store/recent.ts"
+    ],
+    "css": [
+      "assets/viewer-Dl93uOR2.css"
+    ]
+  },
+  "gallery/index.html": {
+    "file": "assets/gallery-C_SlBAti.js",
+    "name": "gallery",
+    "src": "gallery/index.html",
+    "isEntry": true,
+    "imports": [
+      "_modulepreload-polyfill-B5Qt9EMX.js",
+      "_entity-card-y-JgaF9A.js"
+    ],
+    "css": [
+      "assets/gallery-DBz8cY9D.css"
+    ]
+  },
+  "index.html": {
+    "file": "assets/app-CHZU1jl9.js",
+    "name": "app",
+    "src": "index.html",
+    "isEntry": true,
+    "imports": [
+      "_modulepreload-polyfill-B5Qt9EMX.js",
+      "_sync-AznNHUna.js",
+      "_framework-manager-CMRvlUMY.js",
+      "_import-wrapper-prod-8CHk4DGR.js",
+      "_commonjs-helpers-Cpj98o6Y.js"
+    ],
+    "css": [
+      "assets/app-BhYQBpft.css"
+    ]
+  },
+  "node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2": {
+    "file": "assets/inter-latin-wght-normal-Dx4kXJAl.woff2",
+    "src": "node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2"
+  },
+  "node_modules/@fontsource/geist-mono/files/geist-mono-latin-400-normal.woff2": {
+    "file": "assets/geist-mono-latin-400-normal-DTRLJnHl.woff2",
+    "src": "node_modules/@fontsource/geist-mono/files/geist-mono-latin-400-normal.woff2"
+  },
+  "node_modules/@fontsource/geist-mono/files/geist-mono-latin-500-normal.woff2": {
+    "file": "assets/geist-mono-latin-500-normal-YINYabwD.woff2",
+    "src": "node_modules/@fontsource/geist-mono/files/geist-mono-latin-500-normal.woff2"
+  },
+  "node_modules/@fontsource/geist-mono/files/geist-mono-latin-600-normal.woff2": {
+    "file": "assets/geist-mono-latin-600-normal-V-KvD_pi.woff2",
+    "src": "node_modules/@fontsource/geist-mono/files/geist-mono-latin-600-normal.woff2"
+  },
+  "src/store/recent.ts": {
+    "file": "assets/recent-1wrjev3S.js",
+    "name": "recent",
+    "src": "src/store/recent.ts",
+    "isDynamicEntry": true,
+    "imports": [
+      "_import-wrapper-prod-8CHk4DGR.js",
+      "_commonjs-helpers-Cpj98o6Y.js"
+    ]
+  }
+}
