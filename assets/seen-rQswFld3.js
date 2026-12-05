@@ -1,0 +1,2 @@
+import{d as r}from"./db-DVVz_9AH.js";import"./import-wrapper-prod-8CHk4DGR.js";import"./commonjs-helpers-Cpj98o6Y.js";const o=async a=>{try{const t=await r().seen.get(a);return t?{cards:t.cards,links:t.links,at:t.at}:null}catch{return null}},e=async(a,t)=>{try{await r().seen.put({key:a,cards:t.cards,links:t.links,at:t.at})}catch{}};export{o as loadSeen,e as saveSeen};
+//# sourceMappingURL=seen-rQswFld3.js.map
