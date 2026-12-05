@@ -131,6 +131,8 @@ export interface AppState {
   versions: VersionsState | null;
   /** Two versions compared on the map, or null. */
   compare: CompareState | null;
+  /** What the Share menu just copied, said on its button for a moment. */
+  copied: "link" | "mermaid" | null;
 }
 
 export const initialState = (patch: Partial<AppState> = {}): AppState => ({
@@ -155,6 +157,7 @@ export const initialState = (patch: Partial<AppState> = {}): AppState => ({
   historyOpen: false,
   versions: null,
   compare: null,
+  copied: null,
   ...patch,
 });
 

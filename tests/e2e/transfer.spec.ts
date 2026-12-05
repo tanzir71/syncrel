@@ -149,3 +149,41 @@ test("a read-only plan can still be taken out, but nothing can be brought in", a
   await dialog(page).getByRole("button", { name: "Done" }).click();
   await expect(dialog(page)).toHaveCount(0);
 });
+
+test("the Share menu copies a view link or the map as Mermaid, and opens the exports", async ({ page }) => {
+  await page.goto("/app/?example=q3-product-strategy&lens=roadmap");
+  await page.evaluate(() => {
+    (window as unknown as { copied: string }).copied = "";
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (value: string) => void ((window as unknown as { copied: string }).copied = value) } });
+  });
+  const copied = () => page.evaluate(() => (window as unknown as { copied: string }).copied);
+  const shareButton = page.locator('[data-action="share-menu"]');
+  const menu = page.getByRole("menu", { name: "Share" });
+
+  await shareButton.click();
+  await menu.getByRole("menuitem", { name: "Copy view link" }).click();
+  await expect(shareButton).toHaveText("Link copied");
+  await expect(shareButton).toBeFocused();
+  expect(await copied()).toMatch(/\/app\/\?example=q3-product-strategy&lens=roadmap/);
+  await expect(shareButton).toHaveText("Share");
+
+  // From the keyboard: the menu opens on its first item.
+  await shareButton.press("Enter");
+  await expect(menu.getByRole("menuitem").first()).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(shareButton).toHaveText("Mermaid copied");
+  expect(await copied()).toContain("%% F1 status=active horizon=now");
+
+  await shareButton.click();
+  await menu.getByRole("menuitem", { name: "Export…" }).click();
+  await expect(dialog(page)).toBeVisible();
+});
+
+test("a local folder's Share menu says how to get a view link", async ({ page }) => {
+  await openFolder(page);
+  await page.locator('[data-action="share-menu"]').click();
+  const menu = page.getByRole("menu", { name: "Share" });
+  await expect(menu).toContainText("View links need the plan on GitHub");
+  await expect(menu.getByRole("menuitem")).toHaveText(["Copy Mermaid", "Export…"]);
+});

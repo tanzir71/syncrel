@@ -138,6 +138,22 @@ describe("shell", () => {
     expect(document.title).toBe("Q3 product strategy · Syncrel");
   });
 
+  it("offers a view link in the Share menu only for a plan that opens from a link", () => {
+    const { root, store } = mount();
+    const items = () => [...root.querySelectorAll("#share-menu .menu-item")].map((item) => item.textContent?.trim());
+    expect(root.querySelector('[data-action="share-menu"]')?.getAttribute("aria-haspopup")).toBe("menu");
+    expect(items()).toEqual(["Copy view link", "Copy Mermaid", "Export…"]);
+    store.set({ source: { kind: "folder", readOnly: false } });
+    expect(items()).toEqual(["Copy Mermaid", "Export…"]);
+    expect(root.querySelector("#share-menu .menu-note")?.textContent).toBe(
+      "View links need the plan on GitHub: push .syncrel/ to a public repo and open it from there. Until then, send an export.",
+    );
+    // Once copied, the button says so for a moment, out loud too.
+    store.set({ copied: "mermaid" });
+    expect(root.querySelector('[data-action="share-menu"]')?.textContent?.trim()).toBe("Mermaid copied");
+    expect(root.querySelector('.share-menu [role="status"]')?.textContent).toBe("Mermaid copied.");
+  });
+
   it("switches lenses by click and by arrow keys, and hides the outline off the map", () => {
     const { root, store } = mount();
     root.querySelector<HTMLElement>('[data-lens="fields"]')?.click();

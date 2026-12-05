@@ -28,12 +28,17 @@ import { type SourcePanel, createSourcePanel } from "../map/source-view";
 import { type NewLink } from "../../model/edits";
 import { newCardLabel, quickAddOptions, relationBetween } from "../edit/quick-add";
 import { isMenuOpen } from "./menu";
-import { closeGuide, isGuideOpen, openGuide } from "./framework-guide";
 import { isSearchOpen, openSearch } from "./search";
 import { commandFor, isTypingTarget } from "./shortcuts";
 import { esc } from "../ui/html";
 import { TRACE_STEP_MS, type TraceCommand, activeTrace, traceStart } from "../map/trace-view";
 import { icon } from "../ui/icons";
+
+/** The framework guide: a lazy chunk, loaded the first time it opens. */
+let guideModule: typeof import("./framework-guide") | null = null;
+const loadGuide = () => import("./framework-guide").then((module) => (guideModule = module));
+const isGuideOpen = (): boolean => guideModule?.isGuideOpen() ?? false;
+const closeGuide = (restore?: boolean): void => guideModule?.closeGuide(restore);
 
 interface Regions {
   shell: HTMLElement;
@@ -232,7 +237,7 @@ const render = (regions: Regions, views: Views, state: AppState, previous: AppSt
     // the map shows an older version.
     regions.shell.dataset.editable = String(isEditable(state) && !(state.compare && (state.compare.viewing !== null || state.compare.importing)));
   }
-  if (changed(state, previous, ["graph", "source", "lens", "sync", "review", "agentOpen", "historyOpen"])) patch(regions.topbar, topBar(state));
+  if (changed(state, previous, ["graph", "source", "lens", "sync", "review", "agentOpen", "historyOpen", "copied"])) patch(regions.topbar, topBar(state));
   regions.framework.hidden = !state.graph;
   if (changed(state, previous, ["graph", "hidden", "layout", "lens", "sourceOpen"])) {
     patch(regions.framework, frameworkBar(state));
@@ -297,6 +302,47 @@ const tickSync = (regions: Regions, views: Views, state: AppState): void => {
   const detail = syncDetail(state.sync);
   if (time.textContent !== detail) time.textContent = detail;
   pill.title = `${syncSentence(state.sync)}. Open the history.`;
+};
+
+/** Copies the page's address, which names the plan, the lens and the card, and notes a link was shared. */
+const copyViewLink = async (): Promise<boolean> => {
+  try {
+    await navigator.clipboard.writeText(location.href);
+  } catch {
+    return false;
+  }
+  try {
+    localStorage.setItem(SHARED_KEY, new Date().toISOString());
+  } catch {
+    // Private windows may refuse; the link was still copied.
+  }
+  return true;
+};
+
+let copiedTimer = 0;
+
+/** Share menu: copies a view link or the map as Mermaid, and says so on the Share button for a moment. */
+const share = async (what: "link" | "mermaid", store: Store): Promise<void> => {
+  const graph = store.get().graph;
+  if (!graph) return;
+  let copied = false;
+  if (what === "link") copied = await copyViewLink();
+  else {
+    try {
+      const { exportMermaid } = await import("../../model/transfer");
+      await navigator.clipboard.writeText(exportMermaid(graph));
+      copied = true;
+    } catch {
+      copied = false;
+    }
+  }
+  if (!copied) {
+    store.set({ notice: { message: "The browser didn't let Syncrel copy. Try again, or use Export… in the Share menu.", retry: false } });
+    return;
+  }
+  window.clearTimeout(copiedTimer);
+  store.set({ copied: what });
+  copiedTimer = window.setTimeout(() => store.set({ copied: null }), 2000);
 };
 
 const toggleType = (hidden: readonly EntityType[], type: EntityType): EntityType[] =>
@@ -380,6 +426,9 @@ const bindEvents = (root: HTMLElement, regions: Regions, store: Store, actions: 
     } else if (action === "transfer") {
       closeMenu(false);
       actions.openTransfer?.();
+    } else if (action === "copy-view-link" || action === "copy-mermaid") {
+      closeMenu();
+      void share(action === "copy-view-link" ? "link" : "mermaid", store);
     } else if (action === "search") actions.search?.();
     else if (action === "framework") actions.guide?.({ toggle: true });
     else if (action === "how-it-works") actions.guide?.({});
@@ -489,13 +538,15 @@ export const mountShell = (
       return;
     }
     const framework = state.graph.meta.framework;
-    openGuide({
-      current: framework && framework !== "none" ? framework : null,
-      editable: isEditable(state),
-      all,
-      anchor: () => regions.framework.querySelector<HTMLElement>(".framework-button"),
-      use: (id) => edit(setFramework(id)),
-    });
+    void loadGuide().then((module) =>
+      module.openGuide({
+        current: framework && framework !== "none" ? framework : null,
+        editable: isEditable(state),
+        all,
+        anchor: () => regions.framework.querySelector<HTMLElement>(".framework-button"),
+        use: (id) => edit(setFramework(id)),
+      }),
+    );
   };
   bindEvents(root, regions, store, { ...actions, search: openSearchDialog, guide });
   /** Choosing a card shows it in the inspector, in place of the agent or history panel. */
@@ -577,19 +628,7 @@ export const mountShell = (
     roadmap: createRoadmapView({
       select,
       edit,
-      copyViewLink: async () => {
-        try {
-          await navigator.clipboard.writeText(location.href);
-        } catch {
-          return false;
-        }
-        try {
-          localStorage.setItem(SHARED_KEY, new Date().toISOString());
-        } catch {
-          // Private windows may refuse; the link was still copied.
-        }
-        return true;
-      },
+      copyViewLink,
     }),
     spec: createSpecView({
       select,

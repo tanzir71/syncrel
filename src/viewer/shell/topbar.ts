@@ -55,6 +55,34 @@ const planMenu = (state: AppState): string => {
   </div>`;
 };
 
+const COPIED_WORDS = { link: "Link copied", mermaid: "Mermaid copied" } as const;
+
+/** Share: a view link when the plan can be opened from a link, Mermaid, and the exports. */
+const shareMenu = (state: AppState): string => {
+  const linkable = state.source?.kind === "github" || state.source?.kind === "example";
+  const item = (action: string, glyph: Parameters<typeof icon>[0], words: string) =>
+    `<button type="button" class="menu-item" role="menuitem" data-action="${action}">${icon(glyph, { size: 14 })}<span>${words}</span></button>`;
+  const copied = state.copied ? COPIED_WORDS[state.copied] : null;
+  return `<div class="share-menu" data-menu-root>
+    ${button({
+      label: copied ?? "Share",
+      kind: "primary",
+      icon: copied ? "check" : "share",
+      attrs: { "data-action": "share-menu", "aria-haspopup": "menu", "aria-expanded": "false", "aria-controls": "share-menu" },
+    })}
+    <span class="sr-only" role="status">${copied ? `${copied}.` : ""}</span>
+    <div class="menu" id="share-menu" role="menu" aria-label="Share" hidden>
+      ${
+        linkable
+          ? item("copy-view-link", "link", "Copy view link")
+          : `<p class="menu-note">View links need the plan on GitHub: push .syncrel/ to a public repo and open it from there. Until then, send an export.</p>`
+      }
+      ${item("copy-mermaid", "code", "Copy Mermaid")}
+      ${item("transfer", "download", "Export…")}
+    </div>
+  </div>`;
+};
+
 const SYNC_WORDS: Record<SyncState["status"], string> = {
   idle: "",
   loading: "Opening",
@@ -146,7 +174,7 @@ export const topBar = (state: AppState): string => {
     <div class="topbar-end">
       ${people.length || state.graph ? `<span class="people">${people.map((name) => avatar({ name })).join("")}${agentButton(state)}</span>` : ""}
       ${state.sync.status === "idle" ? "" : syncPill(state.sync, state.historyOpen)}
-      ${state.graph ? button({ label: "Share", kind: "primary", icon: "share", attrs: { "data-action": "share" } }) : ""}
+      ${state.graph ? shareMenu(state) : ""}
       ${searchButton()}
     </div>`;
 };
