@@ -85,6 +85,27 @@ test("at 360px the landing has no sideways scroll and the diagrams scroll inside
   await expect(page.getByRole("link", { name: "Open a plan" })).toBeVisible();
 });
 
+test("the landing has a description, a link preview and icons", async ({ page, request }) => {
+  await page.goto("/");
+  const meta = (selector: string) => page.locator(selector).getAttribute("content");
+  expect(await meta('meta[name="description"]')).toContain("free viewer for the plans your coding agent keeps");
+  expect(await meta('meta[property="og:title"]')).toBe("Syncrel: your agent plans, you watch and steer");
+  expect(await meta('meta[property="og:image"]')).toBe("https://tanzir71.github.io/syncrel/og-image.png");
+  expect(await meta('meta[name="twitter:card"]')).toBe("summary_large_image");
+  for (const [selector, type] of [
+    ['link[rel="icon"]', "image/svg+xml"],
+    ['link[rel="apple-touch-icon"]', "image/png"],
+  ]) {
+    const href = await page.locator(selector).getAttribute("href");
+    const response = await request.get(new URL(href ?? "", page.url()).href);
+    expect(response.ok(), selector).toBe(true);
+    expect(response.headers()["content-type"]).toContain(type);
+  }
+  const og = await request.get("og-image.png");
+  expect(og.ok()).toBe(true);
+  expect(og.headers()["content-type"]).toContain("image/png");
+});
+
 const runningIn = (page: Page, selector: string): Promise<number> =>
   page.evaluate((s) => {
     const section = document.querySelector(s);
