@@ -1,2 +1,0 @@
-import{D as e}from"./import-wrapper-prod-8CHk4DGR.js";class s extends e{folders;seen;versions;versionFiles;constructor(){super("syncrel-viewer"),this.version(1).stores({folders:"++id, openedAt"}),this.version(2).stores({folders:"++id, openedAt",seen:"key"}),this.version(3).stores({folders:"++id, openedAt",seen:"key",versions:"++id, plan, [plan+ts]",versionFiles:"id"})}}let o=null;const n=()=>o??=new s;export{n as d};
-//# sourceMappingURL=db-DVVz_9AH.js.map
