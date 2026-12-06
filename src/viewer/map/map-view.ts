@@ -50,6 +50,7 @@ export interface MapView {
 
 const MAP_HTML = `
   <div class="map-canvas" data-map-canvas tabindex="0" role="group" aria-label="Map" aria-describedby="map-help">
+    <div class="map-grid" aria-hidden="true"></div>
     <div class="map-world" data-map-world></div>
   </div>
   <div class="edge-tip" role="tooltip" hidden></div>
@@ -107,6 +108,7 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
   element.innerHTML = MAP_HTML;
   const canvas = element.querySelector<HTMLElement>("[data-map-canvas]") as HTMLElement;
   const world = element.querySelector<HTMLElement>("[data-map-world]") as HTMLElement;
+  const dots = element.querySelector<HTMLElement>(".map-grid") as HTMLElement;
   const level = element.querySelector<HTMLElement>(".zoom-level") as HTMLElement;
   const tip = element.querySelector<HTMLElement>(".edge-tip") as HTMLElement;
   const handle = element.querySelector<HTMLButtonElement>(".quick-add-handle") as HTMLButtonElement;
@@ -177,18 +179,24 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
     }
     placePinned();
     placeHandle();
+    // The dots slide with a transform on their own layer, so panning repaints nothing; they are
+    // redrawn only when the zoom changes their spacing.
     const grid = gridFor(view);
-    canvas.style.backgroundSize = `${grid.size}px ${grid.size}px`;
-    canvas.style.backgroundPosition = `${grid.x}px ${grid.y}px`;
+    const spacing = `${grid.size}px ${grid.size}px`;
+    if (dots.style.backgroundSize !== spacing) dots.style.backgroundSize = spacing;
+    dots.style.transform = `translate(${grid.x - grid.size}px, ${grid.y - grid.size}px)`;
+    // Only on a zoom: rewriting the same words would repaint the control on every frame of a pan.
     const label = zoomLabel(view.zoom);
-    level.textContent = label;
-    level.setAttribute("aria-label", `Zoom ${label}. Back to 100%`);
+    if (level.textContent !== label) {
+      level.textContent = label;
+      level.setAttribute("aria-label", `Zoom ${label}. Back to 100%`);
+    }
   };
 
   /** The + handle sits on the middle of the selected card's right edge, and its menu beside it. */
   const placeHandle = (): void => {
     const rect = handleFor ? rects.get(handleFor) : undefined;
-    handle.hidden = !rect;
+    if (handle.hidden !== !rect) handle.hidden = !rect;
     if (!rect) return;
     const x = (rect.x + rect.width) * view.zoom + view.x;
     handle.style.left = `${x}px`;

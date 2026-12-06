@@ -22,6 +22,7 @@
     "check:bundle": "node scripts/check-bundle.mjs",
     "test:e2e": "playwright test",
     "shots": "npm run build && node scripts/shots.mjs",
+    "perf": "npm run build && node scripts/perf.mjs",
     "deploy": "node scripts/deploy-pages.mjs",
     "test:watch": "vitest",
     "prepare": "npm run build:cli"

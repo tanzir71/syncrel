@@ -6,7 +6,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 
 ```
 Current milestone: M12
-Last completed task: M12.2
+Last completed task: M12.3
 Live site: https://tanzir71.github.io/syncrel/ (viewer at /app/)
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
 Blocked tasks: none
@@ -272,12 +272,12 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
 ## M12. Retire the old layer, polish and hand back
 
 - [x] **M12.1** Delete the old app and the server layer listed in ARCHITECTURE.md §3, with their tests and dependencies (`yjs`, `y-webrtc`, `y-indexeddb`, `@netlify/*`, `@upstash/redis`). Delete `/legacy/`. Do it in one commit, so it is easy to revert. `f8c7c43`
-- [x] **M12.2** Accessibility pass:
+- [x] **M12.2** Accessibility pass: `86764df`
   - keyboard paths through every lens and dialog;
   - focus order;
   - labels;
   - contrast checks on `--bg-workspace` (text on the workspace must reach 4.5:1).
-- [ ] **M12.3** Performance pass: budget, first load of the examples under 1.5s on a mid laptop, and 200 cards stay smooth at 60fps when panning.
+- [x] **M12.3** Performance pass: budget, first load of the examples under 1.5s on a mid laptop, and 200 cards stay smooth at 60fps when panning.
 - [ ] **M12.4** Update the e2e smoke suite for the new routes and the screenshot baselines.
 - [ ] **M12.5** Rewrite `README.md` for the new product, with links to the live site and `docs/agents.md`.
 - [ ] **M12.6** Final PROGRESS.md entry; mark the pull request ready for review (`gh pr ready`). Do not merge.
