@@ -1,0 +1,374 @@
+/* ---------- Roadmap lens (screen 03, Figma 17:797) ---------- */
+/* The toolbar (shared with Fields), then the board: a 212px lane column and three horizons,
+   8px apart, 16px in from the workspace's edges. */
+
+.roadmap {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-workspace);
+}
+
+.roadmap-capacity {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.roadmap-capacity-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line-default);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.roadmap-capacity-box:focus-within {
+  border-color: var(--text-primary);
+}
+
+/* The number field has no ring of its own; its box carries the usual one. */
+.roadmap-capacity-box:has(:focus-visible) {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+.roadmap-capacity-input {
+  width: 3ch;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: right;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.roadmap-capacity-input::-webkit-outer-spin-button,
+.roadmap-capacity-input::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.roadmap-capacity-input:focus-visible {
+  outline: none;
+}
+
+.roadmap-capacity-unit {
+  color: var(--text-primary);
+}
+
+.roadmap-scroll {
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-16);
+}
+
+.roadmap-board {
+  position: relative;
+  display: grid;
+  gap: var(--space-8);
+  min-width: 960px;
+}
+
+.roadmap-heads,
+.roadmap-lane,
+.roadmap-checks {
+  display: grid;
+  grid-template-columns: 212px repeat(3, minmax(220px, 1fr));
+  gap: var(--space-8);
+}
+
+/* Horizon headers: marker, name, what it means, the load and its bar. */
+.roadmap-horizon {
+  padding: 12px 12px 12px;
+  background: var(--bg-panel);
+}
+
+.roadmap-horizon-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 20px;
+}
+
+.horizon-marker {
+  flex: none;
+  color: var(--text-primary);
+}
+
+.roadmap-horizon-name {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.roadmap-horizon-does {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.roadmap-load {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.roadmap-bar {
+  height: 4px;
+  margin-top: 6px;
+  background: var(--line-soft);
+}
+
+.roadmap-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--text-primary);
+}
+
+.roadmap-horizon.is-over .roadmap-load {
+  color: var(--state-danger);
+}
+
+.roadmap-horizon.is-over .roadmap-bar-fill {
+  background: var(--state-danger);
+}
+
+/* Lanes: the impact on the left, a cell per horizon. */
+.roadmap-lane-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px;
+  border-top: 2px solid var(--card-strong, var(--line-strong));
+  background: var(--bg-panel);
+}
+
+.roadmap-lane-head.is-plain {
+  border-top-color: var(--line-strong);
+}
+
+.roadmap-lane-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--card-text);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+}
+
+.roadmap-lane-name {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  text-align: left;
+}
+
+button.roadmap-lane-name:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.roadmap-lane-actors {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.roadmap-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 120px;
+  padding: 10px;
+  background: var(--bg-canvas);
+  outline: 1px dashed transparent;
+  outline-offset: -1px;
+}
+
+.roadmap-slot {
+  width: 224px;
+  max-width: 100%;
+}
+
+.roadmap-slot[draggable="true"] {
+  cursor: grab;
+}
+
+.roadmap-card {
+  width: 100%;
+}
+
+.roadmap-slot.is-lifted {
+  opacity: 0.4;
+}
+
+.roadmap-drop-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 42px;
+  border: 1px dashed var(--line-strong);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.roadmap-drop-hint.is-static {
+  border-style: solid;
+  border-color: var(--line-soft);
+}
+
+/* While a card is dragged, its lane's cells take it and the others step back. */
+.roadmap.is-dragging .roadmap-cell:not(.can-drop) {
+  opacity: 0.5;
+}
+
+.roadmap-cell.can-drop {
+  outline-color: var(--line-strong);
+}
+
+.roadmap-cell.is-over {
+  outline: 2px solid var(--text-primary);
+  outline-offset: -2px;
+  background: var(--bg-panel);
+}
+
+/* Blocking links: dashed danger red, right-angled, labelled "Blocks". */
+.roadmap-links {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  color: var(--state-danger);
+  pointer-events: none;
+}
+
+.roadmap-link {
+  fill: none;
+  stroke: var(--state-danger);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.roadmap-link-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.roadmap-link-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+/* Order checks, under the column of the blocked card. */
+.roadmap-checks {
+  margin-top: var(--space-16);
+}
+
+.roadmap-checks-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-left: 10px;
+  gap: 6px;
+}
+
+.roadmap-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* Green words on the green tint reach only 4.2:1, so the words are dark and the tick stays green. */
+.roadmap-check.is-ok {
+  background: var(--state-success-tint);
+  color: var(--text-primary);
+}
+
+.roadmap-check.is-ok > svg {
+  color: var(--state-success);
+}
+
+.roadmap-check.is-warning {
+  background: var(--state-danger-tint);
+  color: var(--state-danger);
+}
+
+.roadmap-unplanned {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: var(--space-16);
+  padding: 8px 12px;
+  border: 1px dashed var(--line-strong);
+  background: var(--bg-panel);
+}
+
+.roadmap-unplanned-label {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.roadmap-unplanned-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--line-default);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  font-size: 12px;
+  cursor: grab;
+}
+
+.roadmap-empty {
+  margin-top: var(--space-16);
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roadmap-slot,
+  .roadmap-cell {
+    transition: none;
+  }
+}
