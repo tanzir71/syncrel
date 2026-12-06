@@ -168,7 +168,7 @@
 }
 
 .outline-score.is-unscored {
-  color: var(--text-placeholder);
+  color: var(--text-muted);
 }
 
 /* ---------- Not linked yet ---------- */
@@ -192,7 +192,7 @@
 }
 
 .outline-loose-count {
-  color: var(--text-placeholder);
+  color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 12px;
   line-height: 16px;
@@ -215,7 +215,7 @@
   gap: var(--space-6);
   height: 24px;
   padding-left: calc(12px + 14px * var(--depth, 0));
-  color: var(--text-placeholder);
+  color: var(--text-muted);
   font-size: 12px;
   line-height: 16px;
 }

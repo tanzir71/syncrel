@@ -36,7 +36,7 @@ const optionHtml = (result: SearchResult, index: number, active: number): string
   if (result.kind === "card") {
     const { card } = result;
     const title = card.type === "feedback" ? quote(card.label) : card.label;
-    return `<li${attrs({ ...base, "aria-label": `${ENTITY_META[card.type].label}: ${title}, ${card.id}` })}>${glyph(card.type)}<span class="search-option-label">${esc(title)}</span><span class="search-option-id">${esc(card.id)}</span></li>`;
+    return `<li${attrs({ ...base, "aria-label": `${ENTITY_META[card.type].label}: ${title}, ${card.id}` })}>${glyph(card.type)}<span class="search-option-label">${esc(title)}</span> <span class="search-option-id">${esc(card.id)}</span></li>`;
   }
   const lead = result.kind === "lens" ? icon(LENSES.find((entry) => entry.id === result.lens)?.icon ?? "outline", { size: 14 }) : glyph(result.type);
   return `<li${attrs(base)}>${lead}<span class="search-option-label">${esc(result.label)}</span></li>`;

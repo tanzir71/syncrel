@@ -100,7 +100,8 @@ export const entityCard = (card: EntityCardData, options: EntityCardOptions = {}
     "data-card-id": card.id,
     "data-type": card.type,
     "data-zoom": zoom,
-    role: interactive ? "button" : undefined,
+    // A card that is only shown is a named group: a name on a plain div is not allowed in ARIA.
+    role: interactive ? "button" : "group",
     tabindex: interactive ? 0 : undefined,
     "aria-pressed": interactive ? String(selected) : undefined,
     "aria-label": cardLabel(card),

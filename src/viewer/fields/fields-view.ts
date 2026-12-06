@@ -232,7 +232,7 @@ const scoreCell = (row: FieldRow, tip: Tip | null): string => {
   const { score, card } = row;
   if (!score) return `<td class="fields-score"></td>`;
   if (score.value === null) {
-    return `<td class="fields-score"><button type="button" class="fields-score-it" data-score-it="${esc(card.id)}" aria-label="Score ${esc(card.label)}: it needs ${esc(score.missing.join(", ").toLowerCase())}"><span class="fields-needs">Needs</span> <span>Score it</span></button></td>`;
+    return `<td class="fields-score"><button type="button" class="fields-score-it" data-score-it="${esc(card.id)}" aria-label="Needs: Score it. ${esc(card.label)} needs ${esc(score.missing.join(", ").toLowerCase())}."><span class="fields-needs">Needs</span> <span>Score it</span></button></td>`;
   }
   const open = tip?.cardId === card.id;
   return `<td class="fields-score"><button${attrs({
@@ -241,8 +241,9 @@ const scoreCell = (row: FieldRow, tip: Tip | null): string => {
     "data-score-tip": card.id,
     "aria-expanded": String(open),
     "aria-controls": open ? "fields-tip" : undefined,
-    "aria-label": `Rank ${score.rank} of ${score.of}, score ${formatScore(score.value)}. Why #${score.rank}?`,
-  })}><span class="fields-rank">#${score.rank}</span><span class="fields-score-value">${esc(formatScore(score.value))}</span>${scoreMeter(score.level)}</button></td>`;
+    // The name starts with what the button shows, "#2 731", so people using voice control can say it.
+    "aria-label": `Rank #${score.rank}, ${formatScore(score.value)} (score, ${score.rank} of ${score.of}). Why #${score.rank}?`,
+  })}><span class="fields-rank">#${score.rank}</span> <span class="fields-score-value">${esc(formatScore(score.value))}</span>${scoreMeter(score.level)}</button></td>`;
 };
 
 const rowHtml = (row: FieldRow, columns: readonly FieldColumn[], settings: Settings, scored: boolean, state: AppState, typing: Typing | null, tip: Tip | null, editable: boolean): string => {

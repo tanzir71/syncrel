@@ -74,7 +74,7 @@ body {
 .gallery-node {
   font-family: var(--font-mono);
   font-size: 11px;
-  color: var(--text-placeholder);
+  color: var(--text-muted);
   font-variant-ligatures: none;
 }
 
@@ -311,8 +311,9 @@ code {
   gap: var(--space-8);
 }
 
+/* On the workspace the muted grey reaches only 4.3:1. */
 .zoom-grid code {
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 .build-stamp {

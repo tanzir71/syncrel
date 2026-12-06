@@ -39,7 +39,7 @@ a:focus-visible,
   font-variant-ligatures: none;
   font-size: 12px;
   font-weight: 400;
-  color: var(--text-placeholder);
+  color: var(--text-muted);
 }
 
 .lp-btn-lg { height: 36px; padding: 0 10px; text-decoration: none; }
@@ -162,7 +162,7 @@ a.btn { text-decoration: none; }
 }
 .lp-hero-code .lp-code { margin-top: 9px; }
 .lp-code-line { display: block; }
-.c-muted { color: var(--text-placeholder); }
+.c-muted { color: var(--text-muted); }
 .c-key { color: var(--text-secondary); }
 .c-goal { color: var(--entity-goal-text); }
 .c-impact { color: var(--entity-impact-text); }
@@ -558,7 +558,7 @@ a.btn { text-decoration: none; }
   line-height: 16px;
 }
 .lp-legend code { font-family: var(--font-mono); font-variant-ligatures: none; font-size: 12px; }
-.lp-legend-arrow { color: var(--text-placeholder); font-size: 11px; }
+.lp-legend-arrow { color: var(--text-muted); font-size: 11px; }
 .lp-legend-to { display: inline-flex; align-items: center; gap: var(--space-6); color: var(--text-primary); }
 .lp-legend li { position: relative; }
 .lp-legend li > :not(.lp-key-hl) { position: relative; }
@@ -770,11 +770,11 @@ a.btn { text-decoration: none; }
 }
 .lp-compare .lp-compare-ours { background: var(--bg-sunken); color: var(--text-primary); font-weight: 500; }
 .lp-compare thead .lp-compare-ours { padding-top: 15px; box-shadow: inset 0 2px 0 var(--text-primary); }
-.lp-compare .lp-compare-none { color: var(--text-placeholder); }
+.lp-compare .lp-compare-none { color: var(--text-muted); }
 .lp-compare-note,
 .lp-compare-tools-head p,
 .lp-compare-footnote { max-width: 900px; color: var(--text-secondary); font-size: 12px; line-height: 16px; }
-.lp-compare-footnote { color: var(--text-placeholder); }
+.lp-compare-footnote { color: var(--text-muted); }
 .lp-compare-tools-head { max-width: 720px; padding-top: 24px; }
 .lp-compare-tools-head h3 { color: var(--text-primary); font-size: 14px; font-weight: 600; line-height: 20px; letter-spacing: -0.005em; }
 .lp-compare-tools-head p { margin-top: 8px; }

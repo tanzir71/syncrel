@@ -37,8 +37,8 @@ describe("the fields lens", () => {
     expect($$(".fields-group-toggle").map(text)).toEqual(["Faster self-serve upgrades 3 features", "Predictable invoices 1 feature"]);
     expect($$(".fields-row").map((row) => row.dataset.cardRow)).toEqual(["F1", "F2", "F3", "F4"]);
     const f4 = ["fields-name", "fields-blocked", "fields-status-button", "fields-score-button", "fields-why"].map((name) => text($(`[data-card-row="F4"] .${name}`)));
-    expect(f4).toEqual(["Linear-ready engineering export", "Blocked", "Planned", "#2731", "Helps a great deal for 12 weeks, but waits on #1"]);
-    expect($('[data-score-tip="F4"]').getAttribute("aria-label")).toBe("Rank 2 of 3, score 731. Why #2?");
+    expect(f4).toEqual(["Linear-ready engineering export", "Blocked", "Planned", "#2 731", "Helps a great deal for 12 weeks, but waits on #1"]);
+    expect($('[data-score-tip="F4"]').getAttribute("aria-label")).toBe("Rank #2, 731 (score, 2 of 3). Why #2?");
     expect(text($('[data-card-row="F3"] .fields-score'))).toBe("Needs Score it");
     expect($('[data-card-row="F1"]').classList.contains("is-selected")).toBe(true);
     expect(text($(".fields-unscored"))).toBe("1 unscored · can't be ranked yet");

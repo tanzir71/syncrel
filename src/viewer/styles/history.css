@@ -242,7 +242,7 @@ button.history-compare:hover {
 }
 
 .history-kind {
-  color: var(--text-placeholder);
+  color: var(--text-muted);
 }
 
 a.history-link {

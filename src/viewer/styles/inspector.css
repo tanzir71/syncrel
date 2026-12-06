@@ -52,7 +52,7 @@
 .type-chip-note { background: var(--entity-note-tint); color: var(--entity-note-text); }
 
 .inspector-id {
-  color: var(--text-placeholder);
+  color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 12px;
   line-height: 16px;
@@ -189,7 +189,7 @@
 }
 
 .inspector-tab-count {
-  color: var(--text-placeholder);
+  color: var(--text-muted);
   font-family: var(--font-mono);
   font-weight: 400;
   font-variant-ligatures: none;
@@ -275,7 +275,7 @@
 }
 
 .score-big.is-unscored {
-  color: var(--text-placeholder);
+  color: var(--text-muted);
 }
 
 .score-rank {
@@ -359,7 +359,7 @@
 }
 
 .score-answer.is-empty {
-  color: var(--text-placeholder);
+  color: var(--text-muted);
   font-weight: 400;
 }
 

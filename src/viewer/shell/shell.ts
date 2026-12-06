@@ -55,6 +55,7 @@ interface Regions {
 
 const SHELL_HTML = `
   <div class="shell">
+    <a class="skip-link" href="#workspace">Skip to the plan</a>
     <header class="topbar" data-region="topbar"></header>
     <div class="framework-bar" data-region="framework"></div>
     <div class="read-only-banner" data-region="banner" role="note" aria-label="Read-only" hidden></div>
@@ -420,11 +421,12 @@ const bindEvents = (root: HTMLElement, regions: Regions, store: Store, actions: 
     const action = control?.dataset.action;
     // A click from the keyboard (Enter or Space) has no pointer detail: focus the first item.
     if (control && action?.endsWith("-menu")) toggleMenu(control, event.detail === 0);
+    // Focus goes back to the menu's button first, so the dialog returns it there when it closes.
     else if (action === "open-plan") {
-      closeMenu(false);
+      closeMenu();
       actions.openPlan();
     } else if (action === "transfer") {
-      closeMenu(false);
+      closeMenu();
       actions.openTransfer?.();
     } else if (action === "copy-view-link" || action === "copy-mermaid") {
       closeMenu();
@@ -517,6 +519,11 @@ export const mountShell = (
     notice: region("notice"),
   };
   installMenus();
+  // The skip link moves focus past the bars without putting #workspace in the address.
+  root.querySelector(".skip-link")?.addEventListener("click", (event) => {
+    event.preventDefault();
+    regions.workspace.focus();
+  });
   const openSearchDialog = () => {
     const graph = store.get().graph;
     if (!graph) return;

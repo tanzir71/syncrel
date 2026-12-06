@@ -175,6 +175,9 @@ export const closeGuide = (restore = true): void => open?.close(restore);
 /** Opens the guide on the method in use (or RICE when there is none). */
 export const openGuide = (options: GuideOptions): void => {
   closeGuide(false);
+  // Focus goes back to what opened it ("How it works", "Browse all 31 frameworks"), or to the
+  // framework button when that control has been redrawn since.
+  const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
   const view: GuideView = { current: options.current, viewing: options.current ?? "rice", all: options.all ?? false, editable: options.editable };
   const element = document.createElement("div");
   element.className = "framework-guide";
@@ -223,7 +226,7 @@ export const openGuide = (options: GuideOptions): void => {
     window.removeEventListener("resize", place);
     const anchor = options.anchor();
     anchor?.setAttribute("aria-expanded", "false");
-    if (restore) anchor?.focus();
+    if (restore) (opener?.isConnected ? opener : anchor)?.focus();
   };
   const onOutside = (event: PointerEvent) => {
     const target = event.target as Node;
@@ -258,6 +261,18 @@ export const openGuide = (options: GuideOptions): void => {
       event.preventDefault();
       event.stopPropagation();
       close(true);
+      return;
+    }
+    // Tab stays inside the guide until Escape or Close: it sits over the page, at the end of the body.
+    if (event.key === "Tab") {
+      const stops = [...element.querySelectorAll<HTMLElement>("button, [href], input, select, textarea, summary, [tabindex]")].filter(
+        (stop) => stop.tabIndex >= 0 && !stop.matches(":disabled") && stop.getClientRects().length > 0,
+      );
+      const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
+      if (stops.length && (document.activeElement === edge || !element.contains(document.activeElement))) {
+        event.preventDefault();
+        (event.shiftKey ? stops[stops.length - 1] : stops[0]).focus();
+      }
       return;
     }
     // Up and down move along the methods and show each one.

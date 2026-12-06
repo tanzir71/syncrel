@@ -422,7 +422,7 @@
 }
 .ghost-card-type .glyph { width: 12px; height: 12px; }
 .ghost-card-question {
-  color: var(--text-placeholder);
+  color: var(--text-muted);
   font-size: 13px;
   line-height: 18px;
   white-space: nowrap;
@@ -463,7 +463,7 @@
 }
 .entity-card.is-ghost .card-header { box-shadow: none; }
 .entity-card.is-ghost .card-title {
-  color: var(--text-placeholder);
+  color: var(--text-muted);
   font-weight: 400;
 }
 
@@ -533,11 +533,11 @@
   font-weight: 500;
 }
 .matrix-quadrant.is-quick-wins .matrix-quadrant-name { color: var(--state-success); }
-.matrix-quadrant-hint { color: var(--text-placeholder); }
+.matrix-quadrant-hint { color: var(--text-muted); }
 
 .matrix-tick {
   position: absolute;
-  color: var(--text-placeholder);
+  color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 12px;
   line-height: 16px;

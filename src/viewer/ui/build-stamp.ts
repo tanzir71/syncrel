@@ -21,10 +21,12 @@ export const buildStampText = (info: BuildInfo = buildInfo()): string => {
 const escapeAttr = (value: string): string =>
   value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
-/** Footer stamp markup. The title carries the branch and build time. */
-export const renderBuildStamp = (info: BuildInfo = buildInfo()): string => {
+/** Footer stamp markup. The title carries the branch and build time. In a menu, which may hold
+ *  only menu items, the stamp is presentational. */
+export const renderBuildStamp = (info: BuildInfo = buildInfo(), options: { inMenu?: boolean } = {}): string => {
   const title = [`Branch ${info.ref}`, info.time ? `built ${info.time}` : ""].filter(Boolean).join(", ");
-  return `<footer class="build-stamp" data-build-stamp title="${escapeAttr(title)}">${escapeAttr(
+  const role = options.inMenu ? ' role="none"' : "";
+  return `<footer class="build-stamp" data-build-stamp${role} title="${escapeAttr(title)}">${escapeAttr(
     buildStampText(info),
   )}</footer>`;
 };

@@ -24,6 +24,7 @@ import { drawMatrix, matrixBounds, matrixRects } from "./matrix-view";
 import { boundsOf, drawCards, drawEdges, measureCards } from "./scene";
 import { type ActiveTrace, type TraceCommand, activeTrace, traceBadgesHtml, traceBarHtml, whyHtml } from "./trace-view";
 import {
+  FIT_INSETS,
   IDENTITY,
   PAN_STEP,
   type Insets,
@@ -441,9 +442,10 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
 
   /**
    * Brings a card into view when it was selected from outside the map (the outline, a link,
-   * back, a trace step), into the room `insets` leave clear.
+   * back, a trace step), into the room `insets` leave clear. "centre" puts it in the middle of
+   * that room; "nearest" moves the map only as far as it takes, for Tab from card to card.
    */
-  const reveal = (id: string, insets: Insets = NO_INSETS): void => {
+  const reveal = (id: string, insets: Insets = NO_INSETS, how: "centre" | "nearest" = "centre"): void => {
     const rect = !drawn ? undefined : drawn.mode === "free" ? measureCards(world, drawn.layout).get(id) : matrixRects(world).get(id);
     const frame = size();
     if (!rect || frame.width === 0) return;
@@ -455,6 +457,14 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
       left + rect.width * view.zoom <= frame.width - insets.right &&
       top + rect.height * view.zoom <= frame.height - insets.bottom;
     if (inside) return;
+    if (how === "nearest") {
+      const right = left + rect.width * view.zoom;
+      const bottom = top + rect.height * view.zoom;
+      const dx = left < insets.left ? insets.left - left : right > frame.width - insets.right ? frame.width - insets.right - right : 0;
+      const dy = top < insets.top ? insets.top - top : bottom > frame.height - insets.bottom ? frame.height - insets.bottom - bottom : 0;
+      apply(panBy(view, dx, dy), true);
+      return;
+    }
     const centreX = (rect.x + rect.width / 2) * view.zoom + view.x;
     const centreY = (rect.y + rect.height / 2) * view.zoom + view.y;
     const roomX = insets.left + (frame.width - insets.left - insets.right) / 2;
@@ -639,6 +649,17 @@ export const createMapView = (memory: MapMemory | null = null, actions: MapActio
   };
   canvas.addEventListener("pointerup", endDrag);
   canvas.addEventListener("pointercancel", endDrag);
+
+  // Tab moves through the cards. For a card outside the view the browser scrolls the clipped canvas,
+  // which the pan and zoom know nothing about; undo that and pan to the card instead, clear of the
+  // zoom controls and the dock. Only for keyboard focus: a click lands on a card the person can
+  // see, and moving the map under the pointer would lose the click.
+  canvas.addEventListener("focusin", (event) => {
+    const card = (event.target as Element).closest?.<HTMLElement>("[data-card-id]");
+    if (!card?.dataset.cardId || !world.contains(card) || !card.matches(":focus-visible")) return;
+    canvas.scrollTo(0, 0);
+    reveal(card.dataset.cardId, FIT_INSETS, "nearest");
+  });
 
   canvas.addEventListener("keydown", (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;

@@ -44,13 +44,13 @@ const planMenu = (state: AppState): string => {
       where ? `<span class="plan-source">${esc(where)}</span>` : ""
     }${icon("chevronDown", { size: 14 })}</button>
     <div class="menu" id="plan-menu" role="menu" aria-label="Plan" hidden>
-      <div class="menu-header">
+      <div class="menu-header" role="none">
         <span class="menu-title">${esc(name)}</span>
         ${kind ? `<span class="menu-caption">${esc(kind)}</span>` : ""}
       </div>
       <button type="button" class="menu-item" role="menuitem" data-action="open-plan">${icon("outline", { size: 14 })}<span>Open another plan</span></button>
       <button type="button" class="menu-item" role="menuitem" data-action="transfer">${icon("download", { size: 14 })}<span>Import and export…</span></button>
-      <div class="menu-footer">${renderBuildStamp()}</div>
+      <div class="menu-footer" role="none">${renderBuildStamp(undefined, { inMenu: true })}</div>
     </div>
   </div>`;
 };

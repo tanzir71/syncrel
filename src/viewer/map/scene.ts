@@ -29,9 +29,12 @@ const shownCards = (graph: PlanGraph, hidden: readonly EntityType[]): Card[] => 
 
 /** Draws the cards. Edges come after, once the cards' heights are known. */
 export const drawCards = (world: HTMLElement, graph: PlanGraph, layout: Layout, hidden: readonly EntityType[], selected: string | null): void => {
+  const place = (card: Card) => layout.positions[card.id] ?? { x: 0, y: 0 };
+  // Tab follows the screen: the cards are drawn row by row, each row from left to right.
   const cards = shownCards(graph, hidden)
+    .sort((a, b) => place(a).y - place(b).y || place(a).x - place(b).x)
     .map((card) => {
-      const at = layout.positions[card.id] ?? { x: 0, y: 0 };
+      const at = place(card);
       // A card still named with its first-run question is drawn as a ghost until it gets a name.
       const className = isGhostLabel(card.type, card.label) ? "map-card is-ghost" : "map-card";
       const html = entityCard(cardData(card, graph), { selected: card.id === selected, interactive: true, className });

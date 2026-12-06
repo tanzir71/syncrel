@@ -364,7 +364,7 @@
 }
 
 .fields-empty {
-  color: var(--text-placeholder);
+  color: var(--text-muted);
 }
 
 .fields-input {

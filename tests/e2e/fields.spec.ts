@@ -34,7 +34,7 @@ test("Fields lists features by impact, best value first, and says why each ranks
   await expect(page.locator(".layout-menu")).toHaveCount(0);
 
   // Hovering a score explains it; Show the math adds the sum.
-  await page.getByRole("button", { name: "Rank 2 of 3, score 731. Why #2?" }).hover();
+  await page.getByRole("button", { name: "Rank #2, 731 (score, 2 of 3). Why #2?" }).hover();
   const tip = page.getByRole("group", { name: "Why #2?" });
   await expect(tip).toContainText("It helps a great deal for 12 weeks of work. It waits until Usage-based billing ships.");
   await tip.getByRole("button", { name: "Show the math" }).click();

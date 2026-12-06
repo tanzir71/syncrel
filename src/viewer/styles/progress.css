@@ -535,6 +535,16 @@ button.progress-phase-head:hover .progress-phase-name {
   line-height: 16px;
 }
 
+/* The two columns sit on the workspace, where the muted grey reaches only 4.3:1; text there uses
+   the secondary grey to reach 4.5:1. */
+.progress-column .progress-label,
+.progress-column .progress-id,
+.progress-column .progress-row-why:not(.is-waiting),
+.progress-column .progress-date,
+.progress-column .progress-empty {
+  color: var(--text-secondary);
+}
+
 /* ---------- Session log ---------- */
 .progress-log-head {
   display: flex;

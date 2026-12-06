@@ -223,7 +223,7 @@ describe("entity card", () => {
     expect(selected.classList.contains("is-selected")).toBe(true);
     expect(selected.getAttribute("aria-pressed")).toBe("true");
     const preview = render(entityCard(feature));
-    expect(preview.getAttribute("role")).toBeNull();
+    expect(preview.getAttribute("role")).toBe("group");
     expect(preview.getAttribute("tabindex")).toBeNull();
   });
 

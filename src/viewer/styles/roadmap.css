@@ -36,6 +36,12 @@
   border-color: var(--text-primary);
 }
 
+/* The number field has no ring of its own; its box carries the usual one. */
+.roadmap-capacity-box:has(:focus-visible) {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
 .roadmap-capacity-input {
   width: 3ch;
   padding: 0;
@@ -309,8 +315,13 @@ button.roadmap-lane-name:hover {
   line-height: 18px;
 }
 
+/* Green words on the green tint reach only 4.2:1, so the words are dark and the tick stays green. */
 .roadmap-check.is-ok {
   background: var(--state-success-tint);
+  color: var(--text-primary);
+}
+
+.roadmap-check.is-ok > svg {
   color: var(--state-success);
 }
 

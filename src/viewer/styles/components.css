@@ -30,7 +30,7 @@
 .status-active .status-icon { color: var(--text-primary); }
 .status-done { color: var(--state-success); }
 .status-done .status-check { stroke: var(--text-inverse); }
-.status-archived { color: var(--text-placeholder); }
+.status-archived { color: var(--text-muted); }
 
 /* ---------- Score meter and chip ---------- */
 .score-meter { flex: none; display: block; }
@@ -45,7 +45,7 @@
   white-space: nowrap;
   vertical-align: middle;
 }
-.score-framework { color: var(--text-placeholder); }
+.score-framework { color: var(--text-muted); }
 .score-chip-top .score-value { color: var(--text-primary); }
 .score-chip-default .score-value { color: var(--text-secondary); }
 
@@ -282,7 +282,7 @@ a.btn { text-decoration: none; }
   font-family: var(--font-mono);
   font-weight: 400;
   font-variant-ligatures: none;
-  color: var(--text-placeholder);
+  color: var(--text-muted);
 }
 
 /* ---------- Type filter (legend) ---------- */
@@ -305,9 +305,9 @@ a.btn { text-decoration: none; }
   font-family: var(--font-mono);
   font-weight: 400;
   font-variant-ligatures: none;
-  color: var(--text-placeholder);
+  color: var(--text-muted);
 }
-.type-filter.is-off { color: var(--text-placeholder); }
+.type-filter.is-off { color: var(--text-muted); }
 .type-filter.is-off .glyph { opacity: 0.35; }
 
 /* ---------- Avatars ---------- */

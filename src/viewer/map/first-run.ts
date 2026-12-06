@@ -91,7 +91,7 @@ export const previewHtml = (start: Start): string =>
           class: `ghost-card tone-${step.type}`,
           "data-fill": index,
           "aria-label": `Fill in the ${type.toLowerCase()}: ${step.question}`,
-        })}><span class="ghost-card-type">${glyph(step.type)}<span>${esc(type)}</span></span><span class="ghost-card-question">${esc(step.question)}</span></button></li>`;
+        })}><span class="ghost-card-type">${glyph(step.type)}<span>${esc(type)}</span></span> <span class="ghost-card-question">${esc(step.question)}</span></button></li>`;
       })
       .join("")}</ol>
     <p class="start-preview-hint">Click any ghost card to fill it in. Press Esc to keep a blank canvas.</p>`;

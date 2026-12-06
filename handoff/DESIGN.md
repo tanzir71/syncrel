@@ -46,6 +46,11 @@ See `design/system/foundations.png` and `design/system/encoding-grammar.png`.
 | Mono/12, Mono/12 Strong | Scores, IDs, paths, code, keys |
 | Mono/10 Caps | Tiny framework tags inside score chips only |
 
+**Text contrast (M12.2).** Text reaches 4.5:1 on what it sits on. In code this changes two greys from the images:
+
+- `--text-placeholder` (3.2:1 on white) is only for input placeholders and disabled controls. Text the images show in it, such as IDs, counts and step numbers, uses `--text-muted`.
+- `--text-muted` reaches 4.3:1 on `--bg-workspace`. Text that sits straight on the workspace uses `--text-secondary`.
+
 **Space:** 2, 4, 6, 8, 12, 16, 20, 24, 32, 48.
 
 **Elevation:** only popovers, menus, dialogs and a dragged card get a shadow (`--shadow-popover`, `--shadow-card-hover`).

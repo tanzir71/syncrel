@@ -22,6 +22,31 @@ body {
   background: var(--bg-workspace);
 }
 
+/* The first stop for the keyboard: hidden until it has focus, then shown over the top bar. */
+.skip-link {
+  position: absolute;
+  top: var(--space-8);
+  left: var(--space-8);
+  z-index: 100;
+  padding: var(--space-8) var(--space-12);
+  background: var(--bg-inverse);
+  color: var(--text-inverse);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  text-decoration: none;
+}
+
+.skip-link:not(:focus) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
 .bar-divider {
   flex: none;
   width: 1px;
@@ -1103,7 +1128,7 @@ body {
 
 .source-num {
   width: 32px;
-  color: var(--text-placeholder);
+  color: var(--text-muted);
   text-align: right;
   user-select: none;
 }
@@ -1165,7 +1190,7 @@ body {
   font-weight: 600;
 }
 
-.src-comment { color: var(--text-placeholder); }
+.src-comment { color: var(--text-muted); }
 .src-keyword { color: var(--text-muted); }
 .src-label { color: var(--text-secondary); }
 .src-shape.tone-goal { color: var(--entity-goal-text); }
@@ -1175,7 +1200,7 @@ body {
 .src-shape.tone-deliverable { color: var(--entity-deliverable-text); }
 .src-shape.tone-feedback { color: var(--entity-feedback-text); }
 .src-shape.tone-note { color: var(--entity-note-text); }
-.src-arrow.is-drives { color: var(--text-placeholder); }
+.src-arrow.is-drives { color: var(--text-muted); }
 .src-arrow.is-blocks { color: var(--state-danger); }
 .src-arrow.is-handoff { color: var(--text-muted); }
 .src-arrow.is-signal { color: var(--entity-feedback-text); }
