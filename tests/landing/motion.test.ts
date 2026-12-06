@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fadeIn, fadeOut, halfInView, reveal, startMotion, swap, timeline, toKeyframes, type ClipDefinition } from "../../src/landing/motion";
+import { byProperty, fadeIn, fadeOut, halfInView, moves, press, reveal, startMotion, steps, swap, timeline, toKeyframes, type ClipDefinition } from "../../src/landing/motion";
 
 // A stand-in for Element.animate: records the keyframes and options, and tracks play state.
 class FakeAnimation {
@@ -87,16 +87,42 @@ describe("toKeyframes", () => {
 describe("frame builders", () => {
   it("fadeIn rises 8px over 0.35s with ease-out by default", () => {
     const [from, to] = fadeIn(1.2);
-    expect(from).toMatchObject({ at: 1200, opacity: 0, transform: "translateY(8px)" });
-    expect(from.easing).toMatch(/cubic-bezier/);
-    expect(to).toEqual({ at: 1550, opacity: 1, transform: "translateY(0)" });
-    expect(fadeIn(0, 4)[0].transform).toBe("translateY(4px)");
+    expect(from).toEqual({ at: 1200, opacity: 0, translate: "0 8px", easing: "ease-out" });
+    expect(to).toEqual({ at: 1550, opacity: 1, translate: "0 0" });
+    expect(fadeIn(0, 4)[0].translate).toBe("0 4px");
+    expect(fadeIn(0, 0)[0].translate).toBeUndefined();
   });
 
-  it("fadeOut ends the loop at opacity 0", () => {
-    expect(fadeOut(9.5).map((f) => [f.at, f.opacity])).toEqual([
-      [9500, 1],
-      [9950, 0],
+  it("fadeOut ends the loop at opacity 0, ease-in", () => {
+    expect(fadeOut(9.5).map((f) => [f.at, f.opacity, f.easing])).toEqual([
+      [9500, 1, "ease-in"],
+      [9950, 0, undefined],
+    ]);
+  });
+
+  it("steps holds each value until the next change", () => {
+    expect(steps("opacity", 1, [[2.9, 0], [9.7, 1]])).toEqual([
+      { at: 0, opacity: 1 },
+      { at: 2899, opacity: 1 },
+      { at: 2900, opacity: 0 },
+      { at: 9699, opacity: 0 },
+      { at: 9700, opacity: 1 },
+    ]);
+  });
+
+  it("press scales down and back, ease-out", () => {
+    expect(press(5.42, 0.88, 0.1, 0.16)).toEqual([
+      { at: 5420, scale: 1, easing: "ease-out" },
+      { at: 5520, scale: 0.88, easing: "ease-out" },
+      { at: 5680, scale: 1 },
+    ]);
+  });
+
+  it("moves turns points into translate frames with their easings", () => {
+    expect(moves([[0, 200, 130], [3.7, 200, 130, "ease-in-out"], [4.45, 87.25, 36.2]])).toEqual([
+      { at: 0, translate: "200px 130px", easing: undefined },
+      { at: 3700, translate: "200px 130px", easing: "ease-in-out" },
+      { at: 4450, translate: "87.25px 36.2px", easing: undefined },
     ]);
   });
 
@@ -112,18 +138,38 @@ describe("frame builders", () => {
     expect(reveal(1, "up")[0].clipPath).toBe("inset(100% 0 0 0)");
     expect(reveal(1, "right")[0].clipPath).toBe("inset(0 100% 0 0)");
     expect(reveal(1, "left")[0].clipPath).toBe("inset(0 0 0 100%)");
-    expect(reveal(1, "down")[1]).toEqual({ at: 1400, clipPath: "inset(0 0 0 0)" });
+    expect(reveal(1, "down")[0].easing).toBe("ease-in-out");
+    expect(reveal(1, "down")[1]).toEqual({ at: 1350, clipPath: "inset(0 0 0 0)" });
+    expect(reveal(1, "left", 0.4)[1].at).toBe(1400);
+  });
+});
+
+describe("byProperty", () => {
+  it("splits frames into one track per property, each keeping its easing", () => {
+    const tracks = byProperty([...fadeIn(1), ...fadeOut(5)]);
+    expect([...tracks.keys()]).toEqual(["opacity", "translate"]);
+    expect(tracks.get("opacity")).toEqual([
+      { at: 1000, opacity: 0, easing: "ease-out" },
+      { at: 1350, opacity: 1 },
+      { at: 5000, opacity: 1, easing: "ease-in" },
+      { at: 5450, opacity: 0 },
+    ]);
+    expect(tracks.get("translate")).toEqual([
+      { at: 1000, translate: "0 8px", easing: "ease-out" },
+      { at: 1350, translate: "0 0" },
+    ]);
   });
 });
 
 describe("timeline", () => {
-  it("animates every matching element, looping, paused at 0 until restarted", () => {
+  it("animates every matching element, one animation per property, looping, paused at 0", () => {
     const a = fakeElement();
     const b = fakeElement();
     const root = fakeElement({ ".card": [a, b] });
     const clip = timeline(root as unknown as Element, [{ target: ".card", frames: fadeIn(1) }], 10000);
 
-    expect(clip.animations).toHaveLength(2);
+    expect(clip.animations).toHaveLength(4);
+    expect(a.animations.map((x) => Object.keys(x.keyframes[0]).filter((k) => k !== "offset"))).toEqual([["opacity"], ["translate"]]);
     const [animation] = a.animations;
     expect(animation.options).toEqual({ duration: 10000, iterations: Infinity, fill: "both" });
     expect(animation.playState).toBe("paused");
@@ -196,7 +242,7 @@ describe("startMotion", () => {
     return { section, card };
   };
   const rootWith = (...sections: FakeElement[]) => ({ querySelectorAll: () => sections }) as unknown as ParentNode;
-  const CLIPS: Record<string, ClipDefinition> = { M1: { duration: 10000, tracks: () => [{ target: ".card", frames: fadeIn(1) }] } };
+  const CLIPS: Record<string, ClipDefinition> = { M1: { duration: 10000, tracks: () => [{ target: ".card", frames: fadeIn(1, 0) }] } };
   const entry = (target: unknown, ratio: number): Partial<IntersectionObserverEntry> => ({
     target: target as Element,
     isIntersecting: ratio > 0,

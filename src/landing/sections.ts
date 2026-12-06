@@ -8,6 +8,7 @@ import { esc } from "../viewer/ui/html";
 import { logoMark } from "../viewer/ui/logo";
 import { statusBadge } from "../viewer/ui/status";
 import type { EntityType } from "../domain/types";
+import { arrowHead, demoCursor, revealEdge, stack } from "./demo";
 import { sectionHead } from "./flows";
 import { APP_URL, AUTHOR_URL, CHANGELOG_URL, DOCS_URL, FORMAT_URL, REPO_URL } from "./links";
 
@@ -43,16 +44,19 @@ const scoreRow = (title: string, status: "active" | "planned", value: string, sh
   <li class="lp-score-row" data-md-part="row">
     ${glyph("feature")}<span class="lp-score-name">${esc(title)}</span>
     ${statusBadge(status)}
-    <span class="lp-bar" aria-hidden="true"><span style="width:${share}%"></span></span>
+    <span class="lp-bar" aria-hidden="true"><span style="width:${share}%" data-md-part="bar"></span></span>
     <span class="lp-score-value t-mono-12">${esc(value)}</span>
   </li>`;
 
 const syncrelView = (): string => `
   <div class="lp-panel lp-panel-strong" data-md-part="view">
-    ${panelHead("The same files in Syncrel", "nothing extra to write")}
+    <div class="lp-panel-head"><span class="lp-panel-title">The same files in Syncrel</span>${stack(
+      "lp-panel-note lp-stack-end",
+      ["nothing extra to write", "Status block becomes progress", "Table becomes a ranked list", "Checklist shows what is blocked"].map((text, i) => ({ html: esc(text), attrs: `data-md-caption="${i}"` })),
+    )}</div>
     <div class="lp-md-view">
       <div class="lp-phase-head" data-md-part="phase"><span>Phase 4 · Offline maps</span><span class="lp-muted">2 of 3 done</span></div>
-      <div class="lp-segments" aria-hidden="true" data-md-part="phase"><span class="is-done"></span><span class="is-done"></span><span></span></div>
+      <div class="lp-segments" aria-hidden="true" data-md-part="phase"><span class="is-done" data-md-seg="1"></span><span class="is-done" data-md-seg="2"></span><span></span></div>
       <ul class="lp-score-rows" aria-label="Features by score">
         ${scoreRow("Offline trail maps", "active", "2,057", 100)}
         ${scoreRow("Shareable trip plans", "planned", "720", 35)}
@@ -65,6 +69,13 @@ const syncrelView = (): string => `
     </div>
   </div>`;
 
+// While M3 plays, a band moves through PLAN.md's three sections (y and height in the code block).
+const MD_HIGHLIGHTS: readonly (readonly [string, number, number])[] = [
+  ["status", 10, 66],
+  ["priorities", 90, 126],
+  ["tasks", 230, 126],
+];
+
 const benefit = (title: string, text: string): string => `<div class="lp-benefit"><h3>${esc(title)}</h3><p>${esc(text)}</p></div>`;
 
 export const whyNotMarkdown = (): string => `
@@ -74,7 +85,10 @@ export const whyNotMarkdown = (): string => `
     <div class="lp-two">
       <div class="lp-panel" data-md-part="file">
         ${panelHead("PLAN.md today", "what the agent leaves you")}
-        ${codeBlock(PLAN_TODAY.map(esc), "lp-code-roomy")}
+        <div class="lp-md-file">
+          ${MD_HIGHLIGHTS.map(([name, top, height]) => `<span class="lp-highlight lp-only-moving" style="top:${top}px;height:${height}px" data-md-hl="${name}" aria-hidden="true"></span>`).join("")}
+          ${codeBlock(PLAN_TODAY.map(esc), "lp-code-roomy")}
+        </div>
       </div>
       ${syncrelView()}
     </div>
@@ -102,7 +116,7 @@ const MERMAID_LINES = [
 ];
 
 const legendRow = (token: string, tone: string, to: string, type?: EntityType): string => `
-  <li data-mermaid-part="legend"><code class="${tone}">${esc(token)}</code><span class="lp-legend-arrow" aria-hidden="true">→</span><span class="lp-legend-to">${type ? glyph(type) : ""}${esc(to)}</span></li>`;
+  <li data-mermaid-part="legend"><span class="lp-highlight lp-key-hl lp-only-moving" aria-hidden="true"></span><code class="${tone}">${esc(token)}</code><span class="lp-legend-arrow" aria-hidden="true">→</span><span class="lp-legend-to">${type ? glyph(type) : ""}${esc(to)}</span></li>`;
 
 const MERMAID_CARDS: { card: EntityCardData; x: number; y: number; part: string }[] = [
   { part: "goal", x: 12, y: 16, card: { id: "G1", type: "goal", title: "Grow weekly hikers", status: "active", metric: "Target 12k a week" } },
@@ -116,12 +130,13 @@ const MERMAID_CARDS: { card: EntityCardData; x: number; y: number; part: string 
   { part: "deliverable", x: 12, y: 244, card: { id: "T1", type: "deliverable", title: "Tile cache", status: "done", metric: "Sprint 12" } },
 ];
 
-const mermaidEdges = (): string => `
-<svg class="lp-edges" viewBox="0 0 498 340" width="498" height="340" aria-hidden="true" focusable="false">
-  <g data-mermaid-edge="drives"><path class="lp-line" d="M124 105V125"/><path class="lp-arrow" d="M120 120L124 125L128 120"/></g>
-  <g data-mermaid-edge="handoff"><path class="lp-line lp-line-handoff" d="M124 217V240"/><circle class="lp-dot lp-dot-ink" cx="124" cy="241" r="3"/></g>
-  <g data-mermaid-edge="signal"><path class="lp-line lp-line-signal" d="M255 170H240"/><circle class="lp-dot" cx="238" cy="170" r="3"/></g>
-</svg>`;
+// Each link in its own reveal box (stage coordinates), so M4 can draw it in.
+const mermaidEdges = (): string =>
+  [
+    revealEdge([116, 98, 16, 36], 'data-mermaid-edge="drives"', `<path class="lp-line" d="M124 105V125"/>${arrowHead(124, 125, "down")}`),
+    revealEdge([116, 216, 16, 34], 'data-mermaid-edge="handoff"', `<path class="lp-line lp-line-handoff" d="M124 217V240"/><circle class="lp-dot lp-dot-ink" cx="124" cy="241" r="3"/>`),
+    revealEdge([228, 162, 42, 16], 'data-mermaid-edge="signal"', `<path class="lp-line lp-line-signal" d="M255 170H240"/><circle class="lp-dot" cx="238" cy="170" r="3"/>`),
+  ].join("");
 
 export const mermaid = (): string => `
 <section class="lp-section" id="mermaid" aria-labelledby="mermaid-title" data-clip="M4">
@@ -206,11 +221,27 @@ const way = (n: string, title: string, text: string, code: string): string => `
     <code class="lp-code-box">${code}</code>
   </li>`;
 
-const change = (type: EntityType, text: string): string => `
+// While M5 plays, each row's actions give way to how it was resolved.
+const resolved = (outcome: "approved" | "sent-back"): string =>
+  outcome === "approved"
+    ? `<span class="lp-resolved lp-resolved-good"><span class="lp-state-dot"></span>Approved</span>`
+    : `<span class="lp-resolved lp-resolved-back"><span class="lp-state-dot"></span>Sent back · in review.md</span>`;
+
+const change = (type: EntityType, text: string, outcome: "approved" | "sent-back"): string => `
   <li class="lp-change" data-review-part="row">
     ${glyph(type)}<span class="lp-change-text">${esc(text)}</span>
-    <span class="lp-change-actions"><span class="lp-change-good" data-review-part="good">Looks good</span><span class="lp-change-back">Send back</span></span>
+    <span class="lp-stack lp-stack-end lp-change-end"><span class="lp-change-actions" data-review-part="actions"><span class="lp-change-good">Looks good</span><span class="lp-change-back">Send back</span></span><span class="lp-only-moving" aria-hidden="true" data-review-part="resolved">${resolved(outcome)}</span></span>
   </li>`;
+
+const NOTE = "Where does 280 come from? Link the survey first.";
+
+/** The note the visitor "types" in M5, one span per character so it can appear letter by letter. */
+const noteBubble = (): string => `
+  <div class="lp-note-bubble lp-only-moving" style="left:433px;top:122px" data-review-part="bubble" aria-hidden="true">
+    <p class="lp-note-label">Your note to the agent</p>
+    <p class="lp-note-text">${[...NOTE].map((ch) => `<span data-review-char>${esc(ch)}</span>`).join("")}</p>
+    <p class="lp-note-saved">Saved to <code>.syncrel/review.md</code></p>
+  </div>`;
 
 export const agents = (): string => `
 <section class="lp-section" id="agents" aria-labelledby="agents-title" data-clip="M5">
@@ -228,12 +259,22 @@ export const agents = (): string => `
         <p class="lp-muted">Every change is also kept as a version, so you can compare any two moments and restore one.</p>
       </div>
       <figure class="lp-panel lp-changes" aria-label="Example: three changes since you looked, each with Looks good and Send back">
-        <div class="lp-changes-head">${agentAvatar("Your agent")}<span>Changed since you looked · <span data-review-count>3</span></span><span class="lp-changes-all">Approve all</span></div>
+        <div class="lp-changes-head">${agentAvatar("Your agent")}${stack(
+          "lp-changes-count",
+          [
+            { html: "Changed since you looked · 3", attrs: 'data-review-head="3"' },
+            { html: "Changed since you looked · 1", attrs: 'data-review-head="1"' },
+            { html: "Changed since you looked · 2", attrs: 'data-review-head="2"' },
+            { html: "All caught up", attrs: 'data-review-head="done"', className: "lp-caught-up" },
+          ],
+        )}<span class="lp-changes-all" data-review-part="all">Approve all</span></div>
         <ul>
-          ${change("feature", "New feature: Shareable trip plans")}
-          ${change("feature", "Score: Elevation tips 417 → 280")}
-          ${change("deliverable", "Status: Offline tile cache → Done")}
+          ${change("feature", "New feature: Shareable trip plans", "approved")}
+          ${change("feature", "Score: Elevation tips 417 → 280", "sent-back")}
+          ${change("deliverable", "Status: Offline tile cache → Done", "approved")}
         </ul>
+        ${noteBubble()}
+        ${demoCursor(657, 64.7, 'data-review-part="cursor"')}
       </figure>
     </div>
   </div>

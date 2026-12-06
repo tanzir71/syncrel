@@ -61,6 +61,40 @@ test("the nav links jump to their sections and the skip link reaches the content
   }
 });
 
+const runningIn = (page: Page, selector: string): Promise<number> =>
+  page.evaluate((s) => {
+    const section = document.querySelector(s);
+    return document.getAnimations().filter((a) => a.playState === "running" && a.effect instanceof KeyframeEffect && section?.contains(a.effect.target)).length;
+  }, selector);
+
+test("the landing clips play once their section is half in view", async ({ page }) => {
+  const assertNoErrors = collectErrors(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  await expect.poll(() => runningIn(page, '[data-clip="M1"]')).toBeGreaterThan(0);
+  // A clip far below the fold is not built until it is scrolled to.
+  expect(await runningIn(page, '[data-clip="M6"]')).toBe(0);
+
+  for (const clip of ["M2", "M3", "M4", "M5", "M6"]) {
+    await page.locator(`[data-clip="${clip}"]`).scrollIntoViewIfNeeded();
+    await expect.poll(() => runningIn(page, `[data-clip="${clip}"]`)).toBeGreaterThan(0);
+  }
+  // The hero is out of view now, so its clip is paused.
+  expect(await runningIn(page, '[data-clip="M1"]')).toBe(0);
+  assertNoErrors();
+});
+
+test("with reduced motion nothing animates and the parts that only move stay hidden", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  for (const clip of ["M1", "M2", "M3", "M4", "M5", "M6"]) await page.locator(`[data-clip="${clip}"]`).scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  const shown = await page.locator(".lp-only-moving").evaluateAll((els) => els.filter((el) => getComputedStyle(el).opacity !== "0").length);
+  expect(shown).toBe(0);
+  await expect(page.getByText("The agent plans and builds. You judge what changed, in one place.")).toBeVisible();
+});
+
 test("the old app stays reachable at /legacy/", async ({ page }) => {
   await page.goto("/legacy/");
   await expect(page.locator(".landing-shell")).toBeVisible();

@@ -4,6 +4,7 @@
 
 import { agentAvatar, avatar } from "../viewer/ui/controls";
 import { esc } from "../viewer/ui/html";
+import { revealEdge, stack } from "./demo";
 
 export const sectionHead = (id: string, title: string, lead: string): string => `
   <div class="lp-head">
@@ -35,6 +36,25 @@ const loopEdges = (): string => `
   <g data-flow-edge="send-back"><path class="lp-line lp-line-dashed" d="M706 330V392H250V154"/>${arrow(250, 153, "up")}</g>
 </svg>`;
 
+// While M2 plays: the ring that marks the active step (stage coordinates) and the caption under
+// the diagram that says what is happening.
+const LOOP_RINGS: readonly (readonly [string, number, number])[] = [
+  ["01", 149, 59],
+  ["02", 409, 261],
+  ["04", 787, 59],
+  ["05", 1027, 59],
+];
+export const LOOP_CAPTIONS = [
+  "Your agent drafts the plan as plain files in your repo.",
+  "You open Syncrel and see only what changed since you last looked.",
+  "Not right yet? Send it back with a note. It lands in review.md.",
+  "The agent reads your note and revises. You check again.",
+  "Looks good. Approving is one click.",
+  "The agent builds the next unblocked task from its spec.",
+  "Progress, decisions and what is next are written back to log.md.",
+  "The next session starts where this one stopped.",
+];
+
 export const howItWorks = (): string => `
 <section class="lp-section" id="how-it-works" aria-labelledby="how-it-works-title" data-clip="M2">
   <div class="lp-wrap">
@@ -49,16 +69,21 @@ export const howItWorks = (): string => `
           ${loopEdges()}
           ${step("01", "Drafts the plan", "Goals, features, scores, specs", "plan.md", 152, 62)}
           ${step("02", "Reviews what changed", "Changed cards are marked", "changed since you looked", 412, 264)}
-          <div class="lp-decision" style="left:685px;top:287px" data-flow-part="decision"><span class="lp-diamond"></span><p><strong><span class="lp-num lp-num-ink">03</span>Looks right?</strong><span>Your call</span></p></div>
+          <div class="lp-decision" style="left:685px;top:287px" data-flow-part="decision"><span class="lp-diamond"></span><span class="lp-diamond lp-diamond-active lp-only-moving" data-flow-part="decision-active"></span><p><strong><span class="lp-num lp-num-ink">03</span>Looks right?</strong><span>Your call</span></p></div>
           ${step("04", "Builds the next task", "Top unblocked task first", "npx syncrel next", 790, 62)}
           ${step("05", "Writes progress back", "Status, decisions, what is next", "log.md", 1030, 62)}
           <span class="lp-edge-label" style="left:634px;top:25px" data-flow-part="label-next">Next session starts here</span>
           <span class="lp-edge-label lp-edge-label-plain" style="left:752px;top:198px" data-flow-part="label-good">Looks good</span>
-          <span class="lp-edge-label" style="left:529px;top:392px" data-flow-part="label-back">Send back with a note <code class="lp-chip">review.md</code></span>
+          <span class="lp-edge-label" style="left:529px;top:392px" data-flow-part="label-back">Send back with a note <code class="lp-chip" data-flow-part="review-chip">review.md</code></span>
+          ${LOOP_RINGS.map(([step, x, y]) => `<span class="lp-ring lp-only-moving" style="left:${x}px;top:${y}px;width:202px;height:96px" data-flow-ring="${step}"></span>`).join("")}
+          <span class="lp-token lp-only-moving" style="left:343px;top:102px" data-flow-part="token"></span>
         </div>
       </figure>
     </div>
-    <p class="lp-foot">The agent plans and builds. You judge what changed, in one place.</p>
+    <p class="lp-foot">${stack(
+      "lp-captions",
+      ["The agent plans and builds. You judge what changed, in one place.", ...LOOP_CAPTIONS].map((html, i) => ({ html: esc(html), attrs: `data-flow-caption="${i}"` })),
+    )}</p>
   </div>
 </section>`;
 
@@ -85,12 +110,17 @@ const MESSAGES: { n: number; text: string; from: number; to: number; y: number; 
   { n: 9, text: "Shows the revision. You approve it.", from: 1, to: 2, y: 406 },
 ];
 
+/** One message arrow in its own reveal box, 8px around the line, so M6 can draw it in. */
 const message = (msg: (typeof MESSAGES)[number]): string => {
   const a = LIFELINE[msg.from];
   const b = LIFELINE[msg.to];
   const right = b > a;
   const tip = right ? `M${b - 6} ${msg.y - 4}L${b} ${msg.y}L${b - 6} ${msg.y + 4}` : `M${b + 6} ${msg.y - 4}L${b} ${msg.y}L${b + 6} ${msg.y + 4}`;
-  return `<g data-seq-step="${msg.n}"><path class="lp-line${msg.dashed ? " lp-line-dashed" : ""}" d="M${a} ${msg.y}H${b}"/><path class="lp-arrow" d="${tip}"/></g>`;
+  return revealEdge(
+    [Math.min(a, b) - 8, msg.y - 8, Math.abs(b - a) + 16, 16],
+    `data-seq-step="${msg.n}" data-seq-towards="${right ? "right" : "left"}"`,
+    `<path class="lp-line${msg.dashed ? " lp-line-dashed" : ""}" d="M${a} ${msg.y}H${b}"/><path class="lp-arrow" d="${tip}"/>`,
+  );
 };
 
 const messageLabel = (msg: (typeof MESSAGES)[number]): string => {
@@ -108,8 +138,8 @@ export const free = (): string => `
           <div class="lp-seq-local"><p><strong>On your computer</strong><span>Nothing is uploaded. Your files never leave it.</span></p></div>
           <svg class="lp-edges" viewBox="0 0 1248 452" width="1248" height="452" focusable="false">
             ${LIFELINE.map((x) => `<path class="lp-lifeline" d="M${x} 110V430"/>`).join("")}
-            ${MESSAGES.map(message).join("")}
           </svg>
+          ${MESSAGES.map(message).join("")}
           ${ACTORS.map((actor) => `<div class="lp-actor${actor.outside ? " is-outside" : ""}" style="left:${actor.x}px"><strong>${esc(actor.name)}</strong><span>${esc(actor.sub)}</span></div>`).join("")}
           ${MESSAGES.map(messageLabel).join("")}
         </div>

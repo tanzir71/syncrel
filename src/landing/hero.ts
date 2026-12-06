@@ -5,6 +5,7 @@ import { agentAvatar } from "../viewer/ui/controls";
 import { type EntityCardData, entityCard } from "../viewer/ui/entity-card";
 import { esc } from "../viewer/ui/html";
 import { logoMark } from "../viewer/ui/logo";
+import { arrowHead, demoCursor, revealEdge, stack } from "./demo";
 import { APP_URL, DOCS_URL, EXAMPLE_URL, REPO_URL } from "./links";
 
 export const nav = (): string => `
@@ -69,26 +70,37 @@ const HERO_CARDS: { card: EntityCardData; x: number; y: number; part: string }[]
   },
 ];
 
-/** An open arrowhead pointing down, its tip at (x, y). */
-const arrowDown = (x: number, y: number): string => `<path class="lp-arrow" d="M${x - 4} ${y - 5}L${x} ${y}L${x + 4} ${y - 5}"/>`;
+// Edges in the design's reveal boxes (stage coordinates), so M1 can draw them downward.
+const heroEdges = (): string =>
+  [
+    revealEdge([376, 128, 16, 38], 'data-hero-edge="goal"', `<path class="lp-line" d="M385 128V159"/>${arrowHead(385, 159, "down")}`),
+    revealEdge([224, 248, 168, 54], 'data-hero-edge="f1"', `<path class="lp-line" d="M385 249V275H232V295"/>${arrowHead(232, 295, "down")}`),
+    revealEdge([376, 248, 168, 54], 'data-hero-edge="f2"', `<path class="lp-line" d="M385 249V275H536V295"/>${arrowHead(536, 295, "down")}`),
+    revealEdge([128, 263, 16, 37], 'data-hero-edge="feedback"', `<path class="lp-line lp-line-signal" d="M136 268V289"/><circle class="lp-dot" cx="136" cy="292" r="3"/>`),
+  ].join("");
 
-const heroEdges = (): string => `
-<svg class="lp-edges" viewBox="0 0 768 440" width="768" height="440" aria-hidden="true" focusable="false">
-  <g data-hero-edge="goal">${`<path class="lp-line" d="M385 128V159"/>`}${arrowDown(385, 159)}</g>
-  <g data-hero-edge="features">
-    <path class="lp-line" d="M385 249V275M232 275H536M232 275V295M536 275V295"/>${arrowDown(232, 295)}${arrowDown(536, 295)}
-  </g>
-  <g data-hero-edge="feedback"><path class="lp-line lp-line-signal" d="M136 268V289"/><circle class="lp-dot" cx="136" cy="292" r="3"/></g>
-</svg>`;
+const syncPill = (): string => `
+  <p class="lp-sync-pill">
+    <span class="lp-stack lp-sync-dots" aria-hidden="true"><span class="lp-sync-dot"></span><span class="lp-sync-dot lp-sync-dot-writing lp-only-moving" data-hero-part="writing"></span></span>
+    ${stack("lp-sync-texts", [{ html: "Watching .syncrel/ · updated 4s ago", attrs: 'data-hero-part="watching"' }, { html: "Your agent is writing plan.md…", attrs: 'data-hero-part="writing"' }])}
+  </p>`;
+
+// Shown only while M1 plays: the review popover, the approval and the cursor that does it.
+const approval = (): string => `
+  <span class="lp-ring lp-ring-success lp-only-moving" style="left:421px;top:293px;width:230px;height:101px" data-hero-part="ring" aria-hidden="true"></span>
+  <span class="lp-approved-tag lp-only-moving" style="left:566px;top:266px" data-hero-part="approved" aria-hidden="true"><span class="lp-state-dot"></span>Approved</span>
+  <span class="lp-popover lp-only-moving" style="left:448px;top:218px" data-hero-part="popover" aria-hidden="true"><span class="btn btn-primary" data-hero-part="looks-good">Looks good</span><span class="btn btn-secondary">Send back</span></span>
+  ${demoCursor(502, 240, 'data-hero-part="cursor"')}`;
 
 const heroMap = (): string => `
 <div class="lp-hero-map" data-hero-map>
   <div class="lp-hero-stage">
     ${heroEdges()}
     ${HERO_CARDS.map(({ card, x, y, part }) => `<div class="lp-place" style="left:${x}px;top:${y}px" data-hero-card="${part}">${entityCard(card)}</div>`).join("")}
-    <span class="lp-new-tag" style="left:507px;top:266px" data-hero-part="new">${agentAvatar("Your agent")}<span>New from your agent</span></span>
+    <span class="lp-new-tag" style="left:506px;top:266px" data-hero-part="new">${agentAvatar("Your agent")}<span>New from your agent</span></span>
+    ${approval()}
   </div>
-  <p class="lp-sync-pill" data-hero-part="sync"><span class="lp-sync-dot" aria-hidden="true"></span><span data-sync-text>Watching .syncrel/ · updated 4s ago</span></p>
+  ${syncPill()}
 </div>`;
 
 export const hero = (): string => `

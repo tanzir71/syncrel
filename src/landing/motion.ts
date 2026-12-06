@@ -18,8 +18,10 @@ export type Clip = {
   readonly animations: Animation[];
 };
 
-export const EASE_OUT = "cubic-bezier(0.2, 0, 0, 1)";
-export const EASE_IN_OUT = "cubic-bezier(0.4, 0, 0.2, 1)";
+// The easings the Figma clips use.
+export const EASE_OUT = "ease-out";
+export const EASE_IN = "ease-in";
+export const EASE_IN_OUT = "ease-in-out";
 
 /**
  * Frames to Web Animations keyframes. Frames are sorted by time, clamped to the clip and given
@@ -44,6 +46,23 @@ export const toKeyframes = (frames: Frame[], durationMs: number): Keyframe[] => 
   return keyframes;
 };
 
+/**
+ * One list of frames per property, as Figma keeps one track per property: each property holds
+ * and eases on its own schedule (a cursor can move, press and fade at different times).
+ */
+export const byProperty = (frames: Frame[]): Map<string, Frame[]> => {
+  const tracks = new Map<string, Frame[]>();
+  for (const { at, easing, ...props } of frames) {
+    for (const [property, value] of Object.entries(props)) {
+      if (value === undefined) continue;
+      const list = tracks.get(property) ?? [];
+      list.push(easing ? { at, easing, [property]: value } : { at, [property]: value });
+      tracks.set(property, list);
+    }
+  }
+  return tracks;
+};
+
 const targets = (el: Element, target: Track["target"]): Element[] => {
   if (typeof target !== "string") return [target];
   if (target === ":scope") return [el];
@@ -54,13 +73,15 @@ const targets = (el: Element, target: Track["target"]): Element[] => {
 export const timeline = (el: Element, tracks: Track[], durationMs: number): Clip => {
   const animations: Animation[] = [];
   for (const track of tracks) {
-    const keyframes = toKeyframes(track.frames, durationMs);
-    if (keyframes.length === 0) continue;
-    for (const target of targets(el, track.target)) {
-      const animation = target.animate(keyframes, { duration: durationMs, iterations: Infinity, fill: "both" });
-      animation.pause();
-      animation.currentTime = 0;
-      animations.push(animation);
+    const elements = targets(el, track.target);
+    for (const frames of byProperty(track.frames).values()) {
+      const keyframes = toKeyframes(frames, durationMs);
+      for (const target of elements) {
+        const animation = target.animate(keyframes, { duration: durationMs, iterations: Infinity, fill: "both" });
+        animation.pause();
+        animation.currentTime = 0;
+        animations.push(animation);
+      }
     }
   }
   return {
@@ -81,27 +102,49 @@ export const timeline = (el: Element, tracks: Track[], durationMs: number): Clip
   };
 };
 
-// ---------- Frame builders for the notation in MOTION.md ----------
+// ---------- Frame builders for the notation in MOTION.md (times in seconds) ----------
 
-const seconds = (s: number): number => Math.round(s * 1000);
+export const ms = (s: number): number => Math.round(s * 1000);
 
 /** `in`: opacity 0 to 1 with a rise (8px for cards, 4px for tags) over 0.35s, ease-out. */
 export const fadeIn = (t: number, rise = 8, duration = 0.35): Frame[] => [
-  { at: seconds(t), opacity: 0, transform: `translateY(${rise}px)`, easing: EASE_OUT },
-  { at: seconds(t + duration), opacity: 1, transform: "translateY(0)" },
+  { at: ms(t), opacity: 0, translate: rise ? `0 ${rise}px` : undefined, easing: EASE_OUT },
+  { at: ms(t + duration), opacity: 1, translate: rise ? "0 0" : undefined },
 ];
 
-/** Fades out at the loop seam (0.4 to 0.5s). */
+/** Fades out, ease-in: the loop seam (0.4 to 0.5s) or a part that leaves. */
 export const fadeOut = (t: number, duration = 0.45): Frame[] => [
-  { at: seconds(t), opacity: 1, easing: EASE_OUT },
-  { at: seconds(t + duration), opacity: 0 },
+  { at: ms(t), opacity: 1, easing: EASE_IN },
+  { at: ms(t + duration), opacity: 0 },
 ];
 
-/** A hold step (a text swap): two frames at nearly the same time. */
+/** A hold step (a text swap): two frames 1ms apart. */
 export const swap = (t: number, before: Record<string, string | number>, after: Record<string, string | number>): Frame[] => [
-  { at: seconds(t) - 1, ...before },
-  { at: seconds(t), ...after },
+  { at: ms(t) - 1, ...before },
+  { at: ms(t), ...after },
 ];
+
+/** A run of hold steps on one property: `initial` until the first change, then each value in turn. */
+export const steps = (property: string, initial: string | number, changes: readonly (readonly [number, string | number])[]): Frame[] => {
+  const frames: Frame[] = [{ at: 0, [property]: initial }];
+  let previous = initial;
+  for (const [t, value] of changes) {
+    frames.push(...swap(t, { [property]: previous }, { [property]: value }));
+    previous = value;
+  }
+  return frames;
+};
+
+/** A press: scale down over `down` seconds, then back over `up`, both ease-out. */
+export const press = (t: number, scale: number, down: number, up: number): Frame[] => [
+  { at: ms(t), scale: 1, easing: EASE_OUT },
+  { at: ms(t + down), scale, easing: EASE_OUT },
+  { at: ms(t + down + up), scale: 1 },
+];
+
+/** A path for `translate`: each point is [t, x, y] and eases into the next with its own easing. */
+export const moves = (points: readonly (readonly [number, number, number, string?])[]): Frame[] =>
+  points.map(([t, x, y, easing]) => ({ at: ms(t), translate: `${x}px ${y}px`, easing }));
 
 export type Direction = "down" | "up" | "right" | "left";
 
@@ -113,9 +156,9 @@ const HIDDEN: Record<Direction, string> = {
 };
 
 /** "Reveal": an edge draws in by clipping its container, so dashed lines stay dashed. */
-export const reveal = (t: number, direction: Direction, duration = 0.4): Frame[] => [
-  { at: seconds(t), clipPath: HIDDEN[direction], easing: EASE_IN_OUT },
-  { at: seconds(t + duration), clipPath: "inset(0 0 0 0)" },
+export const reveal = (t: number, direction: Direction, duration = 0.35): Frame[] => [
+  { at: ms(t), clipPath: HIDDEN[direction], easing: EASE_IN_OUT },
+  { at: ms(t + duration), clipPath: "inset(0 0 0 0)" },
 ];
 
 // ---------- Playing clips as their sections come into view ----------
