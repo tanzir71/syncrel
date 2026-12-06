@@ -24,7 +24,7 @@ To continue later, paste the same prompt. The STATUS block in `handoff/MILESTONE
 
 ## How to watch progress
 
-- **Live site:** `https://tanzir71.github.io/syncrel/`, published from the `gh-pages` branch by `npm run deploy` after each task. The app is at `/app/` and the component gallery at `/gallery/`. Every page shows a small build stamp with the commit and milestone.
+- **Live site:** `https://tanzir71.github.io/syncrel/`, published from the `gh-pages` branch by `npm run deploy` after each task. The landing page is at `/`, the app at `/app/`, the component gallery at `/gallery/` and the previous app at `/legacy/` until M12 retires it. Every page shows a small build stamp with the commit and milestone.
 - **Draft pull request:** `redesign` into `master`, with a milestone checklist that is updated as milestones close.
 - **Commits:** one per task, named `M<n>.<task>: …`, on the `redesign` branch.
 - **`handoff/PROGRESS.md`:** one entry per finished milestone, with links to try and screenshots in `handoff/progress/`.

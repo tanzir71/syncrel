@@ -365,3 +365,7 @@ a.btn { text-decoration: none; }
   color: var(--text-muted);
   text-align: right;
 }
+
+/* ---------- Logo mark ---------- */
+.logo-mark rect { fill: var(--bg-inverse); }
+.logo-mark path { fill: var(--bg-panel); }

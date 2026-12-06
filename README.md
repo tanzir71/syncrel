@@ -30,10 +30,11 @@ Run `npx github:tanzir71/syncrel init` at the top of your repo, then ask your ag
 
 | What | Where |
 |---|---|
+| The landing page | https://tanzir71.github.io/syncrel/ |
 | The viewer | https://tanzir71.github.io/syncrel/app/ |
 | An example plan | https://tanzir71.github.io/syncrel/app/?example=q3-product-strategy |
 | Every component and colour | https://tanzir71.github.io/syncrel/gallery/ |
-| The previous app (until the rebuild is done) | https://tanzir71.github.io/syncrel/ |
+| The previous app (until the rebuild is done) | https://tanzir71.github.io/syncrel/legacy/ |
 
 Each page shows a small stamp with the milestone and the commit it was built from.
 

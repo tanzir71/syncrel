@@ -8,6 +8,8 @@ Live site: https://tanzir71.github.io/syncrel/app/ (the viewer) and https://tanz
 
 - **2. `npx syncrel` needs syncrel on npm** (asked 2026-12-06, M10.2). The design and ARCHITECTURE.md §10 say `npx syncrel init` and `npx syncrel check`, but there is no `syncrel` package on npm yet, so those commands fail today. If someone else later published a package with that name, they would run that instead. For now, everything the command line writes into a repo (the AGENTS.md section and the `--ci` workflow) says `npx github:tanzir71/syncrel …`, which works once `redesign` is merged into `master`. It is one line to change (`SYNCREL` in `src/cli/agents.ts`). The viewer's "Start a plan in a repo" box still shows the design's `npx syncrel init`. Would you like to publish `syncrel` to npm (I won't do that without you), or should the viewer show `npx github:tanzir71/syncrel init` instead?
 
+- **3. There is no licence file** (asked 2026-12-06, M11.1). The landing page says "Free and open source" in the footer and "Open source, MIT licensed." under the Free section, as the design does. The repo has no `LICENSE` file and `package.json` has no `license` field, so legally it is not open source yet. Should I add an MIT `LICENSE` with your name and set `"license": "MIT"` in `package.json`? Until you say, the page keeps the design's words.
+
 Answered:
 
 - **1. GitHub Pages while the repo was private** (asked and answered 2026-12-05). You made the repo public and asked for a deploy without GitHub Actions. `npm run deploy` now builds the site on this machine and publishes it to the `gh-pages` branch, which Pages serves. The Actions workflow is gone.

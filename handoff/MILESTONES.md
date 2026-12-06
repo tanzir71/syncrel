@@ -6,11 +6,11 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 
 ```
 Current milestone: M11
-Last completed task: M10.5
-Live site: https://tanzir71.github.io/syncrel/app/
+Last completed task: M11.1
+Live site: https://tanzir71.github.io/syncrel/ (viewer at /app/)
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
 Blocked tasks: none
-Questions for the owner: 1 open (npm name, see PROGRESS.md)
+Questions for the owner: 2 open (npm name, licence file; see PROGRESS.md)
 ```
 
 Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]` blocked, followed by one line saying why.
@@ -258,7 +258,7 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
 
 ## M11. Landing page with motion
 
-- [ ] **M11.1** Build the new landing at `/` from `design/landing/*.png`, using real DOM and gallery components (DESIGN.md §8). The old landing and app move off `/`: keep the old app reachable at `/legacy/` until M12.
+- [x] **M11.1** Build the new landing at `/` from `design/landing/*.png`, using real DOM and gallery components (DESIGN.md §8). The old landing and app move off `/`: keep the old app reachable at `/legacy/` until M12.
 - [ ] **M11.2** Add the motion helper (Web Animations API), IntersectionObserver play and pause, and reduced motion, as the rules in MOTION.md say.
 - [ ] **M11.3** Build the clips M1 to M6 to MOTION.md. Compare frame by frame with `design/motion/*.mp4`.
 - [ ] **M11.4** Build the comparison section (Eraser table and plain-text tools), keeping the dated footnote.

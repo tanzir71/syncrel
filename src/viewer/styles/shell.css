@@ -81,8 +81,6 @@ body {
   letter-spacing: -0.01em;
 }
 
-.logo-mark rect { fill: var(--bg-inverse); }
-.logo-mark path { fill: var(--bg-panel); }
 
 .plan-menu {
   position: relative;

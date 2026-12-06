@@ -35,7 +35,7 @@ const sourceText = (path: string): string =>
 const styles = (): string => sourceText("../src/styles.css");
 const appSource = (): string => sourceText("../src/ui/app.ts");
 const landingSource = (): string => sourceText("../src/ui/landing.ts");
-const indexSource = (): string => sourceText("../index.html");
+const indexSource = (): string => sourceText("../legacy/index.html");
 const packageSource = (): { version: string } => JSON.parse(sourceText("../package.json")) as { version: string };
 const viteSource = (): string => sourceText("../vite.config.ts");
 const vitestSource = (): string => sourceText("../vitest.config.ts");

@@ -31,7 +31,8 @@ export default defineConfig({
     manifest: true,
     rollupOptions: {
       input: {
-        app: "index.html",
+        landing: "index.html",
+        app: "legacy/index.html",
         viewer: "app/index.html",
         gallery: "gallery/index.html",
       },

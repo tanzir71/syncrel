@@ -10,9 +10,9 @@ import { isMac, searchKeys } from "./shortcuts";
 import { lensCounts, planPeople, timeAgo } from "./summary";
 import { agentName } from "../review/changes";
 
-/** The Syncrel mark: an ink square with a white corner triangle, as in the favicon. */
-export const logoMark = (size = 22): string =>
-  `<svg class="logo-mark" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect width="64" height="64"/><path d="M8 9H56L8 57Z"/></svg>`;
+import { logoMark } from "../ui/logo";
+
+export { logoMark };
 
 /** "acme-app · main", shown in mono after the plan name. */
 export const sourceLabel = (source: SourceInfo | null, repo?: string): string =>

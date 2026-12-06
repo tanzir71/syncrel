@@ -20,7 +20,7 @@ const screenshotPath = (name: "landing.png" | "workspace.png"): string =>
 test("landing renders and primary CTA navigates to a room", async ({ page }) => {
   const assertNoErrors = collectUnexpectedErrors(page);
 
-  await page.goto("/");
+  await page.goto("/legacy/");
   await expect(page.locator(".landing-shell")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Product strategy that stays connected." })).toBeVisible();
   await page.screenshot({ path: screenshotPath("landing.png"), fullPage: true });
@@ -36,7 +36,7 @@ test("landing renders and primary CTA navigates to a room", async ({ page }) => 
 test("app boots a seeded room, adds a card, and shows it in the grid", async ({ page }, testInfo) => {
   const assertNoErrors = collectUnexpectedErrors(page);
 
-  await page.goto(`/?room=${uniqueRoom(testInfo)}&p2p=0`);
+  await page.goto(`/legacy/?room=${uniqueRoom(testInfo)}&p2p=0`);
   await expect(page.locator(".app-shell")).toBeVisible();
   await expect(page.locator("[data-card-id]").first()).toBeVisible();
   await page.screenshot({ path: screenshotPath("workspace.png"), fullPage: false });
@@ -60,7 +60,7 @@ test("360px landing has no horizontal scroll", async ({ page }) => {
   const assertNoErrors = collectUnexpectedErrors(page);
   await page.setViewportSize({ width: 360, height: 740 });
 
-  await page.goto("/");
+  await page.goto("/legacy/");
   await expect(page.locator(".landing-shell")).toBeVisible();
 
   const overflow = await page.evaluate(() => {
@@ -76,7 +76,7 @@ test("375px app route shows the mobile gate", async ({ page }, testInfo) => {
   const assertNoErrors = collectUnexpectedErrors(page);
   await page.setViewportSize({ width: 375, height: 740 });
 
-  await page.goto(`/?room=${uniqueRoom(testInfo)}&p2p=0`);
+  await page.goto(`/legacy/?room=${uniqueRoom(testInfo)}&p2p=0`);
 
   await expect(page.locator("[data-mobile-gate]")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Syncrel is built for desktop browsers" })).toBeVisible();
