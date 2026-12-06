@@ -73,6 +73,18 @@ test("the comparison names its source and keeps the dated footnote", async ({ pa
   await expect(compare.getByText("Where Eraser is the better choice", { exact: false })).toBeVisible();
 });
 
+test("at 360px the landing has no sideways scroll and the diagrams scroll inside their frames", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  for (const selector of ["#how-it-works .lp-scroll", "#free .lp-scroll", "#compare .lp-scroll", ".lp-hero-map", ".lp-mermaid-map"]) {
+    const frame = page.locator(selector);
+    expect(await frame.evaluate((el) => el.scrollWidth > el.clientWidth), selector).toBe(true);
+    await expect(frame).toHaveAttribute("tabindex", "0");
+  }
+  await expect(page.getByRole("link", { name: "Open a plan" })).toBeVisible();
+});
+
 const runningIn = (page: Page, selector: string): Promise<number> =>
   page.evaluate((s) => {
     const section = document.querySelector(s);

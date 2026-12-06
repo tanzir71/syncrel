@@ -161,7 +161,7 @@ export const mermaid = (): string => `
       </div>
       <figure class="lp-panel lp-panel-map" aria-label="The same graph as cards: the goal drives the feature, the feature hands off to the tile cache, and the feedback signals the feature">
         ${panelHead("What you see in Syncrel", "same graph")}
-        <div class="lp-mermaid-map">
+        <div class="lp-mermaid-map" tabindex="0" role="region" aria-label="The cards Syncrel draws">
           <div class="lp-mermaid-stage">
             ${mermaidEdges()}
             ${MERMAID_CARDS.map(({ card, x, y, part }) => `<div class="lp-place" style="left:${x}px;top:${y}px" data-mermaid-card="${part}">${entityCard(card)}</div>`).join("")}
@@ -227,17 +227,17 @@ const resolved = (outcome: "approved" | "sent-back"): string =>
     ? `<span class="lp-resolved lp-resolved-good"><span class="lp-state-dot"></span>Approved</span>`
     : `<span class="lp-resolved lp-resolved-back"><span class="lp-state-dot"></span>Sent back · in review.md</span>`;
 
-const change = (type: EntityType, text: string, outcome: "approved" | "sent-back"): string => `
+const change = (type: EntityType, text: string, outcome: "approved" | "sent-back", extra = ""): string => `
   <li class="lp-change" data-review-part="row">
     ${glyph(type)}<span class="lp-change-text">${esc(text)}</span>
-    <span class="lp-stack lp-stack-end lp-change-end"><span class="lp-change-actions" data-review-part="actions"><span class="lp-change-good">Looks good</span><span class="lp-change-back">Send back</span></span><span class="lp-only-moving" aria-hidden="true" data-review-part="resolved">${resolved(outcome)}</span></span>
+    <span class="lp-stack lp-stack-end lp-change-end"><span class="lp-change-actions" data-review-part="actions"><span class="lp-change-good">Looks good</span><span class="lp-change-back">Send back</span></span><span class="lp-only-moving" aria-hidden="true" data-review-part="resolved">${resolved(outcome)}</span></span>${extra}
   </li>`;
 
 const NOTE = "Where does 280 come from? Link the survey first.";
 
 /** The note the visitor "types" in M5, one span per character so it can appear letter by letter. */
 const noteBubble = (): string => `
-  <div class="lp-note-bubble lp-only-moving" style="left:433px;top:122px" data-review-part="bubble" aria-hidden="true">
+  <div class="lp-note-bubble lp-only-moving" data-review-part="bubble" aria-hidden="true">
     <p class="lp-note-label">Your note to the agent</p>
     <p class="lp-note-text">${[...NOTE].map((ch) => `<span data-review-char>${esc(ch)}</span>`).join("")}</p>
     <p class="lp-note-saved">Saved to <code>.syncrel/review.md</code></p>
@@ -270,11 +270,10 @@ export const agents = (): string => `
         )}<span class="lp-changes-all" data-review-part="all">Approve all</span></div>
         <ul>
           ${change("feature", "New feature: Shareable trip plans", "approved")}
-          ${change("feature", "Score: Elevation tips 417 → 280", "sent-back")}
+          ${change("feature", "Score: Elevation tips 417 → 280", "sent-back", noteBubble())}
           ${change("deliverable", "Status: Offline tile cache → Done", "approved")}
         </ul>
-        ${noteBubble()}
-        ${demoCursor(657, 64.7, 'data-review-part="cursor"')}
+        ${demoCursor("right:103px;top:64.7px", 'data-review-part="cursor"')}
       </figure>
     </div>
   </div>

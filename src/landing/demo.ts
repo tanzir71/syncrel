@@ -20,9 +20,9 @@ export const arrowHead = (x: number, y: number, towards: "down" | "up" | "right"
   return `<path class="lp-arrow" d="M${x + 5} ${y - 4}L${x} ${y}L${x + 5} ${y + 4}"/>`;
 };
 
-/** The demo cursor: a drawn arrow, never the visitor's pointer. (x, y) is where it rests. */
-export const demoCursor = (x: number, y: number, attrs: string): string =>
-  `<span class="lp-cursor lp-only-moving" style="left:${x}px;top:${y}px" ${attrs} aria-hidden="true"><svg width="18" height="22" viewBox="0 0 18 22" focusable="false"><path transform="translate(1.5 1.5)" d="M0 0V15.5L4.1 11.7L6.9 18.7L9.8 17.5L7.1 10.7H12.7Z"/></svg></span>`;
+/** The demo cursor: a drawn arrow, never the visitor's pointer. `place` is where it rests. */
+export const demoCursor = (place: string, attrs: string): string =>
+  `<span class="lp-cursor lp-only-moving" style="${place}" ${attrs} aria-hidden="true"><svg width="18" height="22" viewBox="0 0 18 22" focusable="false"><path transform="translate(1.5 1.5)" d="M0 0V15.5L4.1 11.7L6.9 18.7L9.8 17.5L7.1 10.7H12.7Z"/></svg></span>`;
 
 /**
  * Lines that share one place, for hold-step swaps. The first is the resting line and the only one

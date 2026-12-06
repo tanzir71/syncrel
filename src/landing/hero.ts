@@ -90,10 +90,10 @@ const approval = (): string => `
   <span class="lp-ring lp-ring-success lp-only-moving" style="left:421px;top:293px;width:230px;height:101px" data-hero-part="ring" aria-hidden="true"></span>
   <span class="lp-approved-tag lp-only-moving" style="left:566px;top:266px" data-hero-part="approved" aria-hidden="true"><span class="lp-state-dot"></span>Approved</span>
   <span class="lp-popover lp-only-moving" style="left:448px;top:218px" data-hero-part="popover" aria-hidden="true"><span class="btn btn-primary" data-hero-part="looks-good">Looks good</span><span class="btn btn-secondary">Send back</span></span>
-  ${demoCursor(502, 240, 'data-hero-part="cursor"')}`;
+  ${demoCursor("left:502px;top:240px", 'data-hero-part="cursor"')}`;
 
 const heroMap = (): string => `
-<div class="lp-hero-map" data-hero-map>
+<div class="lp-hero-map" data-hero-map tabindex="0" role="region" aria-label="The map Syncrel draws">
   <div class="lp-hero-stage">
     ${heroEdges()}
     ${HERO_CARDS.map(({ card, x, y, part }) => `<div class="lp-place" style="left:${x}px;top:${y}px" data-hero-card="${part}">${entityCard(card)}</div>`).join("")}
