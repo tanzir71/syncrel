@@ -2,7 +2,7 @@ Rebuilds Syncrel as a free, static viewer for the plans a coding agent keeps: pl
 
 The design is in the Figma file "Syncrel". The full handoff is in `handoff/`.
 
-Live preview: https://tanzir71.github.io/syncrel/app/ (the viewer) and https://tanzir71.github.io/syncrel/gallery/ (the components). It updates after every task: `npm run deploy` builds the site locally and publishes it to the `gh-pages` branch, which GitHub Pages serves. No GitHub Actions.
+Live preview: https://tanzir71.github.io/syncrel/ (the landing), https://tanzir71.github.io/syncrel/app/ (the viewer) and https://tanzir71.github.io/syncrel/gallery/ (the components). It updates after every task: `npm run deploy` builds the site locally and publishes it to the `gh-pages` branch, which GitHub Pages serves. No GitHub Actions.
 
 ## Milestones
 
@@ -17,12 +17,15 @@ Live preview: https://tanzir71.github.io/syncrel/app/ (the viewer) and https://t
 - [x] M8 The agent loop: review and history
 - [x] M9 Import, export, checks and sharing
 - [x] M10 CLI, MCP and WebMCP
-- [ ] M11 Landing page with motion
+- [x] M11 Landing page with motion
 - [ ] M12 Retire the old layer, polish and hand back
 
 Progress notes and screenshots for each milestone: `handoff/PROGRESS.md`.
 
-One question is open for you in `handoff/PROGRESS.md`: whether to publish `syncrel` to npm, so that `npx syncrel init` works as the design shows.
+Two questions are open for you in `handoff/PROGRESS.md`:
+
+- whether to publish `syncrel` to npm, so that `npx syncrel init` works as the design shows;
+- whether to add an MIT `LICENSE` file, since the landing says "Open source, MIT licensed." as the design does.
 
 This pull request stays a draft until M12. Please do not merge before then.
 

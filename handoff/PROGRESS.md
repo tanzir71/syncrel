@@ -2,7 +2,7 @@
 
 Claude Code adds one entry here when each milestone closes, newest first. Screenshots go in `handoff/progress/M<n>/`.
 
-Live site: https://tanzir71.github.io/syncrel/app/ (the viewer) and https://tanzir71.github.io/syncrel/gallery/ (the components). Published with `npm run deploy` after each task.
+Live site: https://tanzir71.github.io/syncrel/ (the landing), https://tanzir71.github.io/syncrel/app/ (the viewer) and https://tanzir71.github.io/syncrel/gallery/ (the components). Published with `npm run deploy` after each task.
 
 ## Questions for the owner
 
@@ -15,6 +15,40 @@ Answered:
 - **1. GitHub Pages while the repo was private** (asked and answered 2026-12-05). You made the repo public and asked for a deploy without GitHub Actions. `npm run deploy` now builds the site on this machine and publishes it to the `gh-pages` branch, which Pages serves. The Actions workflow is gone.
 
 ## Entries
+
+### M11. Landing page with motion · 2026-12-06
+- Live links to try:
+  - https://tanzir71.github.io/syncrel/: the new landing. Scroll slowly: each diagram plays its clip once it is half in view and pauses when it leaves.
+  - The same page with your system set to reduce motion: nothing moves, and every section shows its resting frame.
+  - The same page on a phone, or a window 360px wide: no sideways scroll. The diagrams and the comparison table scroll inside their own frames.
+  - https://tanzir71.github.io/syncrel/legacy/: the old app, kept until M12.
+- Screenshots: `progress/M11/landing-1440.png` and `progress/M11/landing-390.png` (the resting frame), and [`progress/M11/hero.webm`](progress/M11/hero.webm), one loop of the hero clip recorded with Playwright.
+- What works now:
+  - **The landing at `/` (M11.1).** Ten sections built from the design images with the viewer's own cards, badges and buttons, as real DOM and inline SVG. The nav jumps to each section, and a skip link goes straight to the content. `/app/` is the viewer, and the old app moved to `/legacy/`.
+  - **The motion helper (M11.2).** Web Animations, no library. A clip plays from the start whenever its section comes at least half into view and pauses when it leaves. Each property runs on its own track, as in Figma. Under reduced motion nothing is built at all.
+  - **Six clips (M11.3),** timed from the Figma clips and compared frame by frame with `design/motion/*.mp4`:
+    - M1, the hero: plan.md types in, the map builds from it, the agent's new card gets a review popover, the cursor approves it, and the pill goes from writing to watching.
+    - M2, how it works: a token travels the two lanes, the active step gets a ring, and a caption under the diagram says what is happening.
+    - M3, why not markdown: a band moves through PLAN.md's sections while the matching view builds on the right.
+    - M4, Mermaid: each line appears, its row in the key lights up, and the card or link appears on the map.
+    - M5, you stay in charge: three changes arrive. The cursor approves one, sends one back with a note typed letter by letter, and approves the last. The header counts down to "All caught up".
+    - M6, free: one change travels the sequence diagram, one message every 0.75s.
+
+    Parts that only show while moving are hidden at rest and from screen readers.
+  - **The comparison (M11.4).** The Eraser Free and Business rows as the design gives them, in a real table, with when Eraser is the better choice. Below them sit the four plain-text tools and the footnote dating the Eraser facts to eraser.io/pricing, December 2026.
+  - **Small screens (M11.5).** Works from 360px with no sideways scroll.
+    - The hero stacks the plan.md example over its map.
+    - Grids drop columns at 1200, 900 and 600px.
+    - The nav links get a row of their own.
+    - The maps, the loop, the sequence diagram and the table scroll inside focusable frames.
+  - **Meta tags (M11.6).** Description, canonical URL, Open Graph and Twitter tags, a 1200 × 630 preview image cut from `02-hero.png`, and an Apple touch icon.
+  - Tests: 651 unit tests and 73 Playwright tests. The Playwright tests check that clips run in view, pause out of view and stay off under reduced motion, and that 360px has no sideways scroll. The landing is 58.9 kB of its 150 kB budget, and the viewer is 343.5 kB of 350 kB.
+- Choices made where the plan was not explicit:
+  - The Figma video shows the "writing" dot in the sync pill as black and the review note appearing all at once. MOTION.md asks for an amber dot and a note typed in from 4.2 to 5.2s, so I followed MOTION.md.
+  - On screens under 600px the review rows wrap, so the drawn cursor in M5 is hidden there. The rows still resolve and the note still appears.
+  - Diagrams keep their size and scroll on small screens rather than shrinking, because shrinking a 768px map to 360px makes its text unreadable.
+  - The favicon file is unchanged. Two old-app tests check it byte for byte, so its colours move to the tokens in M12, when those tests go.
+- Blocked: none.
 
 ### M10. CLI, MCP and WebMCP · 2026-12-06
 - Try it (the "Done when" for M10). In an empty folder:
