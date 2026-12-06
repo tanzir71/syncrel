@@ -61,6 +61,18 @@ test("the nav links jump to their sections and the skip link reaches the content
   }
 });
 
+test("the comparison names its source and keeps the dated footnote", async ({ page }) => {
+  await page.goto("/");
+  const table = page.getByRole("table", { name: "Syncrel compared with the Eraser Free and Eraser Business plans" });
+  await expect(table.getByRole("columnheader")).toHaveText(["Syncrel", "Eraser Free", "Eraser Business"]);
+  await expect(table.getByRole("rowheader")).toHaveText(["Price", "Files", "AI", "Version history", "Export", "GitHub", "Private files", "Diagram text", "Built for"]);
+  await expect(table.getByRole("row", { name: /^Price/ })).toContainText("$45 per member a month, billed yearly; $60 monthly");
+  const compare = page.locator("#compare");
+  await expect(compare.locator(".lp-tool h4")).toHaveText(["Plain markdown", "GitHub Spec Kit", "Backlog.md", "Task Master"]);
+  await expect(compare.getByText("Eraser plans and limits are from eraser.io/pricing, checked December 2026.", { exact: false })).toBeVisible();
+  await expect(compare.getByText("Where Eraser is the better choice", { exact: false })).toBeVisible();
+});
+
 const runningIn = (page: Page, selector: string): Promise<number> =>
   page.evaluate((s) => {
     const section = document.querySelector(s);

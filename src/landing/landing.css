@@ -308,7 +308,8 @@ a.btn { text-decoration: none; }
 }
 .lp-head + * { margin-top: 40px; }
 .lp-head .lp-lead { max-width: 680px; }
-#mermaid .lp-head .lp-lead { max-width: 720px; }
+#mermaid .lp-head .lp-lead,
+#compare .lp-head .lp-lead { max-width: 720px; }
 .lp-foot {
   margin-top: 40px;
   color: var(--text-secondary);
@@ -721,6 +722,67 @@ a.btn { text-decoration: none; }
 .lp-note-text { color: var(--text-primary); font-size: 13px; line-height: 20px; }
 .lp-note-saved { color: var(--text-muted); font-size: 12px; line-height: 16px; }
 .lp-note-saved code { margin-left: 4px; color: var(--text-secondary); font-family: var(--font-mono); font-variant-ligatures: none; font-size: 12px; }
+
+/* ---------- Compare: Eraser and the plain-text tools ---------- */
+.lp-wrap.lp-compare-wrap > * + * { margin-top: 40px; }
+.lp-compare {
+  width: 1248px;
+  min-width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--line-default);
+  background: var(--bg-panel);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+}
+.lp-compare-label-col { width: 180px; }
+.lp-compare-col { width: 355px; }
+.lp-compare th,
+.lp-compare td {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--line-default);
+  vertical-align: top;
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+.lp-compare tbody tr:last-child > * { border-bottom: 0; }
+.lp-compare thead > tr > * { height: 49px; color: var(--text-primary); font-size: 13px; font-weight: 500; line-height: 20px; letter-spacing: -0.002em; }
+.lp-compare tbody th {
+  padding-left: 20px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  letter-spacing: 0.002em;
+}
+.lp-compare .lp-compare-ours { background: var(--bg-sunken); color: var(--text-primary); font-weight: 500; }
+.lp-compare thead .lp-compare-ours { padding-top: 15px; box-shadow: inset 0 2px 0 var(--text-primary); }
+.lp-compare .lp-compare-none { color: var(--text-placeholder); }
+.lp-compare-note,
+.lp-compare-tools-head p,
+.lp-compare-footnote { max-width: 900px; color: var(--text-secondary); font-size: 12px; line-height: 16px; }
+.lp-compare-footnote { color: var(--text-placeholder); }
+.lp-compare-tools-head { max-width: 720px; padding-top: 24px; }
+.lp-compare-tools-head h3 { color: var(--text-primary); font-size: 14px; font-weight: 600; line-height: 20px; letter-spacing: -0.005em; }
+.lp-compare-tools-head p { margin-top: 8px; }
+.lp-tools {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lp-tool {
+  min-height: 130px;
+  padding: 18px;
+  border: 1px solid var(--line-default);
+  background: var(--bg-panel);
+}
+.lp-tool h4 { color: var(--text-primary); font-size: 13px; font-weight: 500; line-height: 20px; letter-spacing: -0.002em; }
+.lp-tool p { max-width: 248px; margin-top: 8px; color: var(--text-secondary); font-size: 12px; line-height: 16px; }
 
 /* ---------- Free: the sequence diagram ---------- */
 .lp-seq { position: relative; width: 1248px; height: 452px; margin: 0; background: var(--bg-panel); }
