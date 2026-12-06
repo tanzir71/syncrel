@@ -5,7 +5,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 ## STATUS
 
 ```
-Current milestone: M11
+Current milestone: M12
 Last completed task: M11.6
 Live site: https://tanzir71.github.io/syncrel/ (viewer at /app/)
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
@@ -263,7 +263,7 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
 - [x] **M11.3** Build the clips M1 to M6 to MOTION.md. Compare frame by frame with `design/motion/*.mp4`. `35ed5ea`
 - [x] **M11.4** Build the comparison section (Eraser table and plain-text tools), keeping the dated footnote. `aaddb96`
 - [x] **M11.5** Make it responsive: 360px with no horizontal scroll; the swimlane and the sequence diagram scroll inside their own frames on small screens. `c0c20b4`
-- [x] **M11.6** Add meta tags, an Open Graph image (from `02-hero.png`) and a favicon.
+- [x] **M11.6** Add meta tags, an Open Graph image (from `02-hero.png`) and a favicon. `8eee20e`
 
 **Screenshots:** `/` at 1440 and at 390. Also record a short video of the hero with Playwright and link it in PROGRESS.md.
 
