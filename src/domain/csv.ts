@@ -1,4 +1,4 @@
-import { addEntity } from "../data/mutations";
+import { addEntity } from "./mutations";
 import { activeFrameworkFields } from "./framework-fields";
 import { frameworkViewState } from "./framework-scope";
 import { migrateLegacyFieldReferences } from "./state-migrations";

@@ -139,8 +139,3 @@ test("with reduced motion nothing animates and the parts that only move stay hid
   expect(shown).toBe(0);
   await expect(page.getByText("The agent plans and builds. You judge what changed, in one place.")).toBeVisible();
 });
-
-test("the old app stays reachable at /legacy/", async ({ page }) => {
-  await page.goto("/legacy/");
-  await expect(page.locator(".landing-shell")).toBeVisible();
-});

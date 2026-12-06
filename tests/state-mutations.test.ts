@@ -20,7 +20,7 @@ import {
   selectEntity,
   setEntityHorizon,
   voteSpecPoll,
-} from "../src/data/mutations";
+} from "../src/domain/mutations";
 import type { SyncrelState } from "../src/domain/types";
 
 const baseState = (): SyncrelState => ({

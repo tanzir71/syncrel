@@ -6,7 +6,7 @@ Follow the loop in `CLAUDE.md`. Each task is one commit and one push. Each miles
 
 ```
 Current milestone: M12
-Last completed task: M11.6
+Last completed task: M12.1
 Live site: https://tanzir71.github.io/syncrel/ (viewer at /app/)
 Draft pull request: https://github.com/tanzir71/syncrel/pull/2
 Blocked tasks: none
@@ -271,7 +271,7 @@ Task marks: `[ ]` to do · `[x]` done, followed by the short commit hash · `[!]
 
 ## M12. Retire the old layer, polish and hand back
 
-- [ ] **M12.1** Delete the old app and the server layer listed in ARCHITECTURE.md §3, with their tests and dependencies (`yjs`, `y-webrtc`, `y-indexeddb`, `@netlify/*`, `@upstash/redis`). Delete `/legacy/`. Do it in one commit, so it is easy to revert.
+- [x] **M12.1** Delete the old app and the server layer listed in ARCHITECTURE.md §3, with their tests and dependencies (`yjs`, `y-webrtc`, `y-indexeddb`, `@netlify/*`, `@upstash/redis`). Delete `/legacy/`. Do it in one commit, so it is easy to revert.
 - [ ] **M12.2** Accessibility pass:
   - keyboard paths through every lens and dialog;
   - focus order;

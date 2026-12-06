@@ -7,8 +7,6 @@ import { join } from "node:path";
 // Lazy chunks (dynamic imports such as Mermaid) are not counted.
 const KB = 1024;
 const ENTRIES = [
-  // The old app keeps its Yjs vendor chunk outside the budget, as before the redesign.
-  { name: "app", label: "old app at /legacy/", budget: 350 * KB, required: true, exclude: [/^assets\/sync-/] },
   { name: "viewer", label: "viewer at /app/", budget: 350 * KB, required: true, exclude: [] },
   { name: "landing", label: "landing at /", budget: 150 * KB, required: true, exclude: [] },
 ];

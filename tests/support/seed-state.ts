@@ -1,4 +1,4 @@
-import type { SyncrelState } from "../domain/types";
+import type { SyncrelState } from "../../src/domain/types";
 
 const now = 1719300000000;
 

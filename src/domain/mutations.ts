@@ -9,9 +9,9 @@ import {
   type SyncrelChatMessage,
   type SyncrelRelation,
   type SyncrelState,
-} from "../domain/types";
-import { FRAMEWORK_CANVAS_FIELD } from "../domain/framework-scope";
-import { normalizeRoadmapHorizon, ROADMAP_HORIZON_FIELD, type RoadmapHorizon } from "../domain/roadmap";
+} from "./types";
+import { FRAMEWORK_CANVAS_FIELD } from "./framework-scope";
+import { normalizeRoadmapHorizon, ROADMAP_HORIZON_FIELD, type RoadmapHorizon } from "./roadmap";
 
 export interface EntityPatch {
   name?: string;

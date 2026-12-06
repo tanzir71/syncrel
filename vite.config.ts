@@ -32,25 +32,8 @@ export default defineConfig({
     rollupOptions: {
       input: {
         landing: "index.html",
-        app: "legacy/index.html",
         viewer: "app/index.html",
         gallery: "gallery/index.html",
-      },
-      output: {
-        manualChunks(id) {
-          // Rollup's CommonJS helpers are shared by Yjs and Dexie; keep them out of the sync chunk
-          // so the viewer does not load Yjs to reach them.
-          if (id.includes("commonjsHelpers")) return "commonjs-helpers";
-          const normalized = id.replaceAll("\\", "/");
-          if (
-            normalized.includes("/node_modules/yjs/") ||
-            normalized.includes("/node_modules/y-indexeddb/") ||
-            normalized.includes("/node_modules/y-webrtc/") ||
-            normalized.includes("/node_modules/lib0/")
-          ) {
-            return "sync";
-          }
-        },
       },
     },
   },

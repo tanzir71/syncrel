@@ -15,5 +15,5 @@
     "isolatedModules": true,
     "noEmit": true
   },
-  "include": ["src", "tests", "netlify/functions", "server", "api", "vite.config.ts", "vite.cli.config.ts", "vitest.config.ts"]
+  "include": ["src", "tests", "vite.config.ts", "vite.cli.config.ts", "vitest.config.ts"]
 }
