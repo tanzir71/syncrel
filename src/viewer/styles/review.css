@@ -1,0 +1,464 @@
+/* "Changed since you looked" (screen 09, Figma 31:2291): the agent panel in the inspector's
+   place, the agent button in the top bar, and the marks on the map. */
+
+/* ---------- Top bar: the agent beside the people ---------- */
+.agent-button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: var(--space-4);
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary);
+}
+
+.agent-button:hover,
+.agent-button[aria-pressed="true"] {
+  background: var(--bg-hover);
+}
+
+.agent-button[aria-pressed="true"] {
+  border-color: var(--line-strong);
+}
+
+.agent-badge {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  background: var(--bg-inverse);
+  color: var(--text-inverse);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* ---------- The panel ---------- */
+.inspector-panel:has(.agent-panel) {
+  overflow: hidden;
+}
+
+.agent-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.agent-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: 14px var(--space-16) var(--space-12);
+}
+
+.agent-avatar-panel {
+  width: 28px;
+  height: 28px;
+}
+
+.agent-who {
+  min-width: 0;
+}
+
+.agent-name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--text-primary);
+}
+
+.agent-status {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
+.agent-watch {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
+  padding: 10px var(--space-16);
+  border-top: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-default);
+}
+
+.agent-watch-label {
+  flex: none;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
+.agent-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-watch-change {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.agent-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: var(--space-16);
+}
+
+.agent-request {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-12);
+  background: var(--bg-sunken);
+}
+
+.agent-request-meta {
+  margin: 0;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
+.agent-request-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-primary);
+}
+
+.agent-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.agent-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  margin: 0;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
+.agent-label:focus {
+  outline: none;
+}
+
+.agent-label:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+.agent-count {
+  font-family: var(--font-mono);
+  font-weight: 400;
+}
+
+.agent-label.is-caught-up {
+  color: var(--state-success);
+  font-size: 12px;
+}
+
+.agent-writes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-writes li {
+  display: flex;
+  gap: 10px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-secondary);
+}
+
+.agent-write-time {
+  flex: none;
+  width: 36px;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+}
+
+.agent-changes {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-change {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  column-gap: 10px;
+  align-items: start;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.agent-change-mark {
+  display: inline-grid;
+  place-items: center;
+  height: 16px;
+  color: var(--text-muted);
+}
+
+.agent-change-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.agent-change-title {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  text-align: left;
+}
+
+button.agent-change-title:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.agent-change-detail {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
+.agent-change-actions {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.agent-change-button {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+}
+
+.agent-change-button:hover,
+.agent-change-button[aria-expanded="true"] {
+  background: var(--bg-hover);
+}
+
+.agent-change.is-done .agent-change-title,
+.agent-change.is-done .agent-change-detail {
+  color: var(--text-muted);
+}
+
+.agent-outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  margin: var(--space-4) 0 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--text-secondary);
+}
+
+.agent-outcome-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--state-success);
+}
+
+.agent-outcome.is-sent-back .agent-outcome-dot {
+  background: var(--entity-feedback-text);
+}
+
+.agent-empty {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-muted);
+}
+
+/* The note box: under its row, or above the footer's buttons for all of them. */
+.agent-note {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  margin-top: 10px;
+  padding: var(--space-12);
+  background: var(--bg-sunken);
+}
+
+.agent-foot .agent-note {
+  margin: 0;
+}
+
+.agent-note-label {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--text-secondary);
+}
+
+.agent-note-input {
+  width: 100%;
+  min-height: 64px;
+  padding: var(--space-8);
+  border: 1px solid var(--line-strong);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  resize: vertical;
+}
+
+.agent-note-input::placeholder {
+  color: var(--text-placeholder);
+}
+
+.agent-note-scope {
+  margin: 0;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
+.agent-note-buttons {
+  display: flex;
+  gap: var(--space-8);
+}
+
+.agent-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-12);
+  border-top: 1px solid var(--line-default);
+}
+
+.agent-foot-buttons {
+  display: flex;
+  gap: var(--space-8);
+}
+
+.agent-foot-buttons .btn {
+  flex: 1;
+}
+
+.agent-foot-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
+/* ---------- Marks on the map ---------- */
+.map-card-slot.is-new::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: 1px dashed var(--text-muted);
+  pointer-events: none;
+}
+
+.review-mark {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 2px 6px 2px 4px;
+  border: 1px solid var(--text-primary);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.review-tag {
+  left: -5px;
+  bottom: calc(100% + 9px);
+}
+
+.review-chip {
+  right: 0;
+  bottom: calc(100% + 9px);
+  border-style: dashed;
+  font-family: var(--font-mono);
+  font-weight: 400;
+}
+
+.agent-avatar-mark {
+  width: 14px;
+  height: 14px;
+  border-width: 1px;
+}
+
+.review-was {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.review-chip .icon {
+  color: var(--text-primary);
+}
+
+/* A link the agent added is drawn dashed until it is looked at. */
+.edge.is-new .edge-line {
+  stroke-dasharray: 4 3;
+}
+
+.edge-signal.is-new .edge-line {
+  stroke-dasharray: 2 4;
+}

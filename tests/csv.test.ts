@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSeedState } from "../src/data/seed";
+import { createSeedState } from "./support/seed-state";
 import { exportCurrentGridCsv, exportGridCsv, importGridCsv } from "../src/domain/csv";
 import { frameworkViewState } from "../src/domain/framework-scope";
 import type { SyncrelEntity, SyncrelState } from "../src/domain/types";

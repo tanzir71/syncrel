@@ -1,0 +1,294 @@
+/* Import and export (screen 13), and the printed specs and roadmap. Colours come only from tokens.css. */
+
+.transfer-dialog {
+  width: min(820px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-popover);
+}
+
+.transfer-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.transfer-dialog::backdrop {
+  background: color-mix(in srgb, var(--bg-canvas) 55%, transparent);
+}
+
+.transfer-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-16);
+  padding: var(--space-20) var(--space-20) var(--space-16);
+  border-bottom: 1px solid var(--line-default);
+}
+
+.transfer-heading {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -0.01em;
+}
+
+.transfer-sub {
+  margin-top: var(--space-4);
+  color: var(--text-muted);
+}
+
+.transfer-close {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-secondary);
+}
+
+.transfer-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 0;
+  overflow: auto;
+}
+
+.transfer-column + .transfer-column {
+  border-left: 1px solid var(--line-default);
+}
+
+.transfer-column-title {
+  padding: var(--space-16) var(--space-20) var(--space-8);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
+.transfer-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.transfer-row {
+  display: grid;
+  grid-template-columns: 52px 1fr auto;
+  align-items: start;
+  gap: var(--space-12);
+  padding: var(--space-8) var(--space-20) var(--space-12);
+  border-top: 1px solid var(--line-default);
+}
+
+.transfer-row:last-child {
+  border-bottom: 1px solid var(--line-default);
+}
+
+.transfer-chip {
+  justify-self: start;
+  padding: 2px var(--space-6);
+  background: var(--bg-sunken);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-secondary);
+}
+
+.transfer-title {
+  font-weight: 500;
+}
+
+.transfer-desc {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
+.transfer-actions {
+  display: flex;
+  gap: var(--space-12);
+}
+
+.transfer-action {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.transfer-action:hover {
+  color: var(--text-primary);
+  text-decoration-thickness: 2px;
+}
+
+.transfer-action:disabled {
+  color: var(--text-placeholder);
+  text-decoration: none;
+  cursor: not-allowed;
+}
+
+.transfer-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-12) var(--space-20) var(--space-16);
+  border-bottom: 1px solid var(--line-default);
+  background: var(--bg-sunken);
+}
+
+.transfer-form[hidden] {
+  display: none;
+}
+
+.transfer-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.transfer-input {
+  width: 100%;
+  padding: var(--space-6) var(--space-8);
+  border: 1px solid var(--line-strong);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.transfer-textarea {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 18px;
+  resize: vertical;
+}
+
+.transfer-input::placeholder {
+  color: var(--text-placeholder);
+}
+
+.transfer-form-actions {
+  display: flex;
+  gap: var(--space-8);
+  margin-top: var(--space-4);
+}
+
+.transfer-note {
+  padding: var(--space-12) var(--space-20);
+  color: var(--text-secondary);
+}
+
+.transfer-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-20);
+  border-top: 1px solid var(--line-default);
+  background: var(--bg-sunken);
+  color: var(--text-muted);
+}
+
+.transfer-foot .icon {
+  flex: none;
+}
+
+.transfer-foot-text {
+  flex: 1;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.transfer-status {
+  max-width: 280px;
+  color: var(--text-primary);
+  text-align: right;
+}
+
+.transfer-status:empty {
+  display: none;
+}
+
+.transfer-status.is-problem {
+  color: var(--state-danger);
+}
+
+/* The import banner's main button sits on the compare banner. */
+.compare-banner .btn-primary {
+  white-space: nowrap;
+}
+
+/* ---------- Print: specs and roadmap ---------- */
+
+.print-sheet {
+  display: none;
+}
+
+@media print {
+  .is-printing-sheet body > *:not(.print-sheet) {
+    display: none !important;
+  }
+
+  .is-printing-sheet .print-sheet {
+    display: block;
+    color: var(--text-primary);
+    background: var(--bg-panel);
+  }
+
+  .print-head h1 {
+    font-size: 24px;
+    font-weight: 600;
+  }
+
+  .print-head p,
+  .print-path,
+  .print-status {
+    color: var(--text-secondary);
+  }
+
+  .print-roadmap,
+  .print-spec {
+    margin-top: 24px;
+    break-before: page;
+  }
+
+  .print-roadmap {
+    break-before: auto;
+  }
+
+  .print-roadmap h2,
+  .print-spec h2 {
+    margin-bottom: 12px;
+    font-size: 18px;
+    font-weight: 600;
+  }
+
+  .print-horizons {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+
+  .print-horizon h3 {
+    margin-bottom: 6px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .print-horizon ul {
+    margin: 0;
+    padding-left: 16px;
+  }
+
+  .print-id,
+  .print-path {
+    font-family: var(--font-mono);
+    font-size: 11px;
+  }
+
+  .print-spec .spec-diagram-source {
+    white-space: pre-wrap;
+  }
+}

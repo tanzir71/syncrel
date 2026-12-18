@@ -4,6 +4,8 @@ const port = 4173;
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  // Screenshot baselines (smoke.spec.ts), one set per platform.
+  snapshotPathTemplate: "{testDir}/__screenshots__/{arg}-{platform}{ext}",
   timeout: 30_000,
   expect: {
     timeout: 10_000,

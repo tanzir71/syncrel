@@ -1,0 +1,924 @@
+/* ---------- Spec lens (screen 04, Figma 18:1029) ---------- */
+/* Three columns: "On this page" (232px), the document on the workspace (a 736px sheet, 48px
+   side margins, 40px top), and the context panel (328px). */
+
+.spec-lens {
+  display: grid;
+  grid-template-columns: var(--outline-w) minmax(0, 1fr) var(--inspector-w);
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-workspace);
+}
+
+.spec-label {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+}
+
+/* ---------- On this page ---------- */
+.spec-outline {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-16) var(--space-12) var(--space-16);
+  border-right: 1px solid var(--line-default);
+  background: var(--bg-panel);
+}
+
+.spec-outline > .spec-label {
+  margin-bottom: 2px;
+}
+
+.spec-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.spec-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 26px;
+  padding: 5px 8px;
+  border: 0;
+  border-left: 2px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.spec-nav-item:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.spec-nav-item.is-current {
+  border-left-color: var(--text-primary);
+  background: var(--bg-sunken);
+  color: var(--text-primary);
+}
+
+.spec-nav-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spec-nav-count {
+  flex: none;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.spec-nav-gap {
+  flex: none;
+  height: 16px;
+}
+
+.spec-other .glyph {
+  flex: none;
+  width: 10px;
+  height: 10px;
+}
+
+.spec-other-state {
+  flex: none;
+  color: var(--text-muted);
+}
+
+/* ---------- The document ---------- */
+.spec-scroll {
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-24) var(--space-24) var(--space-48);
+}
+
+.spec-sheet {
+  box-sizing: border-box;
+  width: 736px;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 40px var(--space-48) var(--space-48);
+  border: 1px solid var(--line-default);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+}
+
+.spec-head {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+.spec-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.spec-id {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.spec-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 30px;
+  letter-spacing: -0.01em;
+}
+
+.spec-head .spec-title {
+  margin-bottom: -10px;
+}
+
+.spec-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.spec-edited {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted);
+}
+
+.spec-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.spec-h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  scroll-margin-top: 24px;
+}
+
+.spec-h2:focus,
+.spec-poll:focus {
+  outline: none;
+}
+
+.spec-h2:focus-visible,
+.spec-poll:focus-visible {
+  outline: 2px solid var(--selection-outline);
+  outline-offset: 4px;
+}
+
+/* A heading sits 8px above what it heads. */
+.spec-body > .spec-h2 + * {
+  margin-top: -10px;
+}
+
+.spec-h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.spec-h3.is-small {
+  color: var(--text-secondary);
+}
+
+.spec-p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.spec-body strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.spec-link {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.spec-inline-code,
+.spec-path {
+  padding: 0 3px;
+  background: var(--bg-sunken);
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+
+.spec-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0 0 0 20px;
+  color: var(--text-secondary);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.spec-li {
+  margin-left: calc(var(--depth, 0) * 20px);
+}
+
+.spec-list.is-checklist {
+  padding-left: 0;
+  list-style: none;
+}
+
+.spec-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.spec-box {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin-top: 5px;
+  border: 1.5px solid var(--line-strong);
+  color: var(--text-inverse);
+}
+
+.spec-check.is-done .spec-box {
+  border-color: var(--state-success);
+  background: var(--state-success);
+}
+
+.spec-check.is-done .spec-check-text {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.spec-quote {
+  margin: 0;
+  padding: 2px 0 2px 14px;
+  border-left: 3px solid var(--line-strong);
+  color: var(--text-secondary);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.spec-rule {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.spec-table-wrap {
+  overflow-x: auto;
+}
+
+.spec-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.spec-table th,
+.spec-table td {
+  padding: 6px 10px;
+  border: 1px solid var(--line-default);
+  text-align: left;
+  vertical-align: top;
+}
+
+.spec-table th {
+  background: var(--bg-canvas);
+  font-weight: 500;
+}
+
+.spec-code {
+  margin: 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  border: 1px solid var(--line-default);
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 18px;
+  tab-size: 2;
+}
+
+/* Diagrams (screen 17, Figma 65:5010): a box with its kind, title and a Diagram / Mermaid
+   switch, then the drawing or the text, and a line about where it lives. */
+.spec-diagram {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border: 1px solid var(--line-default);
+  background: var(--bg-panel);
+}
+
+.spec-diagram-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 43px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--bg-canvas);
+}
+
+.spec-diagram-kind {
+  flex: none;
+  padding: 1px 5px;
+  border: 1px solid var(--line-default);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.spec-diagram-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  scroll-margin-top: 24px;
+}
+
+.spec-diagram-title:focus {
+  outline: none;
+}
+
+.spec-diagram-title:focus-visible {
+  outline: 2px solid var(--selection-outline);
+  outline-offset: 2px;
+}
+
+.spec-toggle {
+  display: inline-flex;
+  flex: none;
+  padding: 2px;
+  border: 1px solid var(--line-default);
+  background: var(--bg-panel);
+}
+
+.spec-toggle-option {
+  padding: 2px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.spec-toggle-option:hover {
+  color: var(--text-primary);
+}
+
+.spec-toggle-option[aria-pressed="true"] {
+  background: var(--bg-inverse);
+  color: var(--text-inverse);
+}
+
+.spec-diagram-canvas {
+  display: flex;
+  justify-content: center;
+  min-height: 120px;
+  padding: 16px;
+  overflow-x: auto;
+}
+
+.spec-diagram-canvas[hidden],
+.spec-diagram-source[hidden],
+.spec-diagram-foot[hidden] {
+  display: none;
+}
+
+.spec-diagram-canvas svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Corners are square in the drawings too, and nothing in them casts a shadow. */
+.spec-diagram-canvas svg rect {
+  rx: 0;
+  ry: 0;
+}
+
+/* Mermaid's own styles are scoped to the drawing's id, so only !important wins here. */
+.spec-diagram-canvas svg * {
+  filter: none !important;
+}
+
+.spec-diagram-wait {
+  align-self: center;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.spec-diagram-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  align-self: center;
+  margin: 0;
+  color: var(--state-danger);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.spec-diagram-error .icon {
+  flex: none;
+  margin-top: 1px;
+}
+
+.spec-diagram-source {
+  margin: 0;
+  padding: 14px 16px;
+  overflow-x: auto;
+  background: var(--bg-canvas);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 20px;
+  tab-size: 2;
+}
+
+.spec-diagram-foot {
+  margin: 0;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.spec-diagram-source + .spec-diagram-foot,
+.spec-diagram-source + .spec-diagram-foot + .spec-diagram-foot {
+  border-top: 0;
+}
+
+/* Add a diagram: a quiet button under the document; its menu opens upward. */
+.spec-add-diagram {
+  margin-top: 18px;
+}
+
+.spec-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.spec-add:hover {
+  color: var(--text-primary);
+}
+
+.spec-add-plus {
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.spec-diagram-menu {
+  top: auto;
+  bottom: calc(100% + 4px);
+  width: 300px;
+  padding: 6px 0;
+}
+
+.spec-diagram-choice {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  height: auto;
+  padding: 6px 12px;
+}
+
+.spec-choice-name {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.spec-choice-what {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* Reader poll: the results the agent wrote. */
+.spec-poll {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line-default);
+  background: var(--bg-canvas);
+  scroll-margin-top: 24px;
+}
+
+.spec-poll-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.spec-poll-head .icon {
+  color: var(--text-primary);
+}
+
+.spec-poll-kind {
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+}
+
+.spec-poll-total {
+  margin-left: auto;
+  font-family: var(--font-mono);
+}
+
+.spec-poll-question {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.spec-poll-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.spec-poll-option {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.spec-poll-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.spec-poll-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-full);
+  color: var(--text-inverse);
+}
+
+.spec-poll-option.is-leading .spec-poll-mark {
+  border: 0;
+  border-radius: 0;
+  background: var(--text-primary);
+}
+
+.spec-poll-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.spec-poll-count {
+  flex: none;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-weight: 400;
+  white-space: pre;
+}
+
+.spec-poll-bar {
+  display: block;
+  height: 6px;
+  background: var(--line-soft);
+}
+
+.spec-poll-fill {
+  display: block;
+  height: 100%;
+  background: var(--line-strong);
+}
+
+.spec-poll-option.is-leading .spec-poll-fill {
+  background: var(--text-primary);
+}
+
+.spec-poll-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.spec-poll-agreement {
+  padding: 2px 6px;
+  border: 1px solid var(--line-default);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+}
+
+.spec-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ---------- Context: why, links, files ---------- */
+.spec-context {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-16);
+  border-left: 1px solid var(--line-default);
+  background: var(--bg-panel);
+}
+
+.spec-section {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.spec-divider {
+  flex: none;
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.spec-chain {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.spec-chain-step {
+  display: flex;
+  gap: 10px;
+  min-height: 40px;
+}
+
+.spec-chain-step.is-last {
+  min-height: 0;
+}
+
+.spec-chain-mark {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  width: 14px;
+}
+
+.spec-chain-mark .glyph {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.spec-chain-line {
+  width: 2px;
+  height: 22px;
+  margin-top: 0;
+  background: var(--line-strong);
+}
+
+.spec-chain-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+}
+
+button.spec-chain-text {
+  cursor: pointer;
+}
+
+button.spec-chain-text:hover .spec-chain-name {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.spec-chain-kind {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+}
+
+.spec-chain-step.is-goal .spec-chain-kind { color: var(--entity-goal-text); }
+.spec-chain-step.is-actor .spec-chain-kind { color: var(--entity-actor-text); }
+.spec-chain-step.is-impact .spec-chain-kind { color: var(--entity-impact-text); }
+.spec-chain-step.is-feature .spec-chain-kind { color: var(--entity-feature-text); }
+.spec-chain-step.is-deliverable .spec-chain-kind { color: var(--entity-deliverable-text); }
+.spec-chain-step.is-feedback .spec-chain-kind { color: var(--entity-feedback-text); }
+.spec-chain-step.is-note .spec-chain-kind { color: var(--entity-note-text); }
+
+.spec-chain-name {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.spec-quiet {
+  margin: -8px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.spec-linked {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.spec-linked-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.spec-linked-row .glyph {
+  flex: none;
+}
+
+.spec-linked-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spec-linked-row:hover .spec-linked-name {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.spec-linked-words {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.spec-linked-words.is-blocks {
+  color: var(--state-danger);
+}
+
+.spec-files {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line-default);
+  background: var(--bg-canvas);
+}
+
+.spec-files-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.spec-files-text {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.spec-files-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.spec-files-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.spec-files-list .icon {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.spec-files-list span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spec-files-actions {
+  display: flex;
+  gap: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spec-scroll {
+    scroll-behavior: auto;
+  }
+
+  /* Mermaid lays a drawing out in a scratch element (`d` + the id diagrams.ts gives it) and
+     measures it as it goes. The near-instant transitions base.css sets for reduced motion
+     throw that off: entity diagrams came out ten times too wide. Nothing there moves. */
+  [id^="dspec-mermaid"],
+  [id^="dspec-mermaid"] * {
+    transition-duration: 0s !important;
+  }
+}

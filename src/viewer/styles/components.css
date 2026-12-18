@@ -1,0 +1,371 @@
+/* Component styles. Every colour is a token from tokens.css. */
+
+/* ---------- Glyph ---------- */
+.glyph {
+  flex: none;
+  display: inline-block;
+  vertical-align: middle;
+}
+.glyph-goal { color: var(--entity-goal-strong); }
+.glyph-actor { color: var(--entity-actor-strong); }
+.glyph-impact { color: var(--entity-impact-strong); }
+.glyph-feature { color: var(--entity-feature-strong); }
+.glyph-deliverable { color: var(--entity-deliverable-strong); }
+.glyph-feedback { color: var(--entity-feedback-strong); }
+.glyph-note { color: var(--entity-note-strong); }
+
+/* ---------- Status ---------- */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.status-icon { flex: none; display: block; }
+.status-planned { color: var(--text-muted); }
+.status-active { color: var(--text-secondary); }
+.status-active .status-icon { color: var(--text-primary); }
+.status-done { color: var(--state-success); }
+.status-done .status-check { stroke: var(--text-inverse); }
+.status-archived { color: var(--text-muted); }
+
+/* ---------- Score meter and chip ---------- */
+.score-meter { flex: none; display: block; }
+.score-meter .meter-on { fill: var(--text-primary); }
+.score-meter .meter-off { fill: var(--line-strong); }
+
+.score-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 0;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.score-framework { color: var(--text-muted); }
+.score-chip-top .score-value { color: var(--text-primary); }
+.score-chip-default .score-value { color: var(--text-secondary); }
+
+.score-chip-unscored {
+  gap: 6px;
+  padding: 3px 6px;
+  border: 1px dashed var(--line-strong);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+.score-chip-unscored .score-framework { color: var(--text-muted); }
+button.score-chip-unscored:hover { background: var(--bg-hover); color: var(--text-secondary); }
+
+/* ---------- Entity card ---------- */
+.entity-card {
+  --card-strong: var(--entity-note-strong);
+  --card-text: var(--entity-note-text);
+  --card-tint: var(--entity-note-tint);
+  --card-soft: var(--entity-note-soft);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: var(--card-w);
+  background: var(--bg-panel);
+  border: 1px solid var(--line-default);
+  color: var(--text-primary);
+  text-align: left;
+}
+.tone-note { --card-strong: var(--entity-note-strong); --card-text: var(--entity-note-text); --card-tint: var(--entity-note-tint); --card-soft: var(--entity-note-soft); }
+.entity-card-goal,
+.tone-goal { --card-strong: var(--entity-goal-strong); --card-text: var(--entity-goal-text); --card-tint: var(--entity-goal-tint); --card-soft: var(--entity-goal-soft); }
+.entity-card-actor,
+.tone-actor { --card-strong: var(--entity-actor-strong); --card-text: var(--entity-actor-text); --card-tint: var(--entity-actor-tint); --card-soft: var(--entity-actor-soft); }
+.entity-card-impact,
+.tone-impact { --card-strong: var(--entity-impact-strong); --card-text: var(--entity-impact-text); --card-tint: var(--entity-impact-tint); --card-soft: var(--entity-impact-soft); }
+.entity-card-feature,
+.tone-feature { --card-strong: var(--entity-feature-strong); --card-text: var(--entity-feature-text); --card-tint: var(--entity-feature-tint); --card-soft: var(--entity-feature-soft); }
+.entity-card-deliverable,
+.tone-deliverable { --card-strong: var(--entity-deliverable-strong); --card-text: var(--entity-deliverable-text); --card-tint: var(--entity-deliverable-tint); --card-soft: var(--entity-deliverable-soft); }
+.entity-card-feedback,
+.tone-feedback { --card-strong: var(--entity-feedback-strong); --card-text: var(--entity-feedback-text); --card-tint: var(--entity-feedback-tint); --card-soft: var(--entity-feedback-soft); }
+
+/* Feedback: a 3px signal bar on the left. */
+.entity-card-feedback { box-shadow: inset 3px 0 0 var(--card-strong); }
+.entity-card-feedback .card-body { padding-left: 15px; }
+
+/* Notes: a tinted sheet, no bar. */
+.entity-card-note {
+  background: var(--entity-note-tint);
+  border-color: var(--entity-note-soft);
+}
+
+.entity-card[role="button"] { cursor: pointer; }
+
+/* Selection is light: a 1.5px ink outline and a 4px halo. Drawn on a layer so the
+   focus ring (outline) stays free. */
+.entity-card.is-selected { box-shadow: var(--selection-halo); }
+.entity-card-feedback.is-selected { box-shadow: inset 3px 0 0 var(--card-strong), var(--selection-halo); }
+.entity-card.is-selected::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: var(--selection-outline);
+  pointer-events: none;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-height: 32px;
+  padding: 8px 6px 0 10px;
+  box-shadow: inset 0 2px 0 var(--card-strong);
+}
+.card-header .score-chip { margin-left: auto; }
+
+.card-type { color: var(--card-text); white-space: nowrap; }
+.card-spacer { flex: 1 1 auto; min-width: 0; }
+
+.card-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: 6px 12px 11px;
+}
+.entity-card-feedback .card-body,
+.entity-card-note .card-body { padding-top: 10px; }
+
+.card-tag {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-height: 16px;
+}
+.card-weight { color: var(--card-text); }
+
+.card-title {
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.card-text {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+  color: var(--text-secondary);
+}
+
+.card-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 16px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+.card-metric { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* Counts live in the inspector; the link count only appears on hover or focus. */
+.card-links {
+  display: none;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-muted);
+}
+.entity-card:hover .card-links,
+.entity-card:focus-visible .card-links { display: inline-flex; }
+
+/* ---------- Semantic zoom ---------- */
+/* Mid (80 to 160px on screen): header band and title; the score chip collapses to its meter. */
+[data-zoom="mid"] .entity-card .card-meta,
+.entity-card[data-zoom="mid"] .card-meta,
+[data-zoom="mid"] .entity-card .score-value,
+.entity-card[data-zoom="mid"] .score-value,
+[data-zoom="mid"] .entity-card .score-framework,
+.entity-card[data-zoom="mid"] .score-framework,
+[data-zoom="mid"] .entity-card .card-weight,
+.entity-card[data-zoom="mid"] .card-weight {
+  display: none;
+}
+
+/* Far (under 80px): a type bar. Glyph and type colour only. */
+[data-zoom="far"] .entity-card,
+.entity-card[data-zoom="far"] {
+  background: var(--card-tint);
+  border-color: var(--card-soft);
+}
+[data-zoom="far"] .entity-card :is(.card-type, .card-title, .card-meta, .score-chip, .card-weight),
+.entity-card[data-zoom="far"] :is(.card-type, .card-title, .card-meta, .score-chip, .card-weight) {
+  display: none;
+}
+[data-zoom="far"] .entity-card .card-body,
+.entity-card[data-zoom="far"] .card-body {
+  padding-bottom: 10px;
+}
+[data-zoom="far"] .entity-card .card-header,
+.entity-card[data-zoom="far"] .card-header {
+  padding-bottom: 8px;
+}
+[data-zoom="far"] .entity-card .glyph,
+.entity-card[data-zoom="far"] .glyph {
+  width: 32px;
+  height: 32px;
+}
+
+/* ---------- Button ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  height: 28px;
+  padding: 0 12px 0 10px;
+  border: 1px solid transparent;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+a.btn { text-decoration: none; }
+.btn-text { padding: 0 12px; }
+.btn-icon { width: 28px; padding: 0; }
+.btn .icon { flex: none; }
+.btn-primary { background: var(--bg-inverse); color: var(--text-inverse); }
+.btn-primary:hover:not(:disabled) { background: var(--text-secondary); }
+.btn-secondary { background: var(--bg-panel); color: var(--text-primary); border-color: var(--line-strong); }
+.btn-secondary:hover:not(:disabled) { background: var(--bg-hover); }
+.btn-ghost { background: transparent; color: var(--text-primary); }
+.btn-ghost:hover:not(:disabled) { background: var(--bg-hover); }
+.btn-danger { background: var(--state-danger); color: var(--text-inverse); }
+.btn-danger:hover:not(:disabled) { background: var(--text-primary); }
+.btn:disabled { color: var(--text-placeholder); }
+.btn-primary:disabled { background: var(--line-strong); color: var(--text-inverse); }
+
+/* ---------- Edge label ---------- */
+.edge-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: 18px;
+  padding: 2px 6px;
+  background: var(--bg-canvas);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  white-space: nowrap;
+}
+.edge-label-blocks { background: var(--state-danger-tint); color: var(--state-danger); }
+.edge-label-signal { color: var(--entity-feedback-text); }
+
+/* ---------- Lens tab ---------- */
+.lens-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.lens-tab:hover { color: var(--text-primary); }
+.lens-tab.is-active { background: var(--bg-panel); border-color: var(--line-strong); color: var(--text-primary); }
+.lens-count {
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-variant-ligatures: none;
+  color: var(--text-muted);
+}
+
+/* ---------- Type filter (legend) ---------- */
+.type-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.type-filter:hover { background: var(--bg-hover); }
+.type-filter-count {
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-variant-ligatures: none;
+  color: var(--text-muted);
+}
+.type-filter.is-off { color: var(--text-muted); }
+.type-filter.is-off .glyph { opacity: 0.35; }
+
+/* ---------- Avatars ---------- */
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 2px var(--bg-panel);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  letter-spacing: 0.002em;
+}
+.avatar-ink { background: var(--bg-inverse); color: var(--text-inverse); }
+.avatar-light { background: var(--bg-hover); color: var(--text-secondary); }
+
+.agent-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  background: var(--bg-panel);
+  border: 1.5px solid var(--text-primary);
+  color: var(--text-primary);
+}
+
+/* ---------- Kbd ---------- */
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  min-height: 21px;
+  padding: 1px 4px 0;
+  background: var(--bg-sunken);
+  border: 1px solid var(--line-default);
+  border-bottom-width: 2px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-ligatures: none;
+  white-space: nowrap;
+}
+
+/* ---------- Build stamp (footer of every page) ---------- */
+.build-stamp {
+  padding: var(--space-8) var(--space-16);
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--text-muted);
+  text-align: right;
+}
+
+/* ---------- Logo mark ---------- */
+.logo-mark rect { fill: var(--bg-inverse); }
+.logo-mark path { fill: var(--bg-panel); }

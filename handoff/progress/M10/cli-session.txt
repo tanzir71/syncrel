@@ -1,0 +1,78 @@
+# A terminal session with the Syncrel command line (M10), in a copy of the Q3 example repo.
+# Run with the build of commit c2bf754. In your repo, type npx github:tanzir71/syncrel in place of syncrel.
+
+$ syncrel next
+Under way: 2.4 Invoice line items
+Phase: 2 Usage-based billing
+Card: F1 Usage-based billing
+Spec: .syncrel/specs/SR-14-usage-billing.md
+Done when:
+  [x] One invoice line per meter per workspace
+  [ ] Tiers prorate when a plan changes mid-cycle
+  [ ] Totals match the admin usage preview
+(exit 0)
+
+$ syncrel check
+Q3 product strategy: 6 passed, 1 warning
+
+Warning: Every feature has a score
+  SSO for enterprise admins cannot be ranked until reach, impact and effort are answered. (.syncrel/plan.md, line 21)
+
+Passed:
+  Every feature traces back to a goal
+  Nothing blocks itself
+  Active tasks say when they are done
+  Specs named in plan.md exist
+  The map and the cards table agree
+  Blocked tasks come after their blockers
+(exit 0)
+
+$ syncrel done 2.4
+Ticked 2.4 Invoice line items in plan.md.
+Its done-when list still has 2 open: Tiers prorate when a plan changes mid-cycle; Totals match the admin usage preview.
+Next: 2.5 Admin usage preview.
+(exit 0)
+
+$ syncrel log --by "Claude Code" --did "Wired invoice line items." --next "Prorated tiers."
+Added a session by Claude Code to the top of log.md.
+(exit 0)
+
+$ syncrel review --all
+- [x] 2026-12-04 18:30 · F4 Linear-ready engineering export · Send back: Sequence it after usage-based billing; it needs the meter data. done: added F1 --x F4 and moved F4 to next.
+- [x] 2026-12-04 18:30 · Plan · Approved. done: started phase 1.
+(exit 0)
+
+$ syncrel init --ci
+Wrote AGENTS.md with a "Keeping the plan" section that tells your agent how to keep the plan.
+Wrote .github/workflows/syncrel-check.yml: GitHub runs the plan checks whenever .syncrel/ changes.
+Kept what was already here: .syncrel/plan.md.
+Next: ask your agent to plan, then open this folder in Syncrel to read and review it: https://tanzir71.github.io/syncrel/app/
+(exit 0)
+
+$ head -8 .syncrel/log.md
+# Session log
+
+## 2026-12-06 05:44 · Claude Code
+- Did: Wired invoice line items.
+- Next: Prorated tiers.
+
+## 2026-12-05 19:41 · Claude Code
+- Did: Finished the aggregation job. Started invoice line items.
+
+$ head -12 AGENTS.md
+# Agent instructions
+
+## Keeping the plan
+
+This repo keeps its plan in `.syncrel/` as plain Markdown. People read it and leave review notes in Syncrel (https://tanzir71.github.io/syncrel/app/). Keep it up to date as you work:
+
+1. Start every session by reading `.syncrel/review.md`. Deal with the open notes first. When a note is done, change `[ ]` to `[x]` and say what you did after `done:`.
+2. Run `npx github:tanzir71/syncrel next` to see the task to work on, with its card, spec and done-when list.
+3. Keep `.syncrel/plan.md` in its format: the map, the cards table, phases with tasks such as `- [ ] 2.4 Invoice line items`, decisions and questions. Change only the lines you mean to, and put a feature's details in its spec under `.syncrel/specs/`.
+4. When a task is done, tick it: `npx github:tanzir71/syncrel done 2.4`.
+5. Write one entry per session at the top of `.syncrel/log.md`: `npx github:tanzir71/syncrel log --by "Your name" --did "What you did" --next "What comes next"`. Add `--asked "…"` for a question you need answered.
+6. Run `npx github:tanzir71/syncrel check` before you end the session, and fix anything that fails.
+
+$ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"plan_next","arguments":{}}}' | syncrel mcp
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"syncrel","title":"Syncrel","version":"0.1.0"},"instructions":"This repo keeps its plan in .syncrel/. Start with review_list and deal with the open notes, then plan_next. Tick tasks with task_done, add one log_add entry per session, and run plan_check before you end."}}
+{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\n  \"underWay\": false,\n  \"task\": {\n    \"id\": \"2.5\",\n    \"title\": \"Admin usage preview\",\n    \"state\": \"todo\"\n  },\n  \"phase\": {\n    \"number\": \"2\",\n    \"name\": \"Usage-based billing\"\n  },\n  \"card\": {\n    \"id\": \"F1\",\n    \"type\": \"feature\",\n    \"label\": \"Usage-based billing\"\n  },\n  \"spec\": \".syncrel/specs/SR-14-usage-billing.md\",\n  \"doneWhen\": []\n}"}]}}

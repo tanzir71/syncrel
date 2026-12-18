@@ -1,4 +1,4 @@
-import { addEntity } from "../data/mutations";
+import { addEntity } from "./mutations";
 import { activeFrameworkFields } from "./framework-fields";
 import { frameworkViewState } from "./framework-scope";
 import { migrateLegacyFieldReferences } from "./state-migrations";
@@ -179,7 +179,7 @@ const isEmptyCsvValue = (value: unknown): boolean => {
   return value === null || value === undefined || value === "";
 };
 
-const encodeCell = (value: string): string => {
+export const encodeCell = (value: string): string => {
   if (!/[",\n\r]/.test(value)) return value;
   return `"${value.replaceAll('"', '""')}"`;
 };
@@ -190,7 +190,7 @@ const fieldToCsv = (value: unknown): string => {
   return String(value);
 };
 
-const parseCsv = (csv: string): string[][] => {
+export const parseCsv = (csv: string): string[][] => {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";

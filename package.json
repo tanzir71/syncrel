@@ -3,26 +3,40 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "bin": {
+    "syncrel": "bin/syncrel.mjs"
+  },
+  "files": [
+    "bin/",
+    "dist-cli/"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc && vite build",
+    "build:cli": "vite build --config vite.cli.config.ts",
     "preview": "vite preview --host 127.0.0.1",
     "test": "vitest run",
     "check:bundle": "node scripts/check-bundle.mjs",
     "test:e2e": "playwright test",
-    "test:watch": "vitest"
+    "shots": "npm run build && node scripts/shots.mjs",
+    "perf": "npm run build && node scripts/perf.mjs",
+    "deploy": "node scripts/deploy-pages.mjs",
+    "test:watch": "vitest",
+    "prepare": "npm run build:cli"
   },
   "dependencies": {
-    "@netlify/blobs": "^10.7.9",
-    "@netlify/functions": "^5.3.0",
-    "@upstash/redis": "^1.38.0",
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource/geist-mono": "^5.3.0",
     "dexie": "^4.0.11",
-    "y-indexeddb": "^9.0.12",
-    "y-webrtc": "^10.3.0",
-    "yjs": "^13.6.27"
+    "mermaid": "^12.4.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.61.1",
+    "happy-dom": "^21.0.4",
     "playwright": "^1.61.1",
     "typescript": "^5.8.3",
     "vite": "^5.4.19",
